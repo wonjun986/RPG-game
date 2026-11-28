@@ -123,8 +123,8 @@ namespace Aethoria.Bootstrap
             Debug.Log("Aethoria: 마을 진입");
         }
 
-        // 튜토리얼 숲: 전용 배경(Tutorial_Map)의 평평한 숲길을 걷는 맵. 처음엔 몬스터가 없다. 진행은 ForestTutorial이 맡고,
-        // 숲의 정령(튜토리얼 몬스터)은 이동 연습이 끝난 뒤에 한 마리만 나오며, 그걸 잡아야 출구 포탈이 열린다.
+        // 튜토리얼 숲: 전용 배경(Tutorial_Map)의 평평한 숲길을 걷는 맵. 처음엔 몬스터가 없다. 진행과 장애물 코스는 ForestTutorial이 맡고,
+        // 숲의 정령(튜토리얼 몬스터)은 가시덤불 너머 전투 구역에서 나오며, 모두 잡아야 출구 포탈이 열린다.
         // 배경(2172x724) 속 흙길 윗면이 위에서부터 약 605px 지점이라 그 줄을 바닥으로 삼는다.
         private const float TutorialGroundFraction = 605f / 724f;
         private const int TutorialWidth = 32;
@@ -144,8 +144,8 @@ namespace Aethoria.Bootstrap
 
             var root = stageRoot.transform;
             var tutorial = stageRoot.AddComponent<ForestTutorial>();
-            tutorial.Initialize(player, npcDialogueUI, tutorialUI, storyIntroUI, xMin, xMax,
-                x => SpawnForestSpirit(root, yMin, x),
+            tutorial.Initialize(player, npcDialogueUI, tutorialUI, storyIntroUI, root, yMin, xMin, xMax,
+                (x, skillFinishOnly) => SpawnForestSpirit(root, yMin, x, skillFinishOnly),
                 () =>
                 {
                     var exit = SpawnPortal(root, xMax - 0.5f, yMin, backward: false, framed: VillagePortalStyle);
@@ -159,7 +159,7 @@ namespace Aethoria.Bootstrap
         // 일반 공격 한 턴이면 거의 잡히고, 놓쳐도 아프지 않다.
         private const string ForestSpiritWalkPath = "Art/Monsters/ForestSpirit/Walk";
 
-        private static Monster SpawnForestSpirit(Transform parent, int floorY, float x)
+        private static Monster SpawnForestSpirit(Transform parent, int floorY, float x, bool skillFinishOnly)
         {
             var data = ForestSpiritData();
 
@@ -177,8 +177,9 @@ namespace Aethoria.Bootstrap
             go.AddComponent<MonsterWalkSpriteAnimator>().Configure(ForestSpiritWalkPath);
             var monster = go.AddComponent<Monster>();
             monster.AssignData(data);
-            // 일반 공격으로는 체력 1에서 버티고, 스킬로만 쓰러진다(스킬 사용법을 직접 해 보게).
-            go.AddComponent<TutorialSkillFinish>();
+            // 둘러싸는 정령들은 일반 공격으로는 체력 1에서 버티고, 스킬로만 쓰러진다(깨어난 스킬을 직접 써 보게).
+            // 처음 한 마리는 기본 공격만으로 잡힌다.
+            if (skillFinishOnly) go.AddComponent<TutorialSkillFinish>();
             go.AddComponent<MonsterAI>();
             go.AddComponent<MonsterHealthBar>();
             return monster;

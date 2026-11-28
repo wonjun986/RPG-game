@@ -24,6 +24,7 @@ namespace Aethoria.Bootstrap
             data.baseStats = new StatBlock { attack = 15, magic = 18, hp = 150, agility = 30, defense = 1, mana = 120 };
             data.growthPerLevel = new StatBlock { attack = 0.5f, magic = 0.5f, hp = 5, agility = 0, defense = 0.5f, mana = 2 };
 
+            const int PlayerSortingOrder = 1;
             var go = new GameObject("PlayerCharacter");
             go.AddComponent<Rigidbody2D>();
 
@@ -36,7 +37,10 @@ namespace Aethoria.Bootstrap
             var visual = new GameObject("Visual");
             visual.transform.SetParent(go.transform, false);
             // 네크로시아는 2D 조명의 영향을 받지 않는 기본 재질로 그린다(조명을 넣기 전과 똑같은 색·밝기).
-            visual.AddComponent<SpriteRenderer>().sharedMaterial = Aethoria.Fx.FxUtil.SpriteMaterial;
+            var playerRenderer = visual.AddComponent<SpriteRenderer>();
+            playerRenderer.sharedMaterial = Aethoria.Fx.FxUtil.SpriteMaterial;
+            // 몬스터·보스(정렬 0)보다 한 칸 앞. 같은 순서면 둘이 겹칠 때 앞뒤가 프레임마다 바뀌어 네크로시아가 깜빡여 보였다.
+            playerRenderer.sortingOrder = PlayerSortingOrder;
             visual.AddComponent<CharacterPlaceholderVisual>();
 
             go.AddComponent<WalkBobVisual>();
@@ -578,6 +582,7 @@ namespace Aethoria.Bootstrap
         // 첫 클리어 엔딩: 엔딩이 도는 동안 플레이어를 묶어 두고, 끝나면 저장한 뒤 마을의 노아 앞으로 돌아간다.
         private static void PlayEndingThenReturn()
         {
+            if (TryAdvanceBossRush()) return; // 보스 러시의 마지막(루나벨)이면 엔딩 대신 완주 기록
             if (endingSeen || endingCreditsUI == null || player == null)
             {
                 ReturnToVillage(spawnAtNoa: true);

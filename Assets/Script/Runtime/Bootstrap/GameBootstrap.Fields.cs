@@ -536,7 +536,7 @@ namespace Aethoria.Bootstrap
             go.AddComponent<AquaAI>().Initialize(player, npcDialogueUI, xMin, xMax + 1f, floorY, aquaArenaIntroSeen,
                 introShown: () => aquaArenaIntroSeen = true,
                 reveal: () => bossHealthUI.Bind(monster, data.monsterName),
-                finished: () => ReturnToVillage(spawnAtNoa: true));
+                finished: () => { if (!TryAdvanceBossRush()) ReturnToVillage(spawnAtNoa: true); });
         }
 
         // 바다 발판: 해저 유적 플랫폼과 산호 에셋 시트에서 잘라낸 떠 있는 돌섬/유적 다리. 폐허와 같은 규칙 —

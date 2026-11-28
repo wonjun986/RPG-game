@@ -20,12 +20,12 @@ namespace Aethoria.Characters
         // 배우는 순서(이시스는 이 순서대로 가르친다). A는 튜토리얼에서 깨어나지만, 혹시 못 익힌 채면 이시스가 대신 가르친다.
         public static readonly SkillInfo[] Skills =
         {
-            new SkillInfo("A", "낫 회전 베기", 1),
+            new SkillInfo("A", "낫 일섬", 1),
             new SkillInfo("S", "어둠의 주먹", 3),
             new SkillInfo("D", "낫 부메랑", 5),
             new SkillInfo("Q", "차원 참격", 7),
             new SkillInfo("W", "악마의 손", 10),
-            new SkillInfo("E", "사슬 폭풍", 13),
+            new SkillInfo("E", "사슬 결계", 13),
             new SkillInfo("R", "죽음의 소용돌이", 16),
         };
 

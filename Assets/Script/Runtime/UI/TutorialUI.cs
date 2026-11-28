@@ -10,6 +10,8 @@ namespace Aethoria.UI
     // 1) 안내창: 여러 장으로 나눠 보여주고, Z/Enter로 다음 장, X/Esc로 전부 건너뛴다(열려 있는 동안 시간 정지).
     // 2) 단계 안내: 화면 위쪽 가운데에 "지금 할 일"을 띄우고, 해내면 초록색으로 바뀌며 사라진다.
     // 3) 눈꺼풀: 위/아래 검은 막이 화면을 덮었다가 두어 번 깜빡이며 열린다(숲에서 눈을 뜨는 연출).
+    // 4) 머리 위 혼잣말: 조작을 멈추지 않고 네크로시아 머리 위에 잠깐 떴다 사라지는 말풍선.
+    // 5) 화면 물들이기: 화면 전체에 옅은 색(붉은 달빛 등)을 덮었다 걷는다.
     public class TutorialUI : MonoBehaviour
     {
         public readonly struct Page
@@ -19,28 +21,15 @@ namespace Aethoria.UI
             public Page(string title, string body) { Title = title; Body = body; }
         }
 
-        // 숲에서 눈을 뜬 직후, 이동 연습을 시작하기 전에 보여준다.
-        public static readonly Page[] ControlPages =
-        {
-            new Page("조작법",
-                "← →  이동\n↑  점프 (공중에서 한 번 더 누르면 이단 점프)\nShift  대시 (몬스터를 통과, 대시 중에는 무적)\nZ  대화 · 확인     X  취소"),
-        };
-
-        // 숲에서 정령이 나타났을 때 — 첫 전투 직전에 보여준다.
-        public static readonly Page[] BattlePages =
-        {
-            new Page("공격",
-                "Z  기본 공격\n\n몬스터는 가까이 붙으면 직접 공격해 와요\n점프와 대시로 피하면서 싸우세요"),
-            new Page("스킬과 마나",
-                "스킬은 마나를 쓰고, 쓰고 나면 쿨타임이 돌아요\n왼쪽 위 MP 바와 스킬 칸에서 확인할 수 있어요\n마나는 시간이 지나면 조금씩 차올라요\n\n적이 약해지면 스킬로 마무리해 보세요!"),
-        };
-
+        // 숲 튜토리얼의 조작 안내는 장애물 앞에서 위쪽 띠(ShowGuide)로만 보여 주고, 안내창은 마을에 처음 들어왔을 때만 쓴다.
         // 숲을 빠져나와 마을에 처음 들어왔을 때 보여준다. 스킬 목록은 늘어놓지 않고, 퀘스트로 레벨을 올리며
         // 이시스에게 하나씩 배워 가도록 안내한다(무엇을 배울 수 있는지는 이시스의 기술 배우기 창에서 본다).
         public static readonly Page[] VillagePages =
         {
             new Page("퀘스트와 성장",
                 "노아에게 퀘스트를 받아 몬스터를 쓰러뜨리면\n경험치를 얻고 레벨이 올라요\n\n오른쪽 위에서 지금 할 일을 확인할 수 있어요"),
+            new Page("스킬과 마나",
+                "스킬은 마나를 쓰고, 쓰고 나면 쿨타임이 돌아요\n왼쪽 위 MP 바와 스킬 칸에서 확인할 수 있어요\n마나는 시간이 지나면 조금씩 차올라요"),
             new Page("새 기술 배우기",
                 "레벨이 오르면 연습장 앞의 이시스에게\n새 기술을 배울 수 있어요\n\n배울 기술이 생기면 이시스 머리 위에 '새 기술!'이 떠요\n익힌 기술은 연습장의 허수아비로 연습해 보세요"),
             new Page("회복 포션",
@@ -78,9 +67,140 @@ namespace Aethoria.UI
         public void Initialize(CharacterMovement2D movement)
         {
             playerMovement = movement;
+            BuildTint();
+            BuildBark();
             BuildEyelids();
             BuildGuide();
             BuildPanel();
+        }
+
+        // ---- 화면 물들이기 ----
+        // 튜토리얼 끝에 붉은 달빛이 짙어지는 연출처럼, 화면 전체에 옅은 색을 덮는다(다른 창들보다 뒤).
+
+        private Image tint;
+
+        private void BuildTint()
+        {
+            var go = new GameObject("TutorialTint", typeof(RectTransform), typeof(Image));
+            var rect = (RectTransform)go.transform;
+            rect.SetParent(transform, false);
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = Vector2.zero;
+            rect.offsetMax = Vector2.zero;
+            tint = go.GetComponent<Image>();
+            tint.raycastTarget = false;
+            tint.color = Color.clear;
+            go.SetActive(false);
+        }
+
+        public IEnumerator FadeTint(Color target, float duration)
+        {
+            if (tint == null) yield break;
+            tint.gameObject.SetActive(true);
+            Color from = tint.color;
+            for (float t = 0f; t < duration; t += Time.unscaledDeltaTime)
+            {
+                if (tint == null) yield break;
+                tint.color = Color.Lerp(from, target, t / duration);
+                yield return null;
+            }
+            SetTint(target);
+        }
+
+        public void SetTint(Color color)
+        {
+            if (tint == null) return;
+            tint.color = color;
+            tint.gameObject.SetActive(color.a > 0.001f);
+        }
+
+        // ---- 머리 위 혼잣말 ----
+        // 조작을 멈추지 않는 짧은 혼잣말. 따라갈 대상(네크로시아) 머리 위에 작은 말풍선으로 떴다가 몇 초 뒤 저절로 사라진다.
+
+        private const float BarkHeight = 2.5f;
+        private const float BarkFade = 0.2f;
+
+        private RectTransform barkRect;
+        private CanvasGroup barkGroup;
+        private Text barkText;
+        private Transform barkTarget;
+        private float barkShownAt;
+        private float barkHideAt;
+
+        private void BuildBark()
+        {
+            var go = new GameObject("TutorialBark", typeof(RectTransform), typeof(Image), typeof(CanvasGroup),
+                typeof(HorizontalLayoutGroup), typeof(ContentSizeFitter));
+            barkRect = (RectTransform)go.transform;
+            barkRect.SetParent(transform, false);
+            barkRect.anchorMin = Vector2.zero;
+            barkRect.anchorMax = Vector2.zero;
+            barkRect.pivot = new Vector2(0.5f, 0f);
+            var image = go.GetComponent<Image>();
+            image.color = new Color(0.05f, 0.03f, 0.08f, 0.85f);
+            image.raycastTarget = false;
+            var layout = go.GetComponent<HorizontalLayoutGroup>();
+            layout.padding = new RectOffset(14, 14, 7, 7);
+            layout.childControlWidth = true;
+            layout.childControlHeight = true;
+            layout.childForceExpandWidth = false;
+            layout.childForceExpandHeight = false;
+            var fitter = go.GetComponent<ContentSizeFitter>();
+            fitter.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+            fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            barkGroup = go.GetComponent<CanvasGroup>();
+            barkGroup.blocksRaycasts = false;
+
+            var textGO = new GameObject("Text", typeof(RectTransform), typeof(Text));
+            textGO.transform.SetParent(barkRect, false);
+            barkText = textGO.GetComponent<Text>();
+            barkText.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            barkText.fontSize = 18;
+            barkText.color = new Color(0.93f, 0.88f, 1f);
+            barkText.alignment = TextAnchor.MiddleCenter;
+            barkText.horizontalOverflow = HorizontalWrapMode.Overflow;
+            barkText.raycastTarget = false;
+            go.SetActive(false);
+        }
+
+        public void ShowBark(Transform target, string line, float duration = 2.8f)
+        {
+            if (barkRect == null) return;
+            barkTarget = target;
+            barkText.text = line;
+            barkShownAt = Time.unscaledTime;
+            barkHideAt = barkShownAt + duration;
+            barkGroup.alpha = 0f;
+            barkRect.gameObject.SetActive(true);
+            PlaceBark();
+        }
+
+        public void HideBark()
+        {
+            if (barkRect != null) barkRect.gameObject.SetActive(false);
+            barkTarget = null;
+        }
+
+        private void PlaceBark()
+        {
+            var cam = Camera.main;
+            if (cam == null || barkTarget == null) return;
+            // 화면 오버레이 캔버스라 화면 픽셀 좌표를 그대로 넣으면 된다.
+            barkRect.position = cam.WorldToScreenPoint(barkTarget.position + Vector3.up * BarkHeight);
+        }
+
+        private void LateUpdate()
+        {
+            if (barkRect == null || !barkRect.gameObject.activeSelf) return;
+            float now = Time.unscaledTime;
+            if (barkTarget == null || now >= barkHideAt)
+            {
+                HideBark();
+                return;
+            }
+            PlaceBark();
+            barkGroup.alpha = Mathf.Min(Mathf.Clamp01((now - barkShownAt) / BarkFade), Mathf.Clamp01((barkHideAt - now) / BarkFade));
         }
 
         private void BuildPanel()

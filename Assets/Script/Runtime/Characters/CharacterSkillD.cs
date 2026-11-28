@@ -20,7 +20,7 @@ namespace Aethoria.Characters
         [SerializeField] private float throwDuration = 0.35f;
         [SerializeField] private float returnDuration = 0.35f;
         [SerializeField] private float hitRadius = 0.7f;
-        [SerializeField] private float damageMultiplier = 1.5f;
+        [SerializeField] private float damageMultiplier = 1.1f;
         [SerializeField] private string scytheEffectPath = "Art/Effects/ScytheSpin";
         [SerializeField] private float spinFrameDuration = 0.05f;
 

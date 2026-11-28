@@ -235,6 +235,7 @@ namespace Aethoria.UI
         // 강한 흔들림·펀치 줌 → 반동으로 살짝 튀어 올랐다가 제자리에 박힌다.
         // shake: 꽂힐 때 흔들 묶음(시작 연출에서는 한가운데의 로고 묶음). 그 자리를 기준으로 흔들고 제자리에 돌려놓는다.
         private const float StrikeHitStop = 0.09f;
+        private const float StrikeSinkDepth = 30f;   // 꽂힐 때 십자가·글자가 함께 아래로 눌리는 깊이(기준 해상도 단위)
 
         private IEnumerator CrossStrike(RectTransform shake)
         {
@@ -258,7 +259,11 @@ namespace Aethoria.UI
 
             // ---- 꽂힌 순간: 히트스톱
             foreach (var ghost in crossGhosts) SetLayerAlpha(ghost, 0f);
-            cross.anchoredPosition = new Vector2(0f, -6f);
+            // 꽂힌 무게로 십자가와 로고 글자가 함께 아래로 쿵 눌린다(히트스톱 동안 눌린 채 멈춰 있다).
+            var logoRect = logoLayer.rectTransform;
+            Vector2 logoBase = logoRect.anchoredPosition;
+            cross.anchoredPosition = new Vector2(0f, -StrikeSinkDepth);
+            logoRect.anchoredPosition = logoBase + new Vector2(0f, -StrikeSinkDepth);
             cross.localScale = new Vector3(1.14f, 0.84f, 1f);   // 박히며 납작하게 찌그러진다
             if (ambience != null) ambience.FlashLogo();
             if (impactFlash == null)
@@ -277,21 +282,17 @@ namespace Aethoria.UI
 
             SpawnImpactFx();
 
-            // 꽂힌 충격으로 로고 글자 전체가 덜덜 흔들린다(십자가는 박힌 자리에 그대로 — 글자만 떤다).
-            // 처음엔 크게 위아래·좌우로 요동치며 살짝 기울었다가, 점점 잔떨림으로 잦아든다.
-            var logoRect = logoLayer.rectTransform;
-            Vector2 logoBase = logoRect.anchoredPosition;
-            Vector2 letterOffset = Vector2.zero;
-            float letterTilt = 0f;
+            // 눌렸던 십자가와 글자가 한 덩어리로 위아래로 출렁이며(아래로 가장 깊이 → 점점 얕게) 제자리로 돌아온다.
+            // 잔떨림을 조금 섞어 묵직하게 박힌 느낌을 준다.
+            Vector2 tremble = Vector2.zero;
             yield return Tween(0.95f, k =>
             {
                 float decay = (1f - k) * (1f - k);
-                Vector2 jitter = Random.insideUnitCircle;
-                jitter.y *= 1.4f;
-                letterOffset = Vector2.Lerp(letterOffset, jitter * 30f * decay, 0.7f);
-                letterTilt = Mathf.Lerp(letterTilt, Random.Range(-1f, 1f) * 3f * decay, 0.6f);
-                logoRect.anchoredPosition = logoBase + letterOffset;
-                logoRect.localRotation = Quaternion.Euler(0f, 0f, letterTilt);
+                tremble = Vector2.Lerp(tremble, Random.insideUnitCircle * 5f * decay, 0.6f);
+                float bob = -StrikeSinkDepth * Mathf.Exp(-5.5f * k) * Mathf.Cos(k * 24f);
+                var offset = new Vector2(tremble.x, bob + tremble.y);
+                logoRect.anchoredPosition = logoBase + offset;
+                cross.anchoredPosition = offset;
                 // 펀치 줌: 확 커졌다가 탄성 있게 돌아온다.
                 float punch = Mathf.Exp(-7f * k) * Mathf.Cos(k * 18f);
                 shake.localScale = shakeScale * (1f + 0.07f * punch);
@@ -300,9 +301,6 @@ namespace Aethoria.UI
                 // 찌그러짐 → 늘어남 → 제자리(감쇠 진동).
                 float squash = Mathf.Exp(-9f * k) * Mathf.Cos(k * 26f);
                 cross.localScale = new Vector3(1f + 0.14f * squash, 1f - 0.16f * squash, 1f);
-                // 반동: 앞 55% 동안 살짝 튀어 올랐다가 다시 박힌다.
-                float r = Mathf.Clamp01(k / 0.55f);
-                cross.anchoredPosition = new Vector2(0f, 20f * Mathf.Sin(Mathf.PI * r) * (1f - r * 0.4f));
             });
             shake.anchoredPosition = shakeBase;
             shake.localScale = shakeScale;

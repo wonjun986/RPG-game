@@ -227,7 +227,12 @@ namespace Aethoria.EditorTools
         // 회전 낫: 프레임을 같은 크기 캔버스 가운데에 맞춰 잘랐으므로, 예전 프레임과 비행 높이가 같도록 약간 올린다.
         private static readonly (string subfolder, Vector2 pivot)[] CustomPivotFolders =
         {
+            // 언덕 추격의 톱날: 가운데를 축으로 돈다.
+            ("Art/Props/Hill/Saw/", new Vector2(0.5f, 0.5f)),
             ("Art/Props/Portal/", new Vector2(0.5f, 0.2f)),
+            // 언덕 간헐천 균열(272x172 칸): 바위 아래 1/4쯤이 바닥에 묻히도록 바닥 줄을 아래에서 34px에 둔다.
+            ("Art/Props/Hill/Geyser/Idle/", new Vector2(0.5f, 34f / 172f)),
+            ("Art/Props/Hill/Geyser/Warn/", new Vector2(0.5f, 34f / 172f)),
             ("Art/Effects/ScytheSpin/", new Vector2(0.5f, 0.1f)),
             // 기본 공격(보랏빛 낫의 연속 베기 자세, 598x364 칸): 1번째 프레임 두 발 한가운데(x 264)와 부츠 바닥(아래에서 13px).
             ("Art/Necrosia/Attack/", new Vector2(264f / 598f, 13f / 364f)),
@@ -236,6 +241,25 @@ namespace Aethoria.EditorTools
             // 기준점은 두 발 가운데(앞발 굽보다 55px 뒤). X자 잔상은 프레임마다 X 한가운데를 칸 가운데에 맞췄다.
             ("Art/Necrosia/AttackDown/", new Vector2(240f / 494f, 22f / 568f)),
             ("Art/Necrosia/AttackX/", new Vector2(161f / 302f, 3f / 393f)),
+            // 연속기 1·3타(6장씩): 두 발 가운데(공중 장은 골반)를 칸 가운데에, 바닥선을 아래 4px에 맞춰 잘랐다.
+            ("Art/Necrosia/AttackRise/", new Vector2(0.5f, 4f / 354f)),
+            ("Art/Necrosia/AttackSmash/", new Vector2(0.5f, 4f / 392f)),
+            ("Art/Necrosia/AttackSpin/", new Vector2(0.5f, 4f / 263f)),
+            // 연속기 이펙트: 궤적·고리는 가운데, 내려찍기 궤적은 바닥에 닿는 끝, 바닥 충격은 갈라진 땅 줄.
+            ("Art/Effects/ComboRiseSlash/", new Vector2(0.5f, 0.5f)),
+            // 알리아스 2페이즈 오오라: 불꽃은 바닥선 가운데, 마법진은 타원 가운데(발 기준점에 깔린다).
+            ("Art/Effects/AliasPhase2Aura/", new Vector2(0.5f, 10f / 363f)),
+            ("Art/Effects/AliasPhase2Circle/", new Vector2(0.5f, 65f / 186f)),
+            // W 악마의 손(움켜쥐기) 8장(434x432 칸): 기준점은 바닥 균열 가운데.
+            ("Art/Effects/DemonGrab/", new Vector2(209f / 434f, 10f / 432f)),
+            // E 사슬 결계: 바닥 문양 8장(270x230, 타원 가운데), 사슬 속박 8장(270x460, 바닥 균열 가운데), 사슬 폭발 6장(361x430).
+            ("Art/Effects/ESealCircle/", new Vector2(0.5f, 78f / 230f)),
+            ("Art/Effects/ASlash/", new Vector2(0.5f, 0.5f)), // A 낫 일섬 베기 궤적 6장(361x115)
+            ("Art/Effects/ESealChain/", new Vector2(0.5f, 33f / 460f)),
+            ("Art/Effects/ESealBurst/", new Vector2(183f / 361f, 212f / 430f)),
+            ("Art/Effects/ComboSpinRing/", new Vector2(0.5f, 0.5f)),
+            ("Art/Effects/ComboSmashSlash/", new Vector2(211.5f / 424f, 13f / 590f)),
+            ("Art/Effects/ComboImpact/", new Vector2(242.5f / 526f, 28f / 283f)),
             ("Art/Effects/XSlash/", new Vector2(0.5f, 0.5f)),
             // 달리기(고딕 사신의 질주, 470x326 칸)와 대시(보랏빛 낫을 휘두르는 고딕 질주, 658x340 칸)는 낫이 뒤로 길게 끌려서
             // 캔버스 가운데가 몸보다 한참 뒤쪽이다. 가운데를 기준점으로 쓰면 달리기/대시를 시작하는 순간 몸이 앞으로 튀어 보여서,
@@ -246,7 +270,11 @@ namespace Aethoria.EditorTools
             // 바다 추격전의 충돌 상자 가운데(발 기준점 위 0.6유닛)에 오도록, 그보다 0.6유닛(약 194px) 아래 캔버스 밖에 기준점을 둔다.
             ("Art/Necrosia/Swim/", new Vector2(270f / 500f, -39f / 370f)),
             // A스킬(보랏빛 사슬낫 공격, 467x295 칸): 12장 모두 두 발 한가운데(x 176)와 부츠 바닥(아래에서 3px)을 같은 자리에 맞춰 잘랐다.
-            ("Art/Necrosia/ASkill/", new Vector2(176f / 467f, 3f / 295f)),
+            ("Art/Necrosia/ASkill/", new Vector2(0.5f, 4f / 404f)),
+            ("Art/Necrosia/QSkill/", new Vector2(0.5f, 4f / 388f)), // 차원 참격 8장(344x388 칸): 두 발 가운데를 칸 가운데에 맞췄다
+            ("Art/Necrosia/ESeal/", new Vector2(0.5f, 4f / 355f)), // 사슬 결계 12장(340x355 칸): 두 부츠 가운데를 칸 가운데에 맞췄다
+            ("Art/Necrosia/WGrab/", new Vector2(0.5f, 4f / 323f)), // 악마의 손 움켜쥐기 14장(274x323 칸): 두 발 가운데를 칸 가운데에 맞췄다
+            ("Art/Necrosia/SFist/", new Vector2(0.5f, 4f / 392f)), // 어둠의 주먹 6장(398x392 칸): 두 발 가운데를 칸 가운데에 맞췄다 // 낫 일섬 8장(760x404 칸): 두 발 가운데를 칸 가운데에 맞춰 잘랐다
             // D스킬(고딕 마녀의 연속 투척 동작, 303x474 칸): 8장 모두 두 발 한가운데(x 189)와 부츠 바닥(아래에서 2px)을 같은 자리에 맞춰 잘랐다.
             ("Art/Necrosia/DSkill/", new Vector2(189f / 303f, 2f / 474f)),
             // 궁극기 소환(589x374 칸): 네 시트(문 솟음/문 틈 빛/소환/포효)를 문 가운데 첨탑과 땅 높이에 맞춰 한 캔버스에 놓았다.
@@ -339,11 +367,24 @@ namespace Aethoria.EditorTools
             "Art/Effects/LunabelLaserFade/", "Art/Effects/LunabelLaserCharge/",
             // 2페이즈 개막(손 들기·구체 모으기·던지기)은 카메라를 넓힌(작게 보이는) 채 오래 비춰서 Point면 계단처럼 깨진다.
             "Art/Monsters/FinalBoss/Phase2/Special/", "Art/Monsters/FinalBoss/Phase2/Charge/", "Art/Monsters/FinalBoss/Phase2/Throw/",
+            // 언덕 제단의 솟는 땅: 크게 줄이거나 키워 쓴 채 위로 움직여서 Point면 돌 무늬가 일그러지며 일렁인다.
+            "Art/Props/Hill/Lift/",
+            // 언덕 추격의 톱날: 줄여 쓴 채 계속 돌아서 Point면 톱니가 반짝이며 깨진다.
+            "Art/Props/Hill/Saw/",
+            // 기본 공격 연속기 이펙트(검은 배경에서 뽑은 부드러운 빛): 줄여 쓰므로 Point면 빛 가장자리가 깨진다.
+            "Art/Effects/ComboRiseSlash/", "Art/Effects/ComboSpinRing/", "Art/Effects/ComboSmashSlash/", "Art/Effects/ComboImpact/",
+            "Art/Effects/AliasPhase2Aura/", "Art/Effects/AliasPhase2Circle/",
+            "Art/Effects/ESealCircle/", "Art/Effects/ESealChain/", "Art/Effects/ESealBurst/",
+            "Art/Effects/ASlash/",
+            "Art/Effects/DemonGrab/", // 악마의 손: 키워 쓰는 그림이라 Point면 보랏빛 핏줄이 계단처럼 깨진다
         };
 
         // 작게 줄여 보이는 그림은 밉맵까지 만들어야 줄였을 때 반짝이며 깨지지 않는다.
         private static readonly string[] MipmapFolders =
         {
+            "Art/Props/Hill/Lift/", "Art/Props/Hill/Saw/",
+            "Art/Effects/ComboRiseSlash/", "Art/Effects/ComboSpinRing/", "Art/Effects/ComboSmashSlash/", "Art/Effects/ComboImpact/",
+            "Art/Effects/AliasPhase2Aura/", "Art/Effects/AliasPhase2Circle/",
             "Art/Monsters/FinalBoss/Phase2/Special/", "Art/Monsters/FinalBoss/Phase2/Charge/", "Art/Monsters/FinalBoss/Phase2/Throw/",
         };
 
@@ -351,6 +392,8 @@ namespace Aethoria.EditorTools
         private static readonly string[] FullRectMeshFolders =
         {
             "Art/Effects/LunabelLaserBeam/", "Art/Effects/LunabelLaserFade/",
+            // 언덕 제단의 솟는 돌기둥·왕좌 벼랑도 세로로 이어 붙인다.
+            "Art/Props/Hill/Lift/lift_pillar",
         };
 
         private void OnPreprocessTexture()

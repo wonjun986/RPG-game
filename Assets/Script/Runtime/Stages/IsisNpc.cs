@@ -57,6 +57,8 @@ namespace Aethoria.Stages
         [SerializeField] private float interactRadius = 2f;
         [SerializeField] private float promptHeight = 2.2f;
         [SerializeField] private string offerLine = "...무슨 볼일이지. 기술이 필요하면 가르쳐 주지.\n[1] 연습장 입장   [2] 기술 배우기   [Z] 닫기";
+        // 엔딩을 본 뒤에는 보스 러시(GameBootstrap.StartBossRush)를 고를 수 있다.
+        private const string BossRushOfferLine = "...루나벨까지 쓰러뜨렸다고? 그럼 그 힘, 한 번에 증명해 봐.\n[1] 연습장 입장   [2] 기술 배우기   [3] 보스 러시   [Z] 닫기";
         [SerializeField] private string newSkillHint = "\n<color=#F2D94E>...지금의 너라면 새 기술을 익힐 수 있겠군.</color>";
         private const string PromptLabel = "[Z] 대화하기";
         private const string PromptNewSkill = "\n<color=#F2D94E>새 기술!</color>";
@@ -232,6 +234,11 @@ namespace Aethoria.Stages
                         EndTalk();
                         if (skillLearnUI != null) skillLearnUI.Show();
                     }
+                    else if (GameBootstrap.BossRushUnlocked && keyboard != null && keyboard.digit3Key.wasPressedThisFrame)
+                    {
+                        EndTalk();
+                        GameBootstrap.StartBossRush();
+                    }
                     break;
             }
         }
@@ -239,7 +246,8 @@ namespace Aethoria.Stages
         private void EnterOffer()
         {
             state = TalkState.Offer;
-            dialogueUI?.Show(TalkFrame, HasLearnableSkill ? offerLine + newSkillHint : offerLine, TalkTextLeft, textTop: TalkTextTop, textBottom: TalkTextBottom);
+            string line = GameBootstrap.BossRushUnlocked ? BossRushOfferLine : offerLine;
+            dialogueUI?.Show(TalkFrame, HasLearnableSkill ? line + newSkillHint : line, TalkTextLeft, textTop: TalkTextTop, textBottom: TalkTextBottom);
         }
 
         private void ShowStoryLine()

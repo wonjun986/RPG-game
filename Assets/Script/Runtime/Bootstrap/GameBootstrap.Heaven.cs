@@ -77,13 +77,18 @@ namespace Aethoria.Bootstrap
             lilyGO.AddComponent<LilyNpc>().Initialize(player.transform, npcDialogueUI, bestiaryUI);
         }
 
-        // 절망의 언덕: 붉은 달 아래 무너진 언덕을 걸어 올라 끝의 결전장에서 최종보스 루나벨과 싸운다(72칸).
-        //  x -36 ~ 9  걸어가는 길: 말라 죽은 고목, 무너진 아치문, 용암 균열 돌섬·사슬 다리. 루나벨의 목소리와 붉은 환영(HillApproach).
-        //  x 9 ~ 35   결전장: 평평한 바닥(보스 패턴이 평지 기준이라 발판을 두지 않는다). 입구(HillArenaX)를 넘으면 등장 연출이 시작되고
-        //             입구가 막혀 전투 구역이 결전장으로 좁혀진다. 쓰러져 다시 도전하면 걷는 길을 건너뛰고 결전장 입구에서 시작한다.
-        private const float HillArenaX = 9f;
-        private const float HillArenaTriggerX = 12f;
+        // 절망의 언덕: 붉은 달 아래 무너진 언덕을 달려 올라 끝의 결전장에서 최종보스 루나벨과 싸운다(150칸).
+        //  x -75 ~ 48  추격 구간(HillEscape): 왼쪽에서 붉은 톱날 무리가 굴러오고, 바닥에 피의 가시와 간헐천이 솟는다.
+        //              말라 죽은 고목, 무너진 아치문, 용암 균열 돌섬·사슬 다리. 톱날에 닿으면 쓰러지고 추격을 처음부터 다시 한다.
+        //              끝(HillAltarX)의 제단(HillAltar)에서 [Z]를 누르면 땅이 솟아 왕좌의 루나벨 앞까지 오르고, 암전된 뒤 결전장으로 넘어간다.
+        //              추격 중에는 x 48에 벽이 있고 카메라도 그 앞까지만 비춘다(결전장은 보이지 않는다).
+        //  x 48 ~ 74   결전장: 평평한 바닥(보스 패턴이 평지 기준이라 발판을 두지 않는다). 제단을 타고 오른 뒤나, 추격을 통과하고
+        //              쓰러져 다시 도전하면 결전장 입구에서 시작하고, 바로 루나벨 등장 연출(대화 → 피의 가시 → 암전 → 결전)이 나온다.
+        private const float HillArenaX = 48f;
+        private const float HillAltarX = 40f;
         private static bool hillStartAtArena;
+        private static bool hillEscapeCleared;
+        private static bool hillChaseTalkSeen;
         private const string HillPropFolder = "Art/Props/Hill/";
         private const string HillBackdropFolder = "Backgrounds/Parallax/Hill/Props/";
         private static readonly Color HillBackdropTint = new Color(0.62f, 0.5f, 0.55f);
@@ -104,22 +109,23 @@ namespace Aethoria.Bootstrap
 
             SpawnHillBackdrop(stageRoot.transform, yMin);
             SpawnHillPlatforms(stageRoot.transform, yMin);
+            SpawnHillGeysers(stageRoot.transform, yMin);
 
             // 왼쪽 끝 포탈: 마을로 돌아갈지 묻는다(결전장에 들어가기 전까지는 돌아갈 수 있다).
             var backPortal = SpawnPortal(stageRoot.transform, xMin + 0.5f, yMin, backward: true);
             backPortal.SetCustomTrigger(() => ConfirmReturnToVillage(backPortal));
 
-            var intro = SpawnLunabel(stageRoot.transform, yMin, xMax);
-            int floor = yMin, right = xMax;
             if (atArena)
             {
-                LockHillArena(floor, right);
+                SpawnLunabel(stageRoot.transform, yMin, xMax);
+                LockHillArena(yMin, xMax);
             }
             else
             {
-                intro.TriggerX = HillArenaTriggerX;
-                intro.OnTriggered = () => LockHillArena(floor, right);
+                LockHillChase(yMin);
                 SpawnHillApproach(yMin);
+                var escape = SpawnHillEscape(xMin, yMin);
+                HillAltar.Spawn(stageRoot.transform, player, npcDialogueUI, escape, HillAltarX, yMin, EnterHillArenaFromAltar);
             }
 
             var stageManagerGO = new GameObject("StageManager");
@@ -142,30 +148,97 @@ namespace Aethoria.Bootstrap
             if (follow != null) follow.SetHorizontalBounds(mapXMin, xMax);
         }
 
-        // 배경 소품: 고목 둘, 무너진 아치문 둘(가운데 구간 입구와 결전장 입구).
-        private static void SpawnHillBackdrop(Transform parent, int floorY)
+        // 추격 중: 결전장 입구(HillArenaX)에 벽을 세우고 맵 오른쪽 끝(카메라·미니맵이 쓰는 범위)을 그 앞으로 당긴다.
+        private static void LockHillChase(int floorY)
         {
-            SpawnBackdropProp(parent, HillBackdropFolder + "hill_prop_deadtree", -27f, floorY, 0.45f, HillBackdropTint);
-            SpawnBackdropProp(parent, HillBackdropFolder + "hill_prop_gate", -13.5f, floorY, 0.5f, HillBackdropTint);
-            SpawnBackdropProp(parent, HillBackdropFolder + "hill_prop_deadtree", -2.5f, floorY, 0.55f, HillBackdropTint);
-            SpawnBackdropProp(parent, HillBackdropFolder + "hill_prop_gate", HillArenaX - 1.2f, floorY, 0.68f, HillBackdropTint);
-            SpawnBackdropProp(parent, HillBackdropFolder + "hill_prop_deadtree", 22f, floorY, 0.5f, HillBackdropTint * 0.85f);
+            var wall = new GameObject("HillChaseWall", typeof(BoxCollider2D));
+            wall.transform.SetParent(stageRoot.transform);
+            wall.transform.position = new Vector3(HillArenaX + WallThickness / 2f, floorY + MapHeight / 2f, 0f);
+            wall.GetComponent<BoxCollider2D>().size = new Vector2(WallThickness, MapHeight + 30f);
+            mapXMax = Mathf.RoundToInt(HillArenaX) - 1;
+            var follow = Camera.main != null ? Camera.main.GetComponent<CameraFollow>() : null;
+            if (follow != null) follow.SetHorizontalBounds(mapXMin, mapXMax);
         }
 
-        // 걷는 길의 발판(용암 균열 타일셋). 2단 점프(약 3.25)로 이어지는 윗길과, 바닥에 선 사슬 다리·계단·기둥.
+        // 제단을 타고 꼭대기에 올라 암전된 순간: 추격을 통과한 것으로 치고 결전장 입구에서 언덕을 다시 짓는다(등장 연출부터).
+        private static void EnterHillArenaFromAltar()
+        {
+            if (currentStage != HillStage) return;
+            hillEscapeCleared = true;
+            hillStartAtArena = true;
+            BuildStage(enteringForward: true);
+        }
+
+        // 배경 소품: 추격 구간에 고목 다섯·아치문 셋, 결전장 입구 아치문, 결전장 안쪽 고목.
+        private static void SpawnHillBackdrop(Transform parent, int floorY)
+        {
+            SpawnBackdropProp(parent, HillBackdropFolder + "hill_prop_deadtree", -68f, floorY, 0.45f, HillBackdropTint);
+            SpawnBackdropProp(parent, HillBackdropFolder + "hill_prop_gate", -54f, floorY, 0.5f, HillBackdropTint);
+            SpawnBackdropProp(parent, HillBackdropFolder + "hill_prop_deadtree", -40f, floorY, 0.5f, HillBackdropTint);
+            SpawnBackdropProp(parent, HillBackdropFolder + "hill_prop_deadtree", -26f, floorY, 0.45f, HillBackdropTint);
+            SpawnBackdropProp(parent, HillBackdropFolder + "hill_prop_gate", -10f, floorY, 0.5f, HillBackdropTint);
+            SpawnBackdropProp(parent, HillBackdropFolder + "hill_prop_deadtree", 6f, floorY, 0.55f, HillBackdropTint);
+            SpawnBackdropProp(parent, HillBackdropFolder + "hill_prop_gate", 20f, floorY, 0.5f, HillBackdropTint);
+            SpawnBackdropProp(parent, HillBackdropFolder + "hill_prop_deadtree", 33f, floorY, 0.5f, HillBackdropTint);
+            SpawnBackdropProp(parent, HillBackdropFolder + "hill_prop_deadtree", 61f, floorY, 0.5f, HillBackdropTint * 0.85f);
+        }
+
+        // 추격 구간의 발판(용암 균열 타일셋). 2단 점프(약 3.25)로 이어지는 윗길과, 바닥에 선 사슬 다리·계단·기둥.
+        // 바닥은 막힘 없이 달릴 수 있고, 윗길은 바닥에 솟는 피의 가시를 피하는 대신 조금 돌아가는 길이다.
         // surfaceFromTopPx는 조각 그림 맨 위에서 밟는 면까지의 픽셀(PPU 130).
         private static void SpawnHillPlatforms(Transform parent, int floorY)
         {
-            SpawnHillGround(parent, "hill_pillar_stump", -31.5f, floorY, -1);
-            SpawnHillGround(parent, "hill_stairs", -22f, floorY, 44);
-            SpawnPlatform(parent, "hill_rock_a", -25.5f, floorY + 2.6f, 32, HillPropFolder);
-            SpawnPlatform(parent, "hill_ledge_a", -18.5f, floorY + 3.4f, 22, HillPropFolder);
-            SpawnPlatform(parent, "hill_rock_c", -14.5f, floorY + 5.2f, 24, HillPropFolder);
-            SpawnHillGround(parent, "hill_pillar_tall", -9.5f, floorY, 4);
-            SpawnPlatform(parent, "hill_rock_b", -7f, floorY + 3.9f, 40, HillPropFolder);
-            SpawnHillGround(parent, "hill_bridge", -0.5f, floorY, 20);
-            SpawnPlatform(parent, "hill_ledge_b", 1.5f, floorY + 4.2f, 31, HillPropFolder);
-            SpawnHillGround(parent, "hill_pillar_mid", 6.2f, floorY, 20);
+            // 앞쪽 구간(x -75 ~ -28)
+            SpawnHillGround(parent, "hill_pillar_stump", -67f, floorY, -1);
+            SpawnHillGround(parent, "hill_stairs", -60f, floorY, 44);
+            SpawnPlatform(parent, "hill_rock_a", -61f, floorY + 2.8f, 32, HillPropFolder);
+            SpawnPlatform(parent, "hill_ledge_a", -57f, floorY + 3.4f, 22, HillPropFolder);
+            SpawnHillGround(parent, "hill_pillar_mid", -53f, floorY, 20);
+            SpawnPlatform(parent, "hill_rock_c", -53.5f, floorY + 5.4f, 24, HillPropFolder);
+            SpawnHillGround(parent, "hill_bridge", -41f, floorY, 20);
+            SpawnPlatform(parent, "hill_rock_b", -46f, floorY + 3.9f, 40, HillPropFolder);
+            SpawnPlatform(parent, "hill_ledge_b", -40f, floorY + 4.4f, 31, HillPropFolder);
+            SpawnPlatform(parent, "hill_rock_d", -35.5f, floorY + 3f, 32, HillPropFolder);
+            // 뒤쪽 구간(x -28 ~ 48)
+            SpawnHillGround(parent, "hill_pillar_stump", -24f, floorY, -1);
+            SpawnPlatform(parent, "hill_rock_a", -21f, floorY + 2.6f, 32, HillPropFolder);
+            SpawnHillGround(parent, "hill_stairs", -17f, floorY, 44);
+            SpawnPlatform(parent, "hill_ledge_a", -13f, floorY + 3.4f, 22, HillPropFolder);
+            SpawnPlatform(parent, "hill_rock_c", -9.5f, floorY + 5.2f, 24, HillPropFolder);
+            SpawnHillGround(parent, "hill_pillar_tall", -6f, floorY, 4);
+            SpawnPlatform(parent, "hill_rock_b", -3f, floorY + 3.9f, 40, HillPropFolder);
+            SpawnHillGround(parent, "hill_bridge", 4f, floorY, 20);
+            SpawnPlatform(parent, "hill_ledge_b", 8f, floorY + 4.2f, 31, HillPropFolder);
+            SpawnPlatform(parent, "hill_rock_a", 12f, floorY + 2.8f, 32, HillPropFolder);
+            SpawnHillGround(parent, "hill_pillar_mid", 15f, floorY, 20);
+            SpawnPlatform(parent, "hill_ledge_a", 19f, floorY + 3.4f, 22, HillPropFolder);
+            SpawnHillGround(parent, "hill_stairs", 23f, floorY, 44);
+            SpawnPlatform(parent, "hill_rock_c", 23.5f, floorY + 5.4f, 24, HillPropFolder);
+            SpawnPlatform(parent, "hill_rock_b", 28.5f, floorY + 3.9f, 40, HillPropFolder);
+            SpawnHillGround(parent, "hill_pillar_tall", 32f, floorY, 4);
+            SpawnPlatform(parent, "hill_ledge_b", 34f, floorY + 4.4f, 31, HillPropFolder);
+            // x 37 ~ 48은 비워 둔다: 제단(HillAltarX)과 솟는 땅, 오른쪽 왕좌 벼랑.
+        }
+
+        // 추격 구간 바닥의 피의 간헐천(HillGeyser). 바닥 소품(계단·다리·기둥) 사이 맨땅에만 두고, 결전장에는 두지 않는다.
+        // (x, 분출 사이 잠잠한 시간, 첫 분출까지 더 기다릴 시간) — 서로 어긋나게 터져 달리는 박자를 바꾸게 한다.
+        private static readonly (float X, float Idle, float Phase)[] HillGeyserSpots =
+        {
+            (-64.5f, 2.6f, 2.0f),
+            (-50.5f, 2.2f, 0.6f),
+            (-32.5f, 2.8f, 1.4f),
+            (-28f, 2.6f, 0.3f),
+            (-11f, 2.2f, 0.4f),
+            (-3.5f, 3.0f, 2.0f),
+            (11.5f, 2.4f, 0.9f),
+            (18.5f, 2.8f, 2.4f),
+            (27f, 2.2f, 1.2f),
+        };
+
+        private static void SpawnHillGeysers(Transform parent, int floorY)
+        {
+            foreach (var spot in HillGeyserSpots)
+                HillGeyser.Spawn(parent, player, spot.X, floorY, spot.Idle, spot.Phase);
         }
 
         private static void SpawnHillGround(Transform parent, string name, float x, int floorY, int surfaceFromTopPx)
@@ -175,26 +248,30 @@ namespace Aethoria.Bootstrap
             AddOneWaySurface(go, sprite, (sprite.rect.height - surfaceFromTopPx) / sprite.pixelsPerUnit);
         }
 
-        // 걸어가는 동안 들리는 루나벨의 목소리와 붉은 환영.
+        // 추격 중에 지나는 자리마다 들리는 루나벨의 목소리와 네크로시아의 혼잣말(첫 대사는 HillEscape가 띄운다).
         private static void SpawnHillApproach(int floorY)
         {
-            var frames = Resources.LoadAll<Sprite>(FinalBossAI.IdlePath);
-            Sprite phantom = null;
-            if (frames != null && frames.Length > 0)
-            {
-                System.Array.Sort(frames, (a, b) => string.CompareOrdinal(a.name, b.name));
-                phantom = frames[0];
-            }
             var go = new GameObject("HillApproach");
             go.transform.SetParent(stageRoot.transform);
             go.AddComponent<HillApproach>().Initialize(player.transform, npcDialogueUI, new[]
             {
-                new HillApproach.Voice { X = -30f, Line = "...또 왔구나, 사신. 그 다리로 여기까지 기어 올라오다니." },
-                new HillApproach.Voice { X = -21f, Necrosia = true, Line = "...목소리가 언덕 전체에서 울린다." },
+                new HillApproach.Voice { X = -48f, Necrosia = true, Line = "...멈추면 따라잡힌다. 계속 위로!" },
                 new HillApproach.Voice { X = -12f, Line = "그날 네 피 맛이 아직도 혀끝에 남아 있어. 달콤하고, 따뜻했지." },
-                new HillApproach.Voice { X = -4f, Line = "도망치지 않은 건 칭찬해 줄게. 이번엔... 얼마나 버틸까?", PhantomX = 3.5f },
-                new HillApproach.Voice { X = 5f, Necrosia = true, Line = "이번엔 다르다. 빼앗긴 건 전부 되찾는다." },
-            }, phantom, floorY);
+                new HillApproach.Voice { X = 8f, Line = "달아나, 달아나. 붉은 달은 언덕 끝까지 너를 비춰." },
+                new HillApproach.Voice { X = 30f, Necrosia = true, Line = "...저 앞에 제단이 보인다. 저기까지만 버티면 된다." },
+            }, null, floorY);
+        }
+
+        // 맵 끝 제단까지 붉은 톱날에 쫓기는 추격전. 통과하면 이후 재도전은 결전장 입구에서 시작한다.
+        private static HillEscape SpawnHillEscape(int xMin, int floorY)
+        {
+            var go = new GameObject("HillEscape");
+            go.transform.SetParent(stageRoot.transform);
+            var escape = go.AddComponent<HillEscape>();
+            escape.Initialize(player, npcDialogueUI, xMin, HillArenaX, floorY, () => hillEscapeCleared = true);
+            // 톱날이 몰아치기 전 대사는 한 번 보면(이번 판에서) 추격을 다시 할 때 건너뛴다.
+            escape.SetOpeningTalk(hillChaseTalkSeen, () => hillChaseTalkSeen = true);
+            return escape;
         }
 
         // 천상의 신전, 이리아의 성소 포탈: 보랏빛 성전 문틀(신비로운 보랏빛 성전 포털, 1086x1448) 한 장을 고정으로 세우고,

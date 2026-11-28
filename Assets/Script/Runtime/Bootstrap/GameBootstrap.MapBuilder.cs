@@ -277,6 +277,7 @@ namespace Aethoria.Bootstrap
         private static void OpenBossExitPortal(FramedPortalStyle framed = null)
         {
             if (stageRoot == null) return;
+            if (TryAdvanceBossRush()) return; // 보스 러시 중이면 포탈 대신 다음 보스로
             var portal = SpawnPortal(stageRoot.transform, mapXMax - 0.5f, mapYMin, backward: false, framed: framed);
             portal.SetCustomTrigger(() => ReturnToVillage(spawnAtNoa: true));
         }

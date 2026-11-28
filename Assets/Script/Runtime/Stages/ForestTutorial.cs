@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using Aethoria.Characters;
@@ -7,79 +8,98 @@ using Aethoria.UI;
 
 namespace Aethoria.Stages
 {
-    // 새 게임 튜토리얼(어둠의 숲). 도입 스토리(StoryIntroUI)가 끝나면 네크로시아가 숲에서 눈을 뜨고,
-    // 화면 위쪽 안내(TutorialUI)를 따라 이동 → 점프 → 이단 점프 → 대시를 차례로 해 본다. 다 해내면 숲의 정령 한 마리가
-    // 나타나고, 전투 안내창을 본 뒤 기본 공격으로 싸운다. 정령은 기본 공격으로는 쓰러지지 않아서(TutorialSkillFinish)
-    // 체력이 절반 아래로 떨어지면 스킬로 마무리하라고 알려 준다. 정령을 잡으면 숲 출구 포탈이 열린다(onCleared).
-    // 독백은 네크로시아 대화창(UI/Player_Talk)에 띄우고 [Z]/Enter로 넘긴다.
+    // 새 게임 튜토리얼(어둠의 숲). 도입 스토리(StoryIntroUI)가 끝나면 네크로시아가 숲에서 눈을 뜨고, 오른쪽으로 숲을 빠져나가며
+    // 길을 막는 것들을 넘는 동안 조작을 익힌다. 안내(TutorialUI 위쪽 띠)는 장애물 앞에 다가갔을 때만 뜬다.
+    //   쓰러진 통나무 → 점프, 거목 더미 → 이단 점프, 솟아오르는 붉은 가시덤불 → 대시(무적)로 뚫기.
+    // 그 너머에서 전투: 숲의 정령 한 마리(기본 공격으로 잡힌다) → 세 마리가 둘러싼다(스킬로만 쓰러진다, TutorialSkillFinish).
+    // 몰리는 순간 각성 연출(슬로모션·줌·보랏빛 충격파)과 함께 첫 스킬(A 낫 일섬)이 깨어나고, 마지막 일격은 느리게 보여 준다.
+    // 다 잡으면 붉은 달빛이 짙어지며 붉은 기운에 물든 기사의 그림자가 숲 저편을 지나가고(2장 복선), 출구 포탈이 열린다(onCleared).
+    // 조작을 멈추는 독백(대화창, [Z]/Enter로 넘김)은 깨어날 때·각성·마지막에만 쓰고, 나머지는 머리 위 혼잣말로 흘려보낸다.
     public class ForestTutorial : MonoBehaviour
     {
         private const string PlayerNextHint = "   <color=#B98CE8>[Z]</color>";
 
-        private const float MoveGoalDistance = 3f;
-        private const float MonsterSpawnDistance = 6f;
-        private const float StepPause = 0.4f;
+        // 코스 배치(월드 x). 맵은 x -16 ~ 16, 네크로시아는 -14에서 깨어나고 출구 포탈은 오른쪽 끝(14.5)에 열린다.
+        private const float LogX = -8.5f;
+        private const float PileX = -2.5f;
+        private const float ThornX = 3f;
+        private const float GuideLead = 4f;        // 장애물 왼쪽 끝 이만큼 앞에서 안내를 띄운다
+        private const float WalkGoalDistance = 2f;
+
+        // 둘러싼 정령들 앞에서 각성이 일어나는 때: 누구든 체력 절반 아래 / 내 체력 70% 아래 / 이만큼 버텼을 때.
+        private const float AwakenAfterSeconds = 7f;
+        private const float AwakenPlayerHpFraction = 0.7f;
+
+        private const float AwakenSlowScale = 0.2f;
+        private const float FinalBlowSlowScale = 0.25f;
+        private const float AwakenZoom = 2.9f;
+        private const float FinalBlowZoom = 3.3f;
 
         private static readonly string[] WakeLines =
         {
             "......",
             "...여긴... 숲인가.",
             "몸이 무겁다. 대체 얼마나 잠들어 있었던 거지.",
-            "...루나벨. 그 붉은 달만큼은 잊을 리가 없다.",
             "우선 몸부터 다시 움직여 봐야겠군.",
         };
 
-        private static readonly string[] EncounterLines =
-        {
-            "감각이 조금씩 돌아온다.",
-            "...기척이다.",
-        };
-
-        private static readonly string[] BeforeBattleLines =
-        {
-            "숲의 정령인가. 상대로는 나쁘지 않군.",
-            "낫을 쥐는 감각부터 되찾아야겠다.",
-        };
-
-        // 정령이 약해졌을 때: 첫 스킬(A)이 깨어난다.
+        // 정령들에게 몰렸을 때: 첫 스킬(A)이 깨어난다.
         private static readonly string[] AwakenLines =
         {
             "...이 감각. 낫이 손 안에서 돌고 싶어 한다.",
-            "몸이 기억하고 있다 — 낫 회전 베기.",
+            "몸이 기억하고 있다 — 낫 일섬.",
         };
 
         private static readonly string[] ClearLines =
         {
             "낫은 돌아왔다. 하지만 나머지 기술은... 아직 흐릿하군.",
+        };
+
+        private static readonly string[] OmenLines =
+        {
+            "...방금 그 그림자. 붉은 기운이 섞여 있었다.",
             "루나벨... 이번에는 내가 이긴다. 잃어버린 모든 것을 되찾겠다.",
         };
 
         private Character player;
         private CharacterMovement2D movement;
-        private CharacterSkillDash dash;
         private SkillBook skillBook;
         private NpcDialogueUI dialogueUI;
         private TutorialUI tutorialUI;
         private StoryIntroUI storyUI;
-        private System.Func<float, Monster> spawnMonster;
-        private System.Action onCleared;
+        private Transform root;
+        private int floorY;
         private float mapXMin, mapXMax;
-        private bool doubleJumped;
+        private System.Func<float, bool, Monster> spawnMonster;
+        private System.Action onCleared;
 
+        private TutorialCourse.Obstacle log;
+        private TutorialCourse.Obstacle pile;
+        private BloodThornWall thorns;
+        private bool thornBarkShown;
+        private bool slowMotion;
+
+        // monsterSpawner(x, skillFinishOnly): 그 자리에 숲의 정령을 세운다. skillFinishOnly면 스킬로만 쓰러진다.
         public void Initialize(Character targetPlayer, NpcDialogueUI dialogue, TutorialUI tutorial, StoryIntroUI story,
-            float xMin, float xMax, System.Func<float, Monster> monsterSpawner, System.Action cleared)
+            Transform stageRoot, int floor, float xMin, float xMax, System.Func<float, bool, Monster> monsterSpawner, System.Action cleared)
         {
             player = targetPlayer;
             movement = player.GetComponent<CharacterMovement2D>();
-            dash = player.GetComponent<CharacterSkillDash>();
             skillBook = player.GetComponent<SkillBook>();
             dialogueUI = dialogue;
             tutorialUI = tutorial;
             storyUI = story;
+            root = stageRoot;
+            floorY = floor;
             mapXMin = xMin;
             mapXMax = xMax;
             spawnMonster = monsterSpawner;
             onCleared = cleared;
+
+            log = TutorialCourse.FallenLog(root, LogX, floorY);
+            pile = TutorialCourse.LogPile(root, PileX, floorY);
+            thorns = BloodThornWall.Spawn(root, ThornX, floorY, player);
+            thorns.Blocked += HandleThornBlocked;
 
             // 스토리가 끝나기 전부터 눈을 감은 채로 둔다(스토리 창이 닫히는 순간 숲이 그대로 보이지 않게).
             tutorialUI.SetEyesClosed(true);
@@ -87,7 +107,6 @@ namespace Aethoria.Stages
             {
                 movement.SetCutsceneLocked(true);
                 movement.Face(Vector2.right);
-                movement.OnDoubleJump += HandleDoubleJump;
             }
         }
 
@@ -98,23 +117,30 @@ namespace Aethoria.Stages
 
         private void OnDestroy()
         {
-            if (movement != null)
-            {
-                movement.OnDoubleJump -= HandleDoubleJump;
-                // 독백 도중 숲이 지워지면(관리자 이동 등) 묶인 조작을 풀어 준다.
-                movement.SetCutsceneLocked(false);
-            }
-            // 튜토리얼 도중 쓰러지거나 타이틀로 나가 숲이 지워지면 안내/눈꺼풀/대사창이 남지 않게 정리한다.
+            if (slowMotion) Time.timeScale = 1f;
+            if (thorns != null) thorns.Blocked -= HandleThornBlocked;
+            // 독백 도중 숲이 지워지면(관리자 이동 등) 묶인 조작을 풀어 준다.
+            if (movement != null) movement.SetCutsceneLocked(false);
+            var follow = FindCameraFollow();
+            if (follow != null) follow.ResetZoom(0.01f);
+            // 튜토리얼 도중 쓰러지거나 타이틀로 나가 숲이 지워지면 안내/눈꺼풀/대사창/말풍선/붉은빛이 남지 않게 정리한다.
             if (tutorialUI != null)
             {
                 tutorialUI.HideGuide();
                 tutorialUI.SetGuideHidden(false);
                 tutorialUI.SetEyesClosed(false);
+                tutorialUI.HideBark();
+                tutorialUI.SetTint(Color.clear);
             }
             if (dialogueUI != null) dialogueUI.Hide();
         }
 
-        private void HandleDoubleJump() => doubleJumped = true;
+        private void HandleThornBlocked()
+        {
+            if (thornBarkShown) return;
+            thornBarkShown = true;
+            Bark("크윽... 그냥은 못 지나가겠군.");
+        }
 
         private IEnumerator Run()
         {
@@ -123,95 +149,232 @@ namespace Aethoria.Stages
             yield return tutorialUI.OpenEyes();
             yield return Monologue(WakeLines);
 
-            // 조작법 안내창(UI/TutorialPanel 틀)을 한 번 보여준 뒤 이동 연습을 시작한다.
-            bool controlsClosed = false;
-            tutorialUI.Show(TutorialUI.ControlPages, () => controlsClosed = true);
-            while (!controlsClosed) yield return null;
-
-            // ---- 이동 ----
-            SetInputLocked(false);
+            // ---- 걷기 ----
             tutorialUI.ShowGuide("← → 키로 걸어 보자");
+            yield return WaitWalked(WalkGoalDistance);
+            yield return tutorialUI.CompleteGuide();
+            Bark("...루나벨. 그 붉은 달만큼은 잊을 리가 없다.", 3.2f);
+
+            // ---- 점프: 쓰러진 통나무 ----
+            yield return WaitUntilPast(log.Left - GuideLead);
+            tutorialUI.ShowGuide("↑ 키로 점프 — 쓰러진 통나무를 넘자");
+            yield return WaitUntilPast(log.Right + 0.2f);
+            yield return tutorialUI.CompleteGuide();
+            Bark("감각이 조금씩 돌아온다.");
+
+            // ---- 이단 점프: 거목 더미 ----
+            yield return WaitUntilPast(pile.Left - GuideLead);
+            tutorialUI.ShowGuide("점프 중에 ↑ 를 한 번 더 — 이단 점프로 거목을 넘자!");
+            yield return WaitUntilPast(pile.Right + 0.2f);
+            yield return tutorialUI.CompleteGuide();
+
+            // ---- 대시: 솟아오르는 붉은 가시덤불 ----
+            yield return WaitUntilPast(thorns.Left - GuideLead);
+            thorns.Erupt();
+            Bark("...붉은 가시? 이 숲에 이런 건 없었다.");
+            tutorialUI.ShowGuide("Shift 대시 — 대시 중에는 무적! 가시덤불을 뚫고 지나가자");
+            yield return WaitUntilPast(thorns.Right + 0.3f);
+            yield return tutorialUI.CompleteGuide();
+            while (!movement.IsGrounded) yield return null;
+
+            // ---- 전투 1: 정령 한 마리 ----
+            Bark("...기척이다.");
+            yield return new WaitForSeconds(0.6f);
+            var first = SpawnSpirit(ArenaX(player.transform.position.x + 4.5f), skillFinishOnly: false);
+            tutorialUI.ShowGuide("Z 키로 숲의 정령을 공격하자");
+            yield return WaitAllDead(new List<Monster> { first }, finalBlow: false);
+            yield return tutorialUI.CompleteGuide();
+            Bark("아직 낫이 무겁군.");
+            yield return new WaitForSeconds(1f);
+
+            // ---- 전투 2: 둘러싼 정령들 → 각성 ----
+            float px = player.transform.position.x;
+            var wave = new List<Monster>
+            {
+                SpawnSpirit(ArenaX(px - 3.2f), skillFinishOnly: true),
+                SpawnSpirit(ArenaX(px + 3f), skillFinishOnly: true),
+                SpawnSpirit(ArenaX(px + 5f), skillFinishOnly: true),
+            };
+            Bark("...하나가 아니었나.");
+            tutorialUI.ShowGuide("정령들에게 둘러싸였다! 점프와 대시로 피하며 공격하자");
+            float waveStart = Time.time;
+            while (!AwakenReady(wave, waveStart)) yield return null;
+            tutorialUI.HideGuide();
+
+            yield return Awakening(wave);
+            tutorialUI.ShowGuide("A 키 — 낫 일섬으로 정령들을 베어 버리자! (바라보는 쪽으로 길게 벤다)");
+            yield return WaitAllDead(wave, finalBlow: true);
+            yield return tutorialUI.CompleteGuide();
+
+            // ---- 마무리: 붉은 그림자 ----
+            yield return Monologue(ClearLines);
+            yield return ShadowOmen();
+            onCleared?.Invoke();
+            tutorialUI.ShowGuide("→ 오른쪽 끝 포탈로 숲을 빠져나가자");
+        }
+
+        // ---------------------------------------------------------------- 진행 조건
+
+        private IEnumerator WaitWalked(float distance)
+        {
             float walked = 0f;
             float lastX = player.transform.position.x;
-            while (walked < MoveGoalDistance)
+            while (walked < distance)
             {
                 float x = player.transform.position.x;
                 walked += Mathf.Abs(x - lastX);
                 lastX = x;
                 yield return null;
             }
-            yield return tutorialUI.CompleteGuide();
-            yield return new WaitForSeconds(StepPause);
-
-            // ---- 점프 ----
-            tutorialUI.ShowGuide("↑ 키로 점프해 보자");
-            while (movement.IsGrounded || movement.VerticalVelocity <= 0.5f) yield return null;
-            yield return tutorialUI.CompleteGuide();
-            yield return new WaitForSeconds(StepPause);
-
-            // ---- 이단 점프 ----
-            tutorialUI.ShowGuide("점프 중에 ↑ 를 한 번 더 — 이단 점프!");
-            doubleJumped = false;
-            while (!doubleJumped) yield return null;
-            yield return tutorialUI.CompleteGuide();
-            yield return new WaitForSeconds(StepPause);
-
-            // ---- 대시 ----
-            tutorialUI.ShowGuide("Shift 키로 대시해 보자 (대시 중에는 무적)");
-            while (dash != null && !dash.IsDashing) yield return null;
-            yield return tutorialUI.CompleteGuide();
-
-            // 공중에서 대사가 나오면 떨어지는 도중에 굳어 보이므로 땅에 내려올 때까지 기다린다.
-            while (!movement.IsGrounded) yield return null;
-            yield return new WaitForSeconds(StepPause);
-
-            // ---- 전투 ----
-            yield return Monologue(EncounterLines);
-            var enemy = spawnMonster(PickMonsterX());
-            // 독백과 안내창을 보는 동안 다가와서 먼저 공격하지 않게 잠깐 세워 둔다.
-            var enemyAI = enemy != null ? enemy.GetComponent<MonsterAI>() : null;
-            if (enemyAI != null) enemyAI.enabled = false;
-            yield return Monologue(BeforeBattleLines);
-
-            bool pagesClosed = false;
-            tutorialUI.Show(TutorialUI.BattlePages, () => pagesClosed = true);
-            while (!pagesClosed) yield return null;
-            if (enemyAI != null) enemyAI.enabled = true;
-
-            tutorialUI.ShowGuide("Z 키로 숲의 정령을 공격하자");
-            bool enemyDead = enemy == null || enemy.IsDead;
-            if (enemy != null) enemy.OnDied += _ => enemyDead = true;
-            while (!enemyDead && enemy.CurrentHp > enemy.MaxHp * TutorialSkillFinish.HintHealthFraction) yield return null;
-
-            if (!enemyDead)
-            {
-                yield return tutorialUI.CompleteGuide();
-                // 정령이 약해진 순간 몸이 기억해 내며 첫 스킬(A 낫 회전 베기)이 깨어난다. 독백 동안은 정령을 세워 둔다.
-                if (enemyAI != null) enemyAI.enabled = false;
-                yield return Monologue(AwakenLines);
-                skillBook?.Learn("A");
-                if (enemyAI != null) enemyAI.enabled = true;
-                tutorialUI.ShowGuide("A 키 — 낫 회전 베기로 정령을 마무리하자!");
-                while (!enemyDead) yield return null;
-            }
-            yield return tutorialUI.CompleteGuide();
-
-            yield return Monologue(ClearLines);
-            onCleared?.Invoke();
-            tutorialUI.ShowGuide("→ 오른쪽 끝 포탈로 숲을 빠져나가자");
         }
 
-        // 정령은 플레이어 앞쪽(오른쪽)에 세우되, 맵 끝에 너무 가까우면 반대쪽에 세운다.
-        private float PickMonsterX()
+        private IEnumerator WaitUntilPast(float x)
         {
-            float x = player.transform.position.x + MonsterSpawnDistance;
-            if (x > mapXMax - 1.5f) x = player.transform.position.x - MonsterSpawnDistance;
-            return Mathf.Clamp(x, mapXMin + 1.5f, mapXMax - 1.5f);
+            while (player.transform.position.x < x) yield return null;
         }
+
+        private static bool AllDead(List<Monster> monsters)
+        {
+            foreach (var m in monsters)
+                if (m != null && !m.IsDead) return false;
+            return true;
+        }
+
+        private bool AwakenReady(List<Monster> wave, float startTime)
+        {
+            if (Time.time - startTime >= AwakenAfterSeconds) return true;
+            if (player.CurrentHp <= player.MaxHp * AwakenPlayerHpFraction) return true;
+            foreach (var m in wave)
+                if (m != null && !m.IsDead && m.CurrentHp <= m.MaxHp * TutorialSkillFinish.HintHealthFraction) return true;
+            return false;
+        }
+
+        // finalBlow면 마지막 한 마리가 쓰러지는 순간을 느리게, 가까이 보여 준다.
+        private IEnumerator WaitAllDead(List<Monster> monsters, bool finalBlow)
+        {
+            while (!AllDead(monsters)) yield return null;
+            if (!finalBlow) yield break;
+
+            var follow = FindCameraFollow();
+            yield return null; // 처치 히트스톱이 먼저 끝나게 한 프레임 쉰다
+            if (!Mathf.Approximately(Time.timeScale, 1f)) yield return new WaitForSecondsRealtime(0.08f);
+            BeginSlowMotion(FinalBlowSlowScale);
+            if (follow != null) follow.ZoomTo(FinalBlowZoom, 0.1f);
+            yield return new WaitForSecondsRealtime(0.6f);
+            EndSlowMotion(FinalBlowSlowScale);
+            if (follow != null) follow.ResetZoom(0.5f);
+            yield return new WaitForSeconds(0.5f);
+        }
+
+        // ---------------------------------------------------------------- 연출
+
+        private Monster SpawnSpirit(float x, bool skillFinishOnly)
+        {
+            var monster = spawnMonster(x, skillFinishOnly);
+            if (monster != null) StartCoroutine(RiseIn(monster));
+            return monster;
+        }
+
+        // 땅에서 보랏빛 연기와 함께 솟아난다. 나타나는 동안은 덤비지 않는다.
+        private IEnumerator RiseIn(Monster monster)
+        {
+            var ai = monster.GetComponent<MonsterAI>();
+            if (ai != null) ai.enabled = false;
+            Vector3 feet = monster.transform.position;
+            for (int i = 0; i < 4; i++)
+                PuffFx.Spawn(root, feet + new Vector3((i - 1.5f) * 0.3f, 0.1f, 0f), 0.3f, 1.3f, new Color(0.6f, 0.35f, 0.95f, 0.6f), 0.6f, 1.4f, 4);
+            yield return new WaitForSeconds(0.55f);
+            if (ai != null && monster != null && !monster.IsDead) ai.enabled = true;
+        }
+
+        private IEnumerator Awakening(List<Monster> wave)
+        {
+            SetAIs(wave, false);
+            SetInputLocked(true);
+            var follow = FindCameraFollow();
+            Vector3 center = player.transform.position + Vector3.up * 0.9f;
+
+            BeginSlowMotion(AwakenSlowScale);
+            // 카메라 줌은 게임 시간으로 움직여서, 느려진 만큼 짧게 준다.
+            if (follow != null)
+            {
+                follow.ZoomTo(AwakenZoom, 0.12f);
+                follow.Shake(0.15f, 0.12f);
+            }
+            ShockwaveBurst.Play(this, center, root, new ShockwaveBurst.Settings
+            {
+                rings = 3,
+                interval = 0.12f,
+                duration = 0.7f,
+                maxSize = 9f,
+                squash = 0.55f,
+                ringColor = new Color(0.68f, 0.38f, 1f, 0.85f),
+                flashColor = new Color(0.7f, 0.45f, 1f, 0.45f),
+                flashDuration = 0.4f,
+                sortingOrder = 6,
+            });
+            yield return new WaitForSecondsRealtime(0.8f);
+            EndSlowMotion(AwakenSlowScale);
+
+            yield return Monologue(AwakenLines);
+            skillBook?.Learn("A");
+            Bark("...가자.", 1.6f);
+            if (follow != null) follow.ResetZoom(0.4f);
+            SetAIs(wave, true);
+        }
+
+        private IEnumerator ShadowOmen()
+        {
+            SetInputLocked(true);
+            var follow = FindCameraFollow();
+            StartCoroutine(tutorialUI.FadeTint(new Color(0.55f, 0.02f, 0.06f, 0.24f), 1.2f));
+            if (follow != null) follow.Shake(1.2f, 0.04f);
+            yield return new WaitForSeconds(0.8f);
+
+            // 숲 저편(플레이어 앞쪽, 화면 안)에서 오른쪽으로 걸어가다 사라진다.
+            float x = Mathf.Clamp(player.transform.position.x + 3.5f, mapXMin + 2f, mapXMax - 5f);
+            KnightSilhouette.Spawn(root, new Vector3(x, floorY, 0f), 3f);
+            yield return new WaitForSeconds(3f);
+
+            yield return Monologue(OmenLines);
+            StartCoroutine(tutorialUI.FadeTint(Color.clear, 1.6f));
+        }
+
+        private void BeginSlowMotion(float scale)
+        {
+            if (!Mathf.Approximately(Time.timeScale, 1f)) return;
+            Time.timeScale = scale;
+            slowMotion = true;
+        }
+
+        // 그사이 다른 창이 시간을 가져갔으면(일시정지 등) 그쪽에 맡긴다.
+        private void EndSlowMotion(float scale)
+        {
+            if (slowMotion && Mathf.Approximately(Time.timeScale, scale)) Time.timeScale = 1f;
+            slowMotion = false;
+        }
+
+        private static void SetAIs(List<Monster> monsters, bool enabled)
+        {
+            foreach (var m in monsters)
+            {
+                if (m == null || m.IsDead) continue;
+                var ai = m.GetComponent<MonsterAI>();
+                if (ai != null) ai.enabled = enabled;
+            }
+        }
+
+        // 정령은 가시덤불 오른쪽 전투 구역 안에만 세운다.
+        private float ArenaX(float x) => Mathf.Clamp(x, thorns.Right + 1.2f, mapXMax - 1.5f);
+
+        private static CameraFollow FindCameraFollow() => Camera.main != null ? Camera.main.GetComponent<CameraFollow>() : null;
+
+        private void Bark(string line, float duration = 2.8f) => tutorialUI.ShowBark(player.transform, line, duration);
 
         private IEnumerator Monologue(string[] lines)
         {
             SetInputLocked(true);
+            tutorialUI.HideBark();
             for (int i = 0; i < lines.Length; i++)
             {
                 dialogueUI.ShowNecrosia(lines[i] + PlayerNextHint);

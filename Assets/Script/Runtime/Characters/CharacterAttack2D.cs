@@ -2,14 +2,16 @@ using System.Collections;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using Aethoria.Bootstrap;
+using Aethoria.Fx;
 using Aethoria.Monsters;
 
 namespace Aethoria.Characters
 {
     // Z = 기본 공격. 낫이 휘둘러지는 호의 안쪽(몸 앞부터 칼날 끝까지, 발밑부터 머리 위까지) 상자 안에 있는 몬스터를 때린다.
     //
-    // 연속기(UseCombo): 1타 위에서 아래로 내려치기(AttackDown 6프레임) → Z를 이어 누르면 2·3타 X자 연속 베기(AttackX 8프레임,
-    // 대각선 두 번 + X자 잔상). 1타가 거의 끝나 갈 때나 끝난 직후 잠깐(ComboWindow) 안에 누르면 이어지고, 늦으면 다시 1타부터.
+    // 연속기(UseCombo) 3연타: 1타 파고들며 올려베기(AttackRise) → 2타 한 바퀴 회전 베기(AttackSpin) →
+    // 3타 뛰어올라 내려찍기(AttackSmash, 마무리: 끊어 멈춤·큰 흔들림). 매 타마다 앞으로 조금 파고든다(CharacterMovement2D.LungeX).
+    // 각 타가 거의 끝나 갈 때나 끝난 직후 잠깐(ComboWindow) 안에 누르면 다음 타로 이어지고, 늦으면 다시 1타부터.
     // 피해는 칼날이 닿는 프레임에 들어간다(누르는 순간이 아니라). UseCombo를 끄면 예전 한 동작 공격(Attack 8프레임)으로 돌아간다.
     [RequireComponent(typeof(Character))]
     [RequireComponent(typeof(CharacterMovement2D))]
@@ -31,29 +33,64 @@ namespace Aethoria.Characters
         // ---- 연속기 ----
         public static bool UseCombo = true;
 
-        private const string DownClip = "Art/Necrosia/AttackDown";
-        private const string XClip = "Art/Necrosia/AttackX";
-        private const string XSlashFx = "Art/Effects/XSlash";
-        // 선 자세의 정수리~부츠 밑(px). 대기 모션의 같은 키(약 1.53유닛)로 보이게 맞춘다.
-        private const float DownStandPixels = 385f;
-        // 285일 땐 대기·1타보다 약 12% 크게 보여서(특징점 매칭으로 잰 얼굴·몸 배율) 그만큼 키웠다.
-        private const float XStandPixels = 319f;
-        private const float StandTargetHeight = 1.53f;
+        // 각 타: 그림 폴더, 선 자세 키(px, 정수리~부츠), 길이, 타격 시각, 피해 배율, 판정 상자(발 기준점에서 앞쪽 +x),
+        // 앞으로 파고드는 거리와 시간(시작 시각~끝 시각).
+        private struct ComboStep
+        {
+            public string Clip;
+            public float StandPixels, Duration, HitTime, Damage;
+            public float Near, Far, Bottom, Top;
+            public float LungeDistance, LungeFrom, LungeTo;
+            public bool Finisher;
+            public ComboFx[] Effects;
+        }
 
-        private const float DownDuration = 0.34f;    // 6프레임
-        private const float DownHitTime = 0.22f;     // 5번째 프레임(낫이 땅을 찍는 순간)
-        private const float DownDamage = 1f;
-        private const float XDuration = 0.46f;       // 8프레임
-        private const float XFirstHitTime = 0.07f;   // 2번째 프레임(첫 대각선)
-        private const float XSecondHitTime = 0.25f;  // 5번째 프레임(두 번째 대각선, X가 완성된다)
+        // 한 타에 붙는 이펙트: 시작 후 Time초에 발 기준점에서 Offset(앞쪽 +x) 자리에 Height 키로 한 번 재생한다.
+        private struct ComboFx
+        {
+            public string Path;
+            public float Time, Height, FrameTime;
+            public Vector2 Offset;
+        }
+
+        // 선 자세의 키를 대기 모션의 같은 키(약 1.53유닛)로 보이게 맞춘다.
+        private const float StandTargetHeight = 1.53f;
+        private static readonly ComboStep[] Steps =
+        {
+            // 1타 올려베기(6장 × 0.06초): 3번째 장에서 낫이 아래에서 위로 쓸어 올라간다. 머리 위까지 벤다.
+            new ComboStep { Clip = "Art/Necrosia/AttackRise", StandPixels = 256f, Duration = 0.36f, HitTime = 0.12f, Damage = 1f,
+                Near = -0.3f, Far = 2.2f, Bottom = -0.1f, Top = 2.6f, LungeDistance = 0.45f, LungeFrom = 0.03f, LungeTo = 0.15f,
+                Effects = new[]
+                {
+                    // 아래 뒤에서 위 앞으로 쓸어 올리는 초승달(가장 밝은 3번째 장이 타격 순간에 오게).
+                    new ComboFx { Path = "Art/Effects/ComboRiseSlash", Time = 0.07f, Height = 2.1f, FrameTime = 0.035f, Offset = new Vector2(0.95f, 1.15f) },
+                } },
+            // 2타 한 바퀴 회전 베기(6장 × 0.07초): 2~3번째 장에서 등을 돌리며 돌고, 4번째 장에서 앞을 가로로 벤다.
+            // 몸 둘레를 도는 베기라 등 뒤에 붙은 적도 맞는다.
+            new ComboStep { Clip = "Art/Necrosia/AttackSpin", StandPixels = 256f, Duration = 0.42f, HitTime = 0.21f, Damage = 1f,
+                Near = -1.5f, Far = 2.2f, Bottom = -0.1f, Top = 1.8f, LungeDistance = 0.35f, LungeFrom = 0.05f, LungeTo = 0.25f,
+                Effects = new[]
+                {
+                    // 허리 둘레의 납작한 고리(가장 밝은 5번째 장이 앞을 베는 순간에 오게). 그림 폭 약 3.6유닛.
+                    new ComboFx { Path = "Art/Effects/ComboSpinRing", Time = 0.07f, Height = 1.62f, FrameTime = 0.035f, Offset = new Vector2(0.2f, 0.9f) },
+                } },
+            // 3타 뛰어올라 내려찍기(6장 × 0.08초): 4번째 장에서 내려긋고 5번째 장에서 앞쪽 바닥을 찍는다(마무리).
+            new ComboStep { Clip = "Art/Necrosia/AttackSmash", StandPixels = 257f, Duration = 0.48f, HitTime = 0.32f, Damage = 1.5f,
+                Near = -0.2f, Far = 2.6f, Bottom = -0.1f, Top = 2.4f, LungeDistance = 0.6f, LungeFrom = 0.06f, LungeTo = 0.3f,
+                Finisher = true,
+                Effects = new[]
+                {
+                    // 머리 위에서 앞쪽 바닥까지 내려긋는 궤적(아래 끝이 낫이 바닥을 찍는 자리) → 그 자리에서 바닥 충격.
+                    new ComboFx { Path = "Art/Effects/ComboSmashSlash", Time = 0.2f, Height = 2.6f, FrameTime = 0.045f, Offset = new Vector2(1.05f, 0f) },
+                    new ComboFx { Path = "Art/Effects/ComboImpact", Time = 0.31f, Height = 1.85f, FrameTime = 0.05f, Offset = new Vector2(1.05f, 0f) },
+                } },
+        };
         // 후딜: 동작의 이 비율이 지나면 제자리 묶임이 풀리고 다음 공격·이동으로 끊을 수 있다(남은 프레임은 건너뛴다).
         private const float RecoveryCancelAt = 0.8f;
-        private const float XDamage = 0.75f;          // 두 번 맞으니 한 번은 조금 약하게
-        private const float ComboBufferFrom = 0.55f;  // 1타 재생이 이만큼(비율) 지나면 다음 입력을 미리 받아 둔다
-        private const float ComboWindow = 0.35f;      // 1타가 끝난 뒤 이 시간 안에 누르면 2·3타로 이어진다
-        private const float XSlashFrameTime = 0.05f;
-        private const float XSlashHeight = 1.9f;      // 잔상 높이(유닛)
-        private static readonly Vector2 XSlashOffset = new Vector2(0.95f, 0.75f); // 발 기준점에서 앞·위로
+        private const float ComboBufferFrom = 0.55f;  // 한 타 재생이 이만큼(비율) 지나면 다음 입력을 미리 받아 둔다
+        private const float ComboWindow = 0.35f;      // 한 타가 끝난 뒤 이 시간 안에 누르면 다음 타로 이어진다
+        private const float FinisherHitStop = 0.07f;
+        private const float FinisherRecovery = 0.15f; // 3타 뒤 후딜(동작이 끝난 뒤 다음 공격까지)
 
         // ---- 공중 공격: 공중제비를 돌며 낫으로 몸 둘레를 원형으로 베는 회전 베기(JumpAttack 8프레임) ----
         // 1번 준비 → 2~7번 한 바퀴 회전(보랏빛 원형 베기 고리) → 8번 마무리. 점프 한 번에 한 번만 쓸 수 있고,
@@ -76,12 +113,14 @@ namespace Aethoria.Characters
         private AttackSpriteAnimator attackAnimator;
 
         private float cooldownRemaining;
-        private int comboStep;            // 0 = 다음은 1타, 1 = 다음은 2·3타
-        private float comboTimer;         // 1타가 끝난 뒤 남은 연결 시간
+        private int comboStep;            // 다음에 나갈 타(0 = 1타)
+        private float comboTimer;         // 한 타가 끝난 뒤 남은 연결 시간
         private float stepElapsed;
         private float stepDuration;
         private bool bufferedNext;
         private Coroutine hitRoutine;
+        private Coroutine lungeRoutine;
+        private readonly System.Collections.Generic.List<Coroutine> fxRoutines = new System.Collections.Generic.List<Coroutine>();
 
         public float CooldownRemaining => cooldownRemaining;
         public float Cooldown => cooldown;
@@ -93,7 +132,15 @@ namespace Aethoria.Characters
             attackAnimator = GetComponent<AttackSpriteAnimator>();
         }
 
-        private bool ComboReady => UseCombo && attackAnimator.HasClip(DownClip) && attackAnimator.HasClip(XClip);
+        private bool ComboReady
+        {
+            get
+            {
+                if (!UseCombo) return false;
+                foreach (var step in Steps) if (!attackAnimator.HasClip(step.Clip)) return false;
+                return true;
+            }
+        }
 
         private void Update()
         {
@@ -121,7 +168,7 @@ namespace Aethoria.Characters
                 else TryPerformBasicAttack();
             }
 
-            // 1타 끝에 미리 눌러 둔 입력은 1타가 끝나는 순간 바로 2·3타로 잇는다.
+            // 한 타 끝에 미리 눌러 둔 입력은 그 타가 끝나는 순간 바로 다음 타로 잇는다.
             if (ComboReady && bufferedNext && cooldownRemaining <= 0f)
             {
                 bufferedNext = false;
@@ -193,7 +240,7 @@ namespace Aethoria.Characters
         private void UpdateComboTimers()
         {
             if (stepDuration > 0f) stepElapsed += Time.deltaTime;
-            if (cooldownRemaining <= 0f && comboStep == 1 && !bufferedNext)
+            if (cooldownRemaining <= 0f && comboStep != 0 && !bufferedNext)
             {
                 comboTimer -= Time.deltaTime;
                 if (comboTimer <= 0f) comboStep = 0; // 늦었다 — 다음은 다시 1타부터
@@ -204,8 +251,8 @@ namespace Aethoria.Characters
         {
             if (cooldownRemaining > 0f)
             {
-                // 1타 후반에 누르면 이어지게 받아 둔다(2·3타 도중의 입력은 버린다).
-                if (comboStep == 1 && stepDuration > 0f && stepElapsed >= stepDuration * ComboBufferFrom) bufferedNext = true;
+                // 한 타 후반에 누르면 이어지게 받아 둔다(마무리 타 도중의 입력은 버린다).
+                if (comboStep != 0 && stepDuration > 0f && stepElapsed >= stepDuration * ComboBufferFrom) bufferedNext = true;
                 return;
             }
             StartComboStep();
@@ -215,27 +262,24 @@ namespace Aethoria.Characters
         {
             if (!movement.IsGrounded) return; // 공중에서는 공격과 스킬을 쓸 수 없다
             Vector2 facing = movement.FacingDirection;
-            SfxPlayer.Play(SfxPlayer.NecrosiaZAttack);
+            var step = Steps[comboStep];
+            // 마무리(3타)는 웅크렸다 뛰어오르는 준비 동작이라 휘두르는 소리를 내려찍는 순간(StepHit)에 한 번만 낸다.
+            if (!step.Finisher) SfxPlayer.Play(SfxPlayer.NecrosiaZAttack);
             character.RestoreMana(manaRestoreOnAttack);
             if (hitRoutine != null) StopCoroutine(hitRoutine);
 
-            if (comboStep == 0)
-            {
-                attackAnimator.PlayClip(DownClip, facing, DownDuration, DownStandPixels, StandTargetHeight, DownDuration * RecoveryCancelAt);
-                stepDuration = DownDuration;
-                cooldownRemaining = DownDuration * RecoveryCancelAt;
-                hitRoutine = StartCoroutine(DownHits(facing));
-                comboStep = 1;
-                comboTimer = ComboWindow;
-            }
-            else
-            {
-                attackAnimator.PlayClip(XClip, facing, XDuration, XStandPixels, StandTargetHeight, XDuration * RecoveryCancelAt);
-                stepDuration = XDuration;
-                cooldownRemaining = XDuration * RecoveryCancelAt;
-                hitRoutine = StartCoroutine(XHits(facing));
-                comboStep = 0;
-            }
+            // 마무리(3타)는 끝자락을 끊지 못하고 끝까지 내려찍은 뒤, 잠깐(FinisherRecovery) 다음 공격이 나가지 않는다.
+            float root = step.Finisher ? step.Duration : step.Duration * RecoveryCancelAt;
+            attackAnimator.PlayClip(step.Clip, facing, step.Duration, step.StandPixels, StandTargetHeight, root);
+            stepDuration = step.Duration;
+            cooldownRemaining = step.Finisher ? step.Duration + FinisherRecovery : step.Duration * RecoveryCancelAt;
+            hitRoutine = StartCoroutine(StepHit(step, facing));
+            StartLunge(step, facing);
+            if (step.Effects != null)
+                foreach (var fx in step.Effects) fxRoutines.Add(StartCoroutine(PlayComboFx(fx, facing)));
+
+            comboStep = (comboStep + 1) % Steps.Length;
+            comboTimer = ComboWindow;
             stepElapsed = 0f;
         }
 
@@ -244,51 +288,101 @@ namespace Aethoria.Characters
         public void CancelAttack()
         {
             if (hitRoutine != null) { StopCoroutine(hitRoutine); hitRoutine = null; }
+            StopLunge();
+            StopComboFx();
             bufferedNext = false;
             cooldownRemaining = 0f;
             stepDuration = 0f;
         }
 
-        private IEnumerator DownHits(Vector2 facing)
+        private IEnumerator StepHit(ComboStep step, Vector2 facing)
         {
-            yield return new WaitForSeconds(DownHitTime);
-            HitBox(facing, DownDamage);
+            yield return new WaitForSeconds(step.HitTime);
+            bool landed = HitBox(facing, step.Damage, step.Near, step.Far, step.Bottom, step.Top);
+            var follow = Camera.main != null ? Camera.main.GetComponent<CameraFollow>() : null;
+            if (step.Finisher)
+            {
+                // 마무리: 바닥을 찍는 순간 화면이 울리고, 맞았으면 짧게 끊어 멈춘다.
+                SfxPlayer.Play(SfxPlayer.NecrosiaZAttack);
+                follow?.Shake(0.18f, landed ? 0.16f : 0.09f);
+                if (landed) HitStop.Request(FinisherHitStop, 0.15f);
+            }
+            else if (landed)
+            {
+                follow?.Shake(0.07f, 0.04f);
+            }
             hitRoutine = null;
         }
 
-        private IEnumerator XHits(Vector2 facing)
+        // 앞으로 파고들기: LungeFrom~LungeTo 동안 LungeDistance만큼 미끄러지듯 나간다(벽·몬스터 몸에는 막힌다).
+        private void StartLunge(ComboStep step, Vector2 facing)
         {
-            yield return new WaitForSeconds(XFirstHitTime);
-            HitBox(facing, XDamage);
-            yield return new WaitForSeconds(XSecondHitTime - XFirstHitTime);
-            SfxPlayer.Play(SfxPlayer.NecrosiaZAttack);
-            SpawnXSlash(facing);
-            HitBox(facing, XDamage);
-            hitRoutine = null;
+            StopLunge();
+            if (step.LungeDistance <= 0f || step.LungeTo <= step.LungeFrom) return;
+            lungeRoutine = StartCoroutine(LungeRoutine(step, facing.x < 0f ? -1f : 1f));
         }
 
-        // X자 잔상: 몸 앞에 크게 겹쳐 6프레임 재생한다. 캐릭터를 따라다니지 않고 벤 자리에 남는다.
-        private void SpawnXSlash(Vector2 facing)
+        private IEnumerator LungeRoutine(ComboStep step, float side)
+        {
+            yield return new WaitForSeconds(step.LungeFrom);
+            movement.LungeX = side * step.LungeDistance / (step.LungeTo - step.LungeFrom);
+            yield return new WaitForSeconds(step.LungeTo - step.LungeFrom);
+            movement.LungeX = 0f;
+            lungeRoutine = null;
+        }
+
+        private void StopLunge()
+        {
+            if (lungeRoutine != null) { StopCoroutine(lungeRoutine); lungeRoutine = null; }
+            if (movement != null) movement.LungeX = 0f;
+        }
+
+        private void OnDisable()
+        {
+            StopLunge();
+            StopComboFx();
+        }
+
+        // 아직 나오지 않은 이펙트만 취소한다(이미 재생 중인 것은 끝까지 보여 준다).
+        private void StopComboFx()
+        {
+            foreach (var r in fxRoutines) if (r != null) StopCoroutine(r);
+            fxRoutines.Clear();
+        }
+
+        // 이펙트는 벤 자리에 남는다(캐릭터를 따라다니지 않는다). 빛 그림이라 조명과 상관없이 밝게(언릿) 그린다.
+        private IEnumerator PlayComboFx(ComboFx fx, Vector2 facing)
+        {
+            yield return new WaitForSeconds(fx.Time);
+            float side = facing.x < 0f ? -1f : 1f;
+            Vector2 at = (Vector2)transform.position + new Vector2(side * fx.Offset.x, fx.Offset.y);
+            var effect = FlipbookSpriteEffect.Create("ComboFx", fx.Path, at, fx.FrameTime, loop: false, sortingOrder: FxUtil.OrderOf(this, 2));
+            if (effect == null) yield break;
+            var sr = effect.GetComponent<SpriteRenderer>(); // 첫 장은 Create 안에서 바로 들어간다
+            if (sr == null || sr.sprite == null) yield break;
+            sr.sharedMaterial = FxUtil.SpriteMaterial;
+            float s = fx.Height / Mathf.Max(0.01f, sr.sprite.bounds.size.y);
+            effect.transform.localScale = new Vector3(s * side, s, 1f);
+        }
+
+        private void HitBox(Vector2 facing, float multiplier) =>
+            HitBox(facing, multiplier, attackNear, attackFar, attackBottom, attackTop);
+
+        // 발 기준점에서 바라보는 쪽으로 near~far, 위로 bottom~top 상자 안의 몬스터를 친다. 맞은 게 있으면 true.
+        private bool HitBox(Vector2 facing, float multiplier, float near, float far, float bottom, float top)
         {
             float side = facing.x < 0f ? -1f : 1f;
-            Vector2 at = (Vector2)transform.position + new Vector2(side * XSlashOffset.x, XSlashOffset.y);
-            var fx = FlipbookSpriteEffect.Create("XSlash", XSlashFx, at, XSlashFrameTime, loop: false, sortingOrder: 30);
-            if (fx == null) return;
-            var first = Resources.Load<Sprite>(XSlashFx + "/x_slash_1");
-            float scale = first != null ? XSlashHeight / first.bounds.size.y : 1f;
-            fx.transform.localScale = new Vector3(side * scale, scale, 1f);
-        }
-
-        private void HitBox(Vector2 facing, float multiplier)
-        {
-            var hits = Physics2D.OverlapBoxAll(AttackBoxCenter(facing), AttackBoxSize, 0f);
-            foreach (var hit in hits)
+            var center = (Vector2)transform.position + new Vector2(side * (near + far) / 2f, (bottom + top) / 2f);
+            var size = new Vector2(far - near, top - bottom);
+            bool landed = false;
+            foreach (var hit in Physics2D.OverlapBoxAll(center, size, 0f))
             {
                 var monster = hit.GetComponent<Monster>();
                 if (monster == null || monster.IsDead) continue;
-
                 character.DealDamage(monster, multiplier, isSkill: false);
+                landed = true;
             }
+            return landed;
         }
 
         private void OnDrawGizmosSelected()

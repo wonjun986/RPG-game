@@ -16,9 +16,10 @@ namespace Aethoria.Bootstrap
         // 아직 파일이 없는 효과음들. Assets/Resources/Audio/Sfx/에 같은 이름(.wav/.ogg)으로 넣으면 바로 나온다.
         // 파일이 없는 동안은 경로마다 경고를 한 번만 남기고 조용히 넘어간다.
         public const string NecrosiaJump = "Audio/Sfx/necrosia_jump";
+        public const string NecrosiaDoubleJump = "Audio/Sfx/necrosia_double_jump"; // 없으면 점프 소리
         public const string NecrosiaDash = "Audio/Sfx/necrosia_dash";
         public const string NecrosiaHurt = "Audio/Sfx/necrosia_hurt";
-        public const string SkillA = "Audio/Sfx/skill_a";   // 낫 회전 베기
+        public const string SkillA = "Audio/Sfx/skill_a";   // 낫 일섬
         public const string SkillS = "Audio/Sfx/skill_s";   // 어둠의 주먹
         public const string SkillD = "Audio/Sfx/skill_d";   // 낫 부메랑
         public const string SkillW = "Audio/Sfx/skill_w";   // 악마의 손

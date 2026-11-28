@@ -1304,7 +1304,7 @@ namespace Aethoria.Stages
             var renderer = go.GetComponent<SpriteRenderer>();
             renderer.sprite = sprite;
             renderer.color = ObstacleTint;
-            renderer.sortingOrder = 1;
+            renderer.sortingOrder = 2; // 네크로시아(1)보다 앞
 
             float y = Random.Range(ViewBottom + BottomMargin, ViewTop - TopMargin - ObstacleHeight);
             float width = sprite.bounds.size.x * scale;

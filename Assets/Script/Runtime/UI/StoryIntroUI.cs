@@ -7,7 +7,7 @@ namespace Aethoria.UI
 {
     // 새 게임을 시작하면 숲 튜토리얼에 앞서 한 번 나오는 도입 스토리. 장마다 일러스트(UI/Story/...)를 띄우고
     // 문장을 한 글자씩 써 내려간다. 그림 모양에 따라 배치가 바뀐다:
-    //   가로 그림 — 화면 가득 깔고 아래쪽 띠에 문장. 세로 그림(Tutorial_Scene1/2) — 왼쪽에 통째로 보여 주고 오른쪽에 문장.
+    //   가로 그림 — 화면 가득 깔고 아래쪽 띠에 문장. 세로 그림 — 왼쪽에 통째로 보여 주고 오른쪽에 문장.
     //   그림 없는 장 — 검은 화면 가운데에 문장만.
     // Z/Enter: 쓰는 중이면 문장을 한 번에 다 보여주고, 다 썼으면 다음 장. Esc: 남은 스토리를 전부 건너뛴다.
     // 그림이 바뀌는 장에서는 화면이 어두워졌다가 다시 밝아지고, 같은 그림이 이어지면 문장만 바뀐다.
@@ -22,19 +22,30 @@ namespace Aethoria.UI
         }
 
         // 문장은 줄바꿈(\n)으로 나눠 쓴다. 일러스트 경로는 Resources 기준(확장자 없이), null이면 그림 없는 장.
-        // scene_1 = 쓰러뜨린 적들 위 왕좌의 네크로시아(옛 영광), scene_2 = 루나벨 앞에 무릎 꿇은 네크로시아(패배),
-        // scene_3 = 사슬에 묶인 수정 관 속에서 잠든 네크로시아(긴 잠).
-        private const string GloryScene = "UI/Story/scene_1";
-        private const string DefeatScene = "UI/Story/scene_2";
-        private const string SleepScene = "UI/Story/scene_3";
+        // 그림 파일이 아직 없으면 그 장은 검은 화면에 문장만 나온다. 장면별 그림 설명은 Sprite/Story/스토리 이미지 프롬프트.md.
+        private const string ReaperScene = "UI/Story/intro_01";    // 신전에서 영혼을 달로 보내는 네크로시아
+        private const string MoonSongScene = "UI/Story/intro_02";  // 은빛 달 아래 노래하는 옛 루나벨
+        private const string RedMoonScene = "UI/Story/intro_03";   // 붉은 달, 언덕으로 향하는 기사들
+        private const string DuelScene = "UI/Story/intro_04";      // 절망의 언덕 결투
+        private const string DefeatScene = "UI/Story/intro_05";    // 낫이 꺾이고 피를 빨리는 네크로시아
+        private const string FallScene = "UI/Story/intro_06";      // 어둠의 숲으로 떨어져 덩굴에 덮이는 사신
+        private const string YearsScene = "UI/Story/intro_07";     // 숲 바닥에 쓰러진 채 보랏빛 눈을 뜨는 네크로시아(얼굴 클로즈업)
 
         private static readonly StoryPage[] Pages =
         {
-            new StoryPage(GloryScene, "먼 옛날, 이 땅의 밤을 지배하던 사신이 있었다.\n영혼을 거두는 낫의 주인, 네크로시아."),
-            new StoryPage(GloryScene, "그 낫이 지나간 자리에 살아남은 적은 없었고,\n어떤 칼날도 사신의 옷자락조차 스치지 못했다.\n그 낫은 단 한 번도 꺾인 적이 없었다."),
-            new StoryPage(DefeatScene, "그러나 붉은 달이 뜬 밤, 피의 여왕 루나벨이 나타났다.\n그리고 처음으로... 사신의 낫이 꺾였다."),
-            new StoryPage(SleepScene, "패배한 사신은 모든 것을 잃었다.\n힘도, 이름도, 영광도.\n그리고 깊은 어둠 속에서 긴 잠에 빠졌다."),
-            new StoryPage(SleepScene, "그로부터, 오랜 세월이 흘렀다."),
+            new StoryPage(ReaperScene, "아주 먼 옛날, 이 땅의 밤에는 주인이 있었다.\n길 잃은 영혼을 거두어 달빛 너머로 보내는 사신, 네크로시아."),
+            new StoryPage(ReaperScene, "사람들은 신전을 세워 사신을 섬겼고,\n밤은 두려움이 아닌 안식의 시간이었다."),
+            new StoryPage(MoonSongScene, "같은 하늘 아래, 달의 노래를 지키는 이가 있었다.\n그 이름은 루나벨."),
+            new StoryPage(MoonSongScene, "그러나 언제부터였을까.\n그 노래에서 피 냄새가 나기 시작한 것은."),
+            new StoryPage(RedMoonScene, "그리고 그 밤, 하늘에 붉은 달이 떴다.\n짐승들은 미쳐 날뛰었고, 언덕으로 향한 기사들은\n누구 하나 돌아오지 못했다."),
+            new StoryPage(DuelScene, "마지막으로 언덕에 오른 것은 사신이었다.\n밤을 지켜 온 낫과, 달을 삼킨 피가 맞부딪쳤다."),
+            new StoryPage(DefeatScene, "피의 여왕은 웃으며, 사신의 피를 한 방울씩 삼켰다."),
+            new StoryPage(DefeatScene, "그리고 처음으로... 사신의 낫이 꺾였다."),
+            new StoryPage(FallScene, "힘도, 이름도, 영광도 빼앗긴 사신은\n언덕 아래 어둠의 숲으로 떨어졌다."),
+            new StoryPage(FallScene, "숲은 아무 말 없이, 그녀를 깊이 덮어 감추었다."),
+            new StoryPage(YearsScene, "오랜 세월이 흘렀다.\n사신을 섬기던 신전은 폐허가 되었고, 사람들은 그 이름조차 잊었다."),
+            new StoryPage(YearsScene, "하늘에는 여전히, 붉은 달이 걸려 있었다."),
+            // 마지막 각성 장은 원래 스토리처럼 검은 화면에 문장만 띄우고 곧장 숲 튜토리얼로 넘어간다.
             new StoryPage(null, "어둠의 숲 깊은 곳.\n잊혀진 사신이, 다시 눈을 뜬다."),
         };
 

@@ -97,6 +97,7 @@ namespace Aethoria.Characters
             EnsureRig();
             target = newTarget;
             fixedY = cameraY;
+            overrideY = null;
             floorY = mapFloorY;
             maxRise = newMaxRise;
 
@@ -187,6 +188,12 @@ namespace Aethoria.Characters
         // 연출에서 카메라 높이를 잠깐 옮긴다(떨어지는 캐릭터를 따라 내려갈 때). 스테이지를 새로 지으면 Follow가 원래대로 잡는다.
         public void ShiftView(float deltaY) => fixedY += deltaY;
 
+        // 연출에서 카메라 높이를 직접 정한다(솟아오르는 땅을 따라 올라갈 때). 플레이어 높이에 따른 따라 오르기보다 앞선다.
+        // 스테이지를 새로 지으면(Follow) 풀린다.
+        public void OverrideViewY(float y) => overrideY = y;
+        public void ClearViewOverride() => overrideY = null;
+        private float? overrideY;
+
         private void ApplyDamping()
         {
             if (followBody == null) return;
@@ -200,6 +207,7 @@ namespace Aethoria.Characters
         {
             // 확대하면 화면 아래 바닥 위치가 그대로 보이게, 줄어든 크기만큼(크기 x 0.6 = FitCamera와 같은 비율) 카메라를 내린다.
             float zoomOffset = baseOrthoSize > 0f ? (CurrentOrthoSize - baseOrthoSize) * 0.6f : 0f;
+            if (overrideY.HasValue) return overrideY.Value + zoomOffset;
             if (maxRise <= 0f || target == null) return fixedY + zoomOffset;
             return fixedY + zoomOffset + Mathf.Clamp(target.position.y - floorY - RiseDeadZone, 0f, maxRise);
         }

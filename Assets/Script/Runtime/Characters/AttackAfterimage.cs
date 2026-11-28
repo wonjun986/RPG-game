@@ -14,8 +14,8 @@ namespace Aethoria.Characters
         // 공격 자세가 들어 있는 시트들. 걷기·대기·점프·피격·가드·수영·대시(대시는 자체 잔상)는 뺀다.
         private static readonly string[] AttackClipPaths =
         {
-            "Art/Necrosia/Attack", "Art/Necrosia/AttackDown", "Art/Necrosia/AttackX", "Art/Necrosia/JumpAttack",
-            "Art/Necrosia/ASkill", "Art/Necrosia/SSkill", "Art/Necrosia/DSkill", "Art/Necrosia/WSkill",
+            "Art/Necrosia/Attack", "Art/Necrosia/AttackRise", "Art/Necrosia/AttackSmash", "Art/Necrosia/AttackSpin", "Art/Necrosia/AttackDown", "Art/Necrosia/AttackX", "Art/Necrosia/JumpAttack",
+            "Art/Necrosia/ASkill", "Art/Necrosia/SFist", "Art/Necrosia/QSkill", "Art/Necrosia/SSkill", "Art/Necrosia/DSkill", "Art/Necrosia/WSkill",
             "Art/Necrosia/ZSkill", "Art/Necrosia/ChainSkill", "Art/Necrosia/ESkill",
             "Art/Necrosia/Ult", "Art/Necrosia/UltReady",
         };

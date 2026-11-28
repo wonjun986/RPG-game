@@ -69,7 +69,7 @@ namespace Aethoria.Monsters
         [SerializeField] private float giantOrbCooldown = 26f;
         [SerializeField] private float giantOrbFirstDelay = 20f;     // 변신 개막이 끝난 뒤 처음 다시 쓰기까지
         [SerializeField] private float openingChargeDuration = 3f;   // 구체를 모으는 동안 플레이어가 가운데로 빨려 든다
-        [SerializeField] private float openingOrbDropTime = 1.2f;    // 구체가 바로 아래 맵 가운데 바닥으로 내려온다(처음엔 천천히, 갈수록 빠르게)
+        [SerializeField] private float openingOrbDropTime = 0.45f;   // 구체가 바로 아래 맵 가운데 바닥으로 내리꽂힌다(던지는 손을 떠나자마자 빠르게)
         // 바닥에 닿으면 핵폭발 직전처럼 눈부신 빛이 화면을 덮었다가, 터지는 순간부터 걷힌다.
         [SerializeField] private float openingFlashRise = 0.45f;
         [SerializeField] private float openingFlashHold = 0.25f;
@@ -212,11 +212,11 @@ namespace Aethoria.Monsters
         [SerializeField] private float scytheWindupAnim = 0.45f;
         [SerializeField] private float scytheSwingAnim = 0.5f;     // 쓸어내기~거두기(모션 5~8프레임)
         [SerializeField] private float scytheHitTime = 0.22f;      // 휘두르기 시작부터 이 시간 동안 맞을 수 있다(한 번만 맞는다)
-        [SerializeField] private float scytheReach = 7f;           // 앞쪽으로 닿는 거리
-        [SerializeField] private float scytheHitHeight = 4f;       // 바닥부터 이 높이까지 맞는다
+        [SerializeField] private float scytheReach = 5.6f;         // 앞쪽으로 닿는 거리(연속 베기를 피하기 어려워 7에서 줄임)
+        [SerializeField] private float scytheHitHeight = 3.4f;     // 바닥부터 이 높이까지 맞는다
         [SerializeField] private float scytheDamageMultiplier = 1.6f;
-        [SerializeField] private float scytheSlashScale = 1.45f;   // 낫 궤적 그림 배율(폭 약 6.7유닛 — 앞쪽 판정 7유닛에 맞춤)
-        [SerializeField] private Vector2 scytheSlashOffset = new Vector2(3.4f, 0f);   // 궤적 아래 가운데(앞/바닥 위)
+        [SerializeField] private float scytheSlashScale = 1.16f;   // 낫 궤적 그림 배율(폭 약 5.4유닛 — 앞쪽 판정 5.6유닛에 맞춤)
+        [SerializeField] private Vector2 scytheSlashOffset = new Vector2(2.72f, 0f);   // 궤적 아래 가운데(앞/바닥 위)
         [SerializeField] private float scytheDescendTime = 0.35f;  // 휘두른 뒤 바닥으로 내려오는 시간
 
         [Header("피의 가시 난사")]
@@ -316,6 +316,9 @@ namespace Aethoria.Monsters
         public const string BloodVortexPath = "Art/Effects/LunabelBloodVortex";
         public bool BloodCharged { get; set; }
         // 변신 직전 대사. 대화창을 가진 등장 연출(LunabelIntroCutscene)이 채워 넣는다(없으면 대사 없이 변신한다).
+        private const string PhaseOneBgmPath = "Audio/Bgm/lunabel_boss";   // 결전장에 들어서면 GameBootstrap이 튼다
+        private const string PhaseTwoBgmPath = "Audio/Bgm/lunabel_phase2";
+
         public System.Func<IEnumerator> PhaseTwoTalk { get; set; }
         // 변신 직후의 개막 패턴이 터지고 나서, 공중에서 내려오기 전에 바로 이어지는 첫 응시(LunabelGazeCurse).
         public System.Func<IEnumerator> OpeningGaze { get; set; }
@@ -466,6 +469,7 @@ namespace Aethoria.Monsters
 
             Vector2 offset = target.transform.position - transform.position;
             if (!isCasting && !isTransforming) spriteRenderer.flipX = offset.x < 0f;
+            else if (trackFacing) spriteRenderer.flipX = offset.x < 0f; // 각성·개막 구체 연출 중에도 플레이어 쪽을 본다
             if (isHoldingForIntro || isTransforming || isTeleporting) return;
 
             if (ShouldStartPhaseTwo)
@@ -1344,6 +1348,9 @@ namespace Aethoria.Monsters
                 BeginOpeningCamera();
             }
 
+            // 각성하는 순간 2페이즈 곡으로 바꾼다(곡 파일이 없으면 1페이즈 곡을 끊지 않고 그대로 둔다).
+            BgmPlayer.Play(PhaseTwoBgmPath, 0f, restartIfPlaying: false, fallbackPath: PhaseOneBgmPath);
+
             Sprite[] transformFrames = LoadSorted(PhaseTwoPath);
             if (attackAnimator != null && attackAnimator.HasClip(PhaseTwoClip) && transformFrames.Length >= 2)
             {
@@ -1361,6 +1368,7 @@ namespace Aethoria.Monsters
             // 변신하자마자 공중에서 거대한 구체를 모아 맵 가운데로 던져 거대한 핏기둥을 터뜨린다(조작은 풀려 있어 피할 수 있다).
             if (airborne) yield return PhaseTwoOpeningRoutine(groundY, floorPosY, centerX);
             castTimer = castCooldown * phaseTwoCooldownScale * 0.5f;
+            trackFacing = false;
             isTransforming = false;
         }
 
@@ -1375,10 +1383,15 @@ namespace Aethoria.Monsters
         public const string TransformCocoonPath = "Art/Effects/LunabelTransformCocoon";
         public const string TransformBurstPath = "Art/Effects/LunabelTransformBurst";
 
+        // 각성(변신)과 2페이즈 개막(구체 모으기·던지기·응시) 동안 켜 둔다: 시전 중이어도 플레이어 쪽으로 얼굴을 돌린다.
+        // 차원문을 타는 동안(PlayPortalClip이 그림 방향을 잠깐 뒤집는다)에는 끈다.
+        private bool trackFacing;
+
         private IEnumerator PlayTransformSequence(Sprite[] frames, bool airborne)
         {
-            // 플레이어가 어느 쪽에 있든 변신(각성)은 늘 그림 그대로의 방향으로 보인다.
-            spriteRenderer.flipX = false;
+            // 변신(각성) 내내 플레이어가 있는 쪽을 바라본다(겹쳐 그리는 다음 장도 같은 방향으로).
+            trackFacing = true;
+            FacePlayer();
             int last = frames.Length - 1;
             // 장 사이 간격(17칸): 0~4 웅크림, 5 시트 교체, 6~10 각성, 11 시트 교체, 12~16 펼침. 장 수가 다르면 고르게 나눈다.
             var steps = new float[last];
@@ -1415,6 +1428,8 @@ namespace Aethoria.Monsters
                     index = i; frac = 1f;
                 }
                 float position = index + frac;
+                FacePlayer();
+                blend.flipX = spriteRenderer.flipX;
                 spriteRenderer.sprite = frames[index];
                 blend.sprite = frames[Mathf.Min(last, index + 1)];
                 blend.color = new Color(1f, 1f, 1f, frac);
@@ -1541,9 +1556,9 @@ namespace Aethoria.Monsters
         {
             if (monster.IsDead) { EndOpeningCamera(); yield break; }
 
-            // 공중에 도착할 때 플레이어 쪽으로 돌아서서, 플레이어 위치에 따라 구체를 모으고 던지는 방향이 매번 달랐다.
-            // 손 뻗기·모으기·던지기·응시 내내 그림 그대로의 방향(변신과 같은 방향)으로 고정한다.
-            spriteRenderer.flipX = false;
+            // 손 뻗기·모으기·던지기·응시 내내 플레이어가 있는 쪽을 바라본다(구체는 늘 맵 가운데로 떨어진다).
+            trackFacing = true;
+            FacePlayer();
             pullActive = true;
             StartCoroutine(PullPlayerRoutine(centerX));
 
@@ -1631,11 +1646,12 @@ namespace Aethoria.Monsters
             attackAnimator.Stop();
             if (monster.IsDead || target == null) { EndOpeningCamera(); yield break; }
 
+            trackFacing = false;
             yield return PortalHopTo(new Vector3(PickTeleportX(), floorPosY, transform.position.z), keepAirborne: false);
             EndOpeningCamera();
         }
 
-        // 모을 때와 같은 모습(6프레임 반복, 맥동) 그대로 처음엔 천천히, 갈수록 빠르게 곧장 내려온다.
+        // 모을 때와 같은 모습(6프레임 반복, 맥동) 그대로 빠르게 가속하며 곧장 내리꽂힌다.
         private IEnumerator DropGiantOrb(SpriteRenderer orbRenderer, Sprite[] orbFrames, float orbAge, Vector2 landing)
         {
             Vector2 from = specialOrb.transform.position;
@@ -1646,7 +1662,7 @@ namespace Aethoria.Monsters
                 float progress = t / openingOrbDropTime;
                 float pulse = 1f + 0.08f * Mathf.Sin(t * 16f);
                 orbRenderer.sprite = orbFrames[(int)((orbAge + t) / openingOrbFrameTime) % orbFrames.Length];
-                specialOrb.transform.position = Vector2.Lerp(from, landing, progress * progress * progress);
+                specialOrb.transform.position = Vector2.Lerp(from, landing, progress * progress); // 처음부터 속도가 붙은 채 가속
                 specialOrb.transform.localScale = Vector3.one * (openingOrbScale * pulse);
                 yield return null;
             }
@@ -1726,6 +1742,7 @@ namespace Aethoria.Monsters
 
         private void EndOpeningCamera()
         {
+            trackFacing = false;
             if (openingCamera != null)
             {
                 if (target != null) openingCamera.SetTarget(target.transform, 0.5f);

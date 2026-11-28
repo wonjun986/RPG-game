@@ -52,8 +52,10 @@ namespace Aethoria.Bootstrap
         private const string EnsroomBgmPath = "Audio/Bgm/ensroom";                // 엔스룸 마을(없으면 마을 곡)
         private const string BlueSeaBgmPath = "Audio/Bgm/blue_sea";               // 푸른 바다 1~3
         private const string AquaBossBgmPath = "Audio/Bgm/aqua_boss";             // 추격전 + 아쿠아 2차전(없으면 모래룡 곡)
-        private const string HeavenBgmPath = "Audio/Bgm/heaven";                  // 천상의 신전/이리아의 성소
-        private const string LunabelBossBgmPath = "Audio/Bgm/lunabel_boss";       // 절망의 언덕 루나벨전
+        private const string HeavenBgmPath = "Audio/Bgm/heaven";                  // 천상의 신전
+        private const string SanctuaryBgmPath = "Audio/Bgm/sanctuary";            // 이리아의 성소(없으면 신전 곡)
+        private const string HillChaseBgmPath = "Audio/Bgm/hill_chase";           // 절망의 언덕 추격(없으면 루나벨전 곡)
+        private const string LunabelBossBgmPath = "Audio/Bgm/lunabel_boss";       // 절망의 언덕 루나벨전 1페이즈(2페이즈 곡은 FinalBossAI가 각성할 때 바꾼다)
         // 연습장: 마을의 이시스에게 말을 걸어 들어가는 허수아비 맵. 몬스터도 경험치도 없고 마나/체력이 계속 가득 찬다.
         private const int PracticeStage = -4;
         private const int PracticeWidth = 20; // 배경 그림(배율 1에서 폭 20.48) 한 장으로 덮이게 — 좌우 반전 복사본을 붙이지 않는다
@@ -76,7 +78,7 @@ namespace Aethoria.Bootstrap
         private const int TempleWidth = 40;
         // 절망의 언덕: 월드맵에서 들어가는 최종보스 맵. 일반 몬스터 없이 언덕 끝에 루나벨만 서 있다.
         private const int HillStage = -12;
-        private const int HillWidth = 72; // 걸어가는 길(x -36~9) + 결전장(x 9~35)
+        private const int HillWidth = 150; // 추격 구간(x -75~48) + 결전장(x 48~74)
         // 튜토리얼 숲: 새 게임을 시작하면 도입 스토리 뒤에 눈을 뜨는 어둠의 숲 맵. 이동/전투를 배우고(ForestTutorial)
         // 오른쪽 끝 포탈로 마을에 들어간다. 이어하기로는 다시 오지 않는다.
         private const int TutorialStage = -13;
@@ -391,11 +393,13 @@ namespace Aethoria.Bootstrap
         // 다시 짓는다 — 보스 맵이면 보스와 등장 연출부터(이미 본 연출은 Esc로 건너뛸 수 있다), 튜토리얼 숲이면 숲에서 다시 눈을 뜬다.
         public static void RetryCurrentStage()
         {
+            // 보스 러시 중에 쓰러졌으면 첫 보스부터 다시 도전한다.
+            if (TryRestartBossRush()) return;
             player.ClearMaxHpPenalty();
             player.Heal(player.MaxHp);
             player.RestoreMana(player.MaxMana);
-            // 절망의 언덕에서 쓰러져 다시 도전하면 걷는 길을 건너뛰고 결전장 입구에서 시작한다.
-            if (currentStage == HillStage) hillStartAtArena = true;
+            // 절망의 언덕: 추격 구간을 이미 통과했으면 결전장 입구에서, 추격 중에 쓰러졌으면 추격을 처음부터 다시 한다.
+            if (currentStage == HillStage && hillEscapeCleared) hillStartAtArena = true;
             BuildStage(enteringForward: true);
         }
 
@@ -471,6 +475,8 @@ namespace Aethoria.Bootstrap
         public static void EnterHill()
         {
             currentStage = HillStage;
+            hillEscapeCleared = false; // 월드맵에서 새로 들어오면 추격전부터
+
             BuildStage(enteringForward: true);
         }
 
@@ -527,6 +533,7 @@ namespace Aethoria.Bootstrap
             player.Heal(player.MaxHp);
             player.RestoreMana(player.MaxMana);
             currentStage = AdminWarpTargets[index].Stage;
+            if (currentStage == HillStage) hillEscapeCleared = false;
             BuildStage(enteringForward: true);
             return true;
         }
@@ -650,6 +657,7 @@ namespace Aethoria.Bootstrap
 
         private static void BuildStageCore(bool enteringForward, VillageSpawn villageSpawn)
         {
+            CheckBossRushLeft();
             if (stageRoot != null) Object.Destroy(stageRoot);
             stageRoot = new GameObject("StageRoot");
 
@@ -675,9 +683,12 @@ namespace Aethoria.Bootstrap
             else if (currentStage == 1 || currentStage == 2) BgmPlayer.Play(DarkForestBgmPath, 0f, restartIfPlaying: false);
             else if (currentStage <= PlainsStage1 && currentStage >= PlainsStage3) BgmPlayer.Play(PlainsBgmPath, 0f, restartIfPlaying: false);
             else if (currentStage <= BlueSeaStage1 && currentStage >= BlueSeaStage3) BgmPlayer.Play(BlueSeaBgmPath, 0f, restartIfPlaying: false);
-            else if (currentStage == TempleStage || currentStage == SanctuaryStage)
-                BgmPlayer.Play(HeavenBgmPath, 0f, restartIfPlaying: false);
-            else if (currentStage == HillStage) BgmPlayer.Play(LunabelBossBgmPath, 0f);
+            else if (currentStage == TempleStage) BgmPlayer.Play(HeavenBgmPath, 0f, restartIfPlaying: false);
+            else if (currentStage == SanctuaryStage)
+                BgmPlayer.Play(SanctuaryBgmPath, 0f, restartIfPlaying: false, fallbackPath: HeavenBgmPath);
+            // 언덕: 톱날 추격은 추격 곡, 제단으로 올라가 암전된 뒤 결전장에서 지으면 루나벨전 곡.
+            else if (currentStage == HillStage && hillStartAtArena) BgmPlayer.Play(LunabelBossBgmPath, 0f);
+            else if (currentStage == HillStage) BgmPlayer.Play(HillChaseBgmPath, 0f, fallbackPath: LunabelBossBgmPath);
             else if (currentStage == PracticeStage)
                 BgmPlayer.Play(TrainingHallBgmPath, 0f, restartIfPlaying: false, startSeconds: 0f, fallbackPath: VillageBgmPath);
             else if (currentStage == EnsroomStage)

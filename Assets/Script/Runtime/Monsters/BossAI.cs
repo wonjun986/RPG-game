@@ -107,6 +107,12 @@ namespace Aethoria.Monsters
         [SerializeField] private Vector2 auraOffset = Vector2.zero;
         [SerializeField, Range(0f, 1f)] private float auraAlpha = 1f; // 먹물처럼 진한 그림자 불꽃이라 그대로 다 보이게
         [SerializeField] private float auraFadeIn = 0.45f;
+        // 2페이즈 오오라(빛나는 보랏빛 불꽃 기둥 + 발밑 마법진, 8프레임씩 반복). 그림이 있으면 위의 흑염 오라 대신 쓴다.
+        // 크기는 오오라가 나타나는 순간 알리아스 몸 키에 맞춘다(불꽃은 몸 키의 phase2AuraHeight배, 마법진 폭은 phase2CircleWidth배).
+        [SerializeField] private float phase2AuraHeight = 1.3f;
+        [SerializeField] private float phase2CircleWidth = 1.5f;
+        [SerializeField, Range(0f, 1f)] private float phase2AuraAlpha = 0.8f; // 언릿 빛이라 블룸에 하얗게 번지지 않게 조금 낮춘다
+        [SerializeField] private float phase2FrameDuration = 0.08f;
         // 투구 눈에서 타오르는 붉은 안광(4프레임 반복).
         [SerializeField] private float eyeGlowFrameDuration = 0.08f;
         [SerializeField] private float eyeGlowScale = 0.7f; // 원래 크기면 빛 무리가 투구 윗부분을 거의 덮는다
@@ -188,6 +194,12 @@ namespace Aethoria.Monsters
         private Sprite[] auraFrames;
         private float auraTimer, auraAge;
         private int auraIndex;
+        private SpriteRenderer auraCircle;
+        private Sprite[] circleFrames;
+        private bool phase2Aura;                // 새 2페이즈 오오라를 쓰는 중
+        private Vector2 auraLocalScale, circleLocalScale;
+        public const string Phase2AuraPath = "Art/Effects/AliasPhase2Aura";
+        public const string Phase2CirclePath = "Art/Effects/AliasPhase2Circle";
         private const string PlantClip = "Plant";
         private const string PlantHoldClip = "PlantHold";
         private const string RaiseClip = "Raise";
@@ -745,6 +757,8 @@ namespace Aethoria.Monsters
             eyeGlow = null;
             if (aura != null) Destroy(aura.gameObject);
             aura = null;
+            if (auraCircle != null) Destroy(auraCircle.gameObject);
+            auraCircle = null;
         }
 
         // ---- 각성 폭발 / 흑염 오라 / 안광 ----
@@ -759,15 +773,41 @@ namespace Aethoria.Monsters
 
         private void ShowAura()
         {
-            auraFrames = LoadSorted(DarkAuraPath);
+            auraFrames = LoadSorted(Phase2AuraPath);
+            phase2Aura = auraFrames.Length > 0;
+            if (!phase2Aura) auraFrames = LoadSorted(DarkAuraPath);
             if (auraFrames.Length == 0) return;
-            var go = new GameObject("DarkAura");
+            var go = new GameObject(phase2Aura ? "Phase2Aura" : "DarkAura");
             go.transform.SetParent(transform, false);
             aura = go.AddComponent<SpriteRenderer>();
             aura.sprite = auraFrames[0];
             aura.sortingOrder = spriteRenderer.sortingOrder - 1;
             aura.color = new Color(1f, 1f, 1f, 0f);
             auraAge = 0f;
+
+            if (phase2Aura)
+            {
+                // 빛 그림이라 조명과 상관없이 밝게 그린다. 크기는 지금 몸 키(월드)에 맞춰 부모 배율을 나눠 둔다.
+                aura.sharedMaterial = Aethoria.Fx.FxUtil.SpriteMaterial;
+                float bodyHeight = spriteRenderer.bounds.size.y;
+                float parentScale = Mathf.Max(0.01f, Mathf.Abs(transform.lossyScale.y));
+                float s = bodyHeight * phase2AuraHeight / Mathf.Max(0.01f, auraFrames[0].bounds.size.y) / parentScale;
+                auraLocalScale = new Vector2(s, s);
+
+                circleFrames = LoadSorted(Phase2CirclePath);
+                if (circleFrames.Length > 0)
+                {
+                    var circleGO = new GameObject("Phase2Circle");
+                    circleGO.transform.SetParent(transform, false);
+                    auraCircle = circleGO.AddComponent<SpriteRenderer>();
+                    auraCircle.sprite = circleFrames[0];
+                    auraCircle.sharedMaterial = Aethoria.Fx.FxUtil.SpriteMaterial;
+                    auraCircle.sortingOrder = spriteRenderer.sortingOrder - 2;
+                    auraCircle.color = new Color(1f, 1f, 1f, 0f);
+                    float c = bodyHeight * phase2CircleWidth / Mathf.Max(0.01f, circleFrames[0].bounds.size.x) / parentScale;
+                    circleLocalScale = new Vector2(c, c);
+                }
+            }
             UpdateAura();
         }
 
@@ -777,19 +817,31 @@ namespace Aethoria.Monsters
             if (aura == null) return;
             aura.enabled = spriteRenderer.enabled && !monster.IsDead;
             float front = spriteRenderer.flipX ? -1f : 1f;
+            Vector2 scale = phase2Aura ? auraLocalScale : auraScale;
             aura.transform.localPosition = new Vector3(front * auraOffset.x, auraOffset.y, 0f);
-            aura.transform.localScale = new Vector3(front * auraScale.x, auraScale.y, 1f);
+            aura.transform.localScale = new Vector3(front * scale.x, scale.y, 1f);
 
             auraAge += Time.deltaTime;
             float fade = auraFadeIn > 0f ? Mathf.Clamp01(auraAge / auraFadeIn) : 1f;
             float breathe = 0.92f + 0.08f * Mathf.Sin(Time.time * 3.2f);
-            aura.color = new Color(1f, 1f, 1f, auraAlpha * fade * breathe);
+            aura.color = new Color(1f, 1f, 1f, (phase2Aura ? phase2AuraAlpha : auraAlpha) * fade * breathe);
+            if (auraCircle != null)
+            {
+                // 발밑 마법진: 몸을 따라다니며 발 기준점에 깔린다. 불꽃과 엇갈려 숨 쉬듯 밝기가 오르내린다.
+                auraCircle.enabled = aura.enabled;
+                auraCircle.transform.localPosition = Vector3.zero;
+                auraCircle.transform.localScale = new Vector3(front * circleLocalScale.x, circleLocalScale.y, 1f);
+                float pulse = 0.85f + 0.15f * Mathf.Sin(Time.time * 2.4f + 1.3f);
+                auraCircle.color = new Color(1f, 1f, 1f, phase2AuraAlpha * fade * pulse);
+            }
 
             auraTimer += Time.deltaTime;
-            if (auraTimer < auraFrameDuration) return;
-            auraTimer -= auraFrameDuration;
+            float frameTime = phase2Aura ? phase2FrameDuration : auraFrameDuration;
+            if (auraTimer < frameTime) return;
+            auraTimer -= frameTime;
             auraIndex = (auraIndex + 1) % auraFrames.Length;
             aura.sprite = auraFrames[auraIndex];
+            if (auraCircle != null && circleFrames.Length > 0) auraCircle.sprite = circleFrames[auraIndex % circleFrames.Length];
         }
 
         private void ShowEyeGlow()

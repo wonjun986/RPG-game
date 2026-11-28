@@ -84,7 +84,7 @@ namespace Aethoria.Monsters
             var swordFrames = LoadSorted(SwordPath);
             for (int i = 0; i < spots.Count; i++)
             {
-                StartCoroutine(OpenCircle(spots[i], settings.platformCircleScale, sortingOrder: 1));
+                StartCoroutine(OpenCircle(spots[i], settings.platformCircleScale, sortingOrder: 2)); // 네크로시아(1)보다 앞
                 StartCoroutine(DropSword(spots[i], swordFrames.Length > 0 ? swordFrames[i % swordFrames.Length] : null, i));
                 yield return new WaitForSeconds(settings.swordDropInterval);
             }

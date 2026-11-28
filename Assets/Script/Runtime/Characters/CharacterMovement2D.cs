@@ -50,6 +50,8 @@ namespace Aethoria.Characters
         // 보스 패턴이 플레이어를 한쪽으로 끌어당길 때 걷기 속도에 더해지는 가로 속도(루나벨 2페이즈 개막의 흡입).
         // 대시/넉백처럼 물리 이동을 직접 쥐는 동안(inputLocked)에는 더해지지 않아서, 대시로는 끌림을 뿌리칠 수 있다.
         public float ExternalPullX { get; set; }
+        // 공격하며 앞으로 파고드는 속도(기본 공격 연속기가 잠깐 켠다). 제자리에 묶여 있어도 더해지고, 벽에는 막힌다.
+        public float LungeX { get; set; }
 
         // 공중 점프(2단 점프 이상)를 쓸 때만 발생한다. 첫 점프(땅에서 뛰는 점프)는 발생시키지 않는다.
         public event System.Action OnDoubleJump;
@@ -145,7 +147,7 @@ namespace Aethoria.Characters
                 return;
             }
 
-            body.linearVelocity = new Vector2(horizontalInput * moveSpeed + ExternalPullX, body.linearVelocity.y);
+            body.linearVelocity = new Vector2(horizontalInput * moveSpeed + ExternalPullX + LungeX, body.linearVelocity.y);
 
             if (dropRequested && isGrounded) TryDropThrough();
             dropRequested = false;
@@ -161,7 +163,7 @@ namespace Aethoria.Characters
                 else if (airJumpsUsed < maxAirJumps)
                 {
                     body.linearVelocity = new Vector2(body.linearVelocity.x, jumpForce);
-                    SfxPlayer.Play(SfxPlayer.NecrosiaJump);
+                    if (!SfxPlayer.TryPlay(SfxPlayer.NecrosiaDoubleJump)) SfxPlayer.Play(SfxPlayer.NecrosiaJump);
                     airJumpsUsed++;
                     OnDoubleJump?.Invoke();
                 }

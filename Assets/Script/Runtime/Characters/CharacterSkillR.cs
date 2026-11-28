@@ -21,14 +21,14 @@ namespace Aethoria.Characters
     public class CharacterSkillR : MonoBehaviour, ISkillCooldownReset
     {
         [SerializeField] private float manaCost = 100f;
-        [SerializeField] private float cooldown = 25f;
+        [SerializeField] private float cooldown = 35f;
         // 큰 폭발(좌우 explosionHalfWidth)은 타오르는 동안 explosionTickInterval마다 기본 공격의 explosionTickMultiplier배로 친다
-        // (약 1.5초 동안 7~8번 = 약 15배). 충격파(좌우 burstHalfWidth)는 터지는 동안 burstHits번, 한 번에 burstHitMultiplier배.
+        // (약 1.5초 동안 7~8번 = 약 7배). 충격파(좌우 burstHalfWidth)는 터지는 동안 burstHits번, 한 번에 burstHitMultiplier배.
         // 악룡 앞 몬스터는 큰 폭발 + 첫 충격파에 닿아 기본 공격 약 24배(예전과 비슷), 멀리 있는 몬스터는 충격파 한 번(9배)만 맞는다.
         [SerializeField] private int burstHits = 3;
         [SerializeField] private float explosionTickInterval = 0.2f;
-        [SerializeField] private float explosionTickMultiplier = 2f;
-        [SerializeField] private float burstHitMultiplier = 3f;
+        [SerializeField] private float explosionTickMultiplier = 0.9f;
+        [SerializeField] private float burstHitMultiplier = 1.2f;
         [SerializeField] private float explosionHalfWidth = 5.5f;
         [SerializeField] private float burstHalfWidth = 3f;
         [SerializeField] private float burstHeight = 6f;
