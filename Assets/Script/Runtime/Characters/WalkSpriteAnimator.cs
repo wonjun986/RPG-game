@@ -13,8 +13,9 @@ namespace Aethoria.Characters
         // 달리기(고딕 사신의 질주, 8프레임)는 8장을 같은 캔버스(326px)로 잘랐고 머리 장식~부츠가 약 320px로 캔버스를 거의 채운다.
         // 예전 걷기(프레임 445px를 1.5로, 머리 장식~부츠 351px)와 같은 몸 키(약 1.18)가 되도록 캔버스 키를 1.2로 맞춘다.
         [SerializeField] private float walkTargetHeight = 1.2f;
-        // 대기는 6프레임(여섯 프레임 고딕 사신 스프라이트 시트)이라, 예전처럼 1초에 한 바퀴 돌게 6으로 둔다.
-        [SerializeField] private float idleFrameRate = 6f;
+        // 대기는 8프레임 숨쉬기 반복(01_이동/대기_8프레임_새버전, 350x441 칸)이라, 예전처럼 1초에 한 바퀴 돌게 8로 둔다.
+        // 칸은 예전 6프레임 대기(408x546)와 캐릭터가 같은 크기·같은 자리로 보이도록 잘랐다(칸 키 1.8유닛 그대로).
+        [SerializeField] private float idleFrameRate = 8f;
         // 대기 포즈는 낫을 머리 위로 높이 들고 있어서 프레임 전체 높이 중 캐릭터 몸통이 차지하는
         // 비중이 걷기보다 작다. 기준 키(1.5)를 그대로 쓰면 몸통이 걷기보다 작아 보여서, 대기 전용으로
         // 조금 더 큰 기준 키를 쓴다.
@@ -27,6 +28,10 @@ namespace Aethoria.Characters
         private float timer;
         private int currentIndex;
         private bool wasMoving;
+
+        // 연출용 고정 프레임(튜토리얼 기상 모션 등). 값이 있으면 걷기·대기 대신 이 그림을 대기와 같은 기준 키로 보여 준다.
+        // 기상 모션(Art/Necrosia/WakeUp)은 대기와 같은 칸 높이(441px)라 같은 배율로 보인다.
+        public Sprite OverrideFrame { get; set; }
 
         private void Awake()
         {
@@ -64,6 +69,14 @@ namespace Aethoria.Characters
         private void Update()
         {
             spriteRenderer.flipX = movement.FacingDirection.x < 0f;
+
+            if (OverrideFrame != null)
+            {
+                spriteRenderer.sprite = OverrideFrame;
+                SkillFrameNormalizer.Apply(spriteRenderer.transform, OverrideFrame, idleTargetHeight);
+                wasMoving = true; // 연출이 끝나면 대기 첫 장부터 다시 돈다
+                return;
+            }
 
             bool moving = movement.IsMoving && movement.IsGrounded;
             bool hasWalk = walkFrames != null && walkFrames.Length > 0;

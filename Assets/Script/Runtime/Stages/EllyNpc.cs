@@ -17,11 +17,14 @@ namespace Aethoria.Stages
         // 초상화 오른쪽, 이름판 왼쪽 끝(그림 x 약 650px)에서 대사를 시작한다.
         private const float TalkTextLeft = 0.3f;
 
-        // 대기 모션: 숨쉬기(Breath 5장, 눈 깜빡임 시트 첫 장에서 허리 위만 0~6px 들어 올린 그림)를 1→5→1로 오가며 숨을 쉬고,
-        // 숨을 다 내쉰 순간에 가끔 눈을 깜빡인다(Idle 8장 — 애니 판타지 캐릭터 8프레임 스프라이트 시트, NpcIdleAnimation).
+        // 대기 모션(2026-11-29 새 대기): 처음부터 루프로 그린 숨쉬기 8장(Breath)을 1→8로 돌고,
+        // 한 바퀴가 끝날 때 가끔 눈을 깜빡이고 씩 웃는다(Idle 8장, NpcIdleAnimation).
         [SerializeField] private string resourcesPath = "Art/NPC/Elly/Idle";
         [SerializeField] private string breathResourcesPath = "Art/NPC/Elly/Breath";
-        [SerializeField] private float breathPeriod = 3.4f;    // 한 번 들이쉬고 내쉬는 데 걸리는 시간(초)
+        // 습관 동작/인사(각 8장, NpcIdleAnimation). 숨쉬기 1번에 크기·발 위치를 맞춰 잘라 둔 그림.
+        [SerializeField] private string habitResourcesPath = "Art/NPC/Elly/Habit";
+        [SerializeField] private string greetResourcesPath = "Art/NPC/Elly/Greet";
+        [SerializeField] private float breathPeriod = 3f;      // 숨쉬기 8장 루프 한 바퀴(초)
         [SerializeField] private float frameInterval = 0.12f;  // 깜빡임 한 장 시간
         [SerializeField] private float blinkInterval = 4.5f;   // 깜빡임 사이 평균 간격(초)
         [SerializeField] private float interactRadius = 2f;
@@ -84,7 +87,7 @@ namespace Aethoria.Stages
             // 플레이어(0)와 같은 순서면 겹칠 때 앞뒤가 번갈아 깜빡여서, 늘 네크로시아 뒤(건물 -5보다는 앞)에 그린다.
             spriteRenderer.sortingOrder = -1;
 
-            idleAnimation = new NpcIdleAnimation(spriteRenderer, resourcesPath, breathResourcesPath)
+            idleAnimation = new NpcIdleAnimation(spriteRenderer, resourcesPath, breathResourcesPath, habitResourcesPath, greetResourcesPath)
             {
                 BreathPeriod = breathPeriod,
                 BlinkFrameTime = frameInterval,
@@ -135,6 +138,7 @@ namespace Aethoria.Stages
             if (nowInRange == inRange) return;
 
             inRange = nowInRange;
+            if (inRange) idleAnimation?.RequestGreet();
             if (promptText != null) promptText.gameObject.SetActive(inRange && !talking);
         }
 

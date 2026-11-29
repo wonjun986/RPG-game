@@ -24,7 +24,7 @@ namespace Aethoria.Bootstrap
         public const string SkillD = "Audio/Sfx/skill_d";   // 낫 부메랑
         public const string SkillW = "Audio/Sfx/skill_w";   // 악마의 손
         public const string SkillE = "Audio/Sfx/skill_e";   // 사슬 폭풍
-        public const string SkillR = "Audio/Sfx/skill_r";   // 죽음의 소용돌이
+        public const string SkillR = "Audio/Sfx/skill_r";   // 사신 강림
         public const string MonsterHit = "Audio/Sfx/monster_hit";
         public const string LevelUp = "Audio/Sfx/level_up";
         public const string PotionDrink = "Audio/Sfx/potion_drink";

@@ -35,13 +35,24 @@ namespace Aethoria.Stages
         private const float AwakenZoom = 2.9f;
         private const float FinalBlowZoom = 3.3f;
 
-        private static readonly string[] WakeLines =
+        // 깨어날 때: 쓰러진 채 눈을 뜨고(LyingLines) → 낫을 짚고 일어선 뒤(기상 모션, Art/Necrosia/WakeUp 8장) → 나머지 독백(WakeLines).
+        private static readonly string[] LyingLines =
         {
             "......",
             "...여긴... 숲인가.",
+        };
+
+        private static readonly string[] WakeLines =
+        {
             "몸이 무겁다. 대체 얼마나 잠들어 있었던 거지.",
             "우선 몸부터 다시 움직여 봐야겠군.",
         };
+
+        private const string WakeUpPath = "Art/Necrosia/WakeUp";
+        // 기상 모션 장마다 머무는 시간(초): 1 쓰러짐 · 2 눈뜸 · 3 상체 · 4 앉기 · 5 무릎 꿇고 낫 짚기 · 6 일어섬 · 7 거의 섬 · 8 선 자세
+        private static readonly float[] WakeUpTimes = { 0.2f, 0.2f, 0.32f, 0.32f, 0.45f, 0.26f, 0.22f, 0.3f };
+        private Sprite[] wakeUpFrames;
+        private WalkSpriteAnimator walkAnimator;
 
         // 정령들에게 몰렸을 때: 첫 스킬(A)이 깨어난다.
         private static readonly string[] AwakenLines =
@@ -103,6 +114,14 @@ namespace Aethoria.Stages
 
             // 스토리가 끝나기 전부터 눈을 감은 채로 둔다(스토리 창이 닫히는 순간 숲이 그대로 보이지 않게).
             tutorialUI.SetEyesClosed(true);
+            // 쓰러진 자세로 눕혀 둔다(기상 모션 1번). 그림이 없으면 예전처럼 선 채로 깨어난다.
+            wakeUpFrames = Resources.LoadAll<Sprite>(WakeUpPath);
+            if (wakeUpFrames != null && wakeUpFrames.Length >= 8)
+            {
+                System.Array.Sort(wakeUpFrames, (a, b) => string.CompareOrdinal(a.name, b.name));
+                walkAnimator = player.GetComponent<WalkSpriteAnimator>();
+                if (walkAnimator != null) walkAnimator.OverrideFrame = wakeUpFrames[0];
+            }
             if (movement != null)
             {
                 movement.SetCutsceneLocked(true);
@@ -121,6 +140,7 @@ namespace Aethoria.Stages
             if (thorns != null) thorns.Blocked -= HandleThornBlocked;
             // 독백 도중 숲이 지워지면(관리자 이동 등) 묶인 조작을 풀어 준다.
             if (movement != null) movement.SetCutsceneLocked(false);
+            if (walkAnimator != null) walkAnimator.OverrideFrame = null;
             var follow = FindCameraFollow();
             if (follow != null) follow.ResetZoom(0.01f);
             // 튜토리얼 도중 쓰러지거나 타이틀로 나가 숲이 지워지면 안내/눈꺼풀/대사창/말풍선/붉은빛이 남지 않게 정리한다.
@@ -146,8 +166,20 @@ namespace Aethoria.Stages
         {
             while (storyUI != null && storyUI.IsOpen) yield return null;
 
+            bool lying = walkAnimator != null && walkAnimator.OverrideFrame != null;
             yield return tutorialUI.OpenEyes();
-            yield return Monologue(WakeLines);
+            if (lying)
+            {
+                walkAnimator.OverrideFrame = wakeUpFrames[1]; // 쓰러진 채 눈을 뜬다
+                yield return Monologue(LyingLines);
+                yield return StandUp();
+                yield return Monologue(WakeLines);
+            }
+            else
+            {
+                yield return Monologue(LyingLines);
+                yield return Monologue(WakeLines);
+            }
 
             // ---- 걷기 ----
             tutorialUI.ShowGuide("← → 키로 걸어 보자");
@@ -214,6 +246,17 @@ namespace Aethoria.Stages
         }
 
         // ---------------------------------------------------------------- 진행 조건
+
+        // 기상 모션 2→8장을 재생하고 대기로 돌아간다.
+        private IEnumerator StandUp()
+        {
+            for (int i = 1; i < 8; i++)
+            {
+                walkAnimator.OverrideFrame = wakeUpFrames[i];
+                yield return new WaitForSeconds(WakeUpTimes[i]);
+            }
+            walkAnimator.OverrideFrame = null;
+        }
 
         private IEnumerator WaitWalked(float distance)
         {

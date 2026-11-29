@@ -313,7 +313,7 @@ namespace Aethoria.UI
             new BattleSkill("E", "사슬 폭풍", 65f, 2.2f, "UDUDUD--DUDUDU--UUDDUUDD-------", "Art/Effects/ChainStormLoop",
                 "Art/Necrosia/ESkill", 1.4f),
             // 궁극기 — 길고 화려하다. 전용 필살기 모션(Necrosia_Ult 12프레임: 낫을 치켜들어 내려찍고 수평으로 벤다).
-            new BattleSkill("R", "죽음의 소용돌이", 100f, 2.4f, "UUU-DDD-UDUD----UUUU-DDDD-UDU-DUD-UUDD-UUDD--UUUUDDDD-------", "Art/Effects/DeathVortex",
+            new BattleSkill("R", "사신 강림", 100f, 2.4f, "UUU-DDD-UDUD----UUUU-DDDD-UDU-DUD-UUDD-UUDD--UUUUDDDD-------", "Art/Effects/DeathVortex",
                 "Art/Necrosia/Ult", 2.0f, isUltimate: true, castCharacterHeightPx: 295f),
         };
         private readonly Sprite[][] skillCastFrames = new Sprite[Skills.Length][];

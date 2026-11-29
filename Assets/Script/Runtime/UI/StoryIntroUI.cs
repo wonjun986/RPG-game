@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
@@ -12,13 +13,32 @@ namespace Aethoria.UI
     // Z/Enter: 쓰는 중이면 문장을 한 번에 다 보여주고, 다 썼으면 다음 장. Esc: 남은 스토리를 전부 건너뛴다.
     // 그림이 바뀌는 장에서는 화면이 어두워졌다가 다시 밝아지고, 같은 그림이 이어지면 문장만 바뀐다.
     // 시간 정지와 무관하게 돌도록 전부 실시간으로 잰다.
+    // 연출(2026-11-30): 장면마다 그림이 아주 천천히 확대·이동하고(SceneMotion), 그림 위로 분위기 입자(영혼 불빛·핏빛 불씨·
+    // 낙엽·먼지)가 떠다닌다. "사신의 낫이 꺾였다" 장은 번쩍임과 흔들림으로 강조한다(Impact). 마지막에는 검은 화면 문장 뒤에
+    // 숲 바닥에서 보랏빛 눈을 뜨는 그림(intro_08)이 문장 없이 잠깐 떠오르고, 그대로 튜토리얼의 눈꺼풀 연출로 이어진다.
     public class StoryIntroUI : MonoBehaviour
     {
         private readonly struct StoryPage
         {
             public readonly string Illustration;
             public readonly string Text;
-            public StoryPage(string illustration, string text) { Illustration = illustration; Text = text; }
+            public readonly bool Impact; // 이 장이 시작될 때 화면이 번쩍이고 흔들린다
+            public StoryPage(string illustration, string text, bool impact = false) { Illustration = illustration; Text = text; Impact = impact; }
+        }
+
+        private enum Mote { None, Souls, Silver, Embers, Clash, Blood, Leaves, Dust }
+
+        // 장면마다 그림 움직임(확대 from→to, 이동 from→to: -1~1 = 확대로 생긴 여백 끝까지)과 입자 종류.
+        private readonly struct SceneMotion
+        {
+            public readonly float ZoomFrom, ZoomTo;
+            public readonly Vector2 PanFrom, PanTo;
+            public readonly Mote Mote;
+            public readonly float Tremble; // 계속 잔잔히 떨리는 정도(px)
+            public SceneMotion(float zoomFrom, float zoomTo, Vector2 panFrom, Vector2 panTo, Mote mote, float tremble = 0f)
+            {
+                ZoomFrom = zoomFrom; ZoomTo = zoomTo; PanFrom = panFrom; PanTo = panTo; Mote = mote; Tremble = tremble;
+            }
         }
 
         // 문장은 줄바꿈(\n)으로 나눠 쓴다. 일러스트 경로는 Resources 기준(확장자 없이), null이면 그림 없는 장.
@@ -30,6 +50,23 @@ namespace Aethoria.UI
         private const string DefeatScene = "UI/Story/intro_05";    // 낫이 꺾이고 피를 빨리는 네크로시아
         private const string FallScene = "UI/Story/intro_06";      // 어둠의 숲으로 떨어져 덩굴에 덮이는 사신
         private const string YearsScene = "UI/Story/intro_07";     // 숲 바닥에 쓰러진 채 보랏빛 눈을 뜨는 네크로시아(얼굴 클로즈업)
+        private const string AwakenScene = "UI/Story/intro_08";    // 각성: 어둠 속에서 보랏빛 눈을 번쩍 뜨는 순간(문장 없이 잠깐)
+
+        private static SceneMotion MotionFor(string scene)
+        {
+            switch (scene)
+            {
+                case ReaperScene: return new SceneMotion(1.04f, 1.13f, new Vector2(0f, -0.4f), new Vector2(0f, 0.5f), Mote.Souls);
+                case MoonSongScene: return new SceneMotion(1.13f, 1.04f, new Vector2(0f, 0.5f), Vector2.zero, Mote.Silver);
+                case RedMoonScene: return new SceneMotion(1.1f, 1.12f, new Vector2(-0.8f, 0f), new Vector2(0.8f, 0f), Mote.Embers);
+                case DuelScene: return new SceneMotion(1.06f, 1.16f, Vector2.zero, new Vector2(0f, 0.2f), Mote.Clash, 1.5f);
+                case DefeatScene: return new SceneMotion(1.14f, 1.05f, new Vector2(0.2f, 0.3f), Vector2.zero, Mote.Blood);
+                case FallScene: return new SceneMotion(1.12f, 1.12f, new Vector2(0f, 0.9f), new Vector2(0f, -0.9f), Mote.Leaves);
+                case YearsScene: return new SceneMotion(1.03f, 1.12f, Vector2.zero, new Vector2(0.1f, 0.1f), Mote.Dust);
+                case AwakenScene: return new SceneMotion(1.0f, 1.12f, Vector2.zero, Vector2.zero, Mote.Souls);
+                default: return new SceneMotion(1f, 1f, Vector2.zero, Vector2.zero, Mote.None);
+            }
+        }
 
         private static readonly StoryPage[] Pages =
         {
@@ -40,14 +77,22 @@ namespace Aethoria.UI
             new StoryPage(RedMoonScene, "그리고 그 밤, 하늘에 붉은 달이 떴다.\n짐승들은 미쳐 날뛰었고, 언덕으로 향한 기사들은\n누구 하나 돌아오지 못했다."),
             new StoryPage(DuelScene, "마지막으로 언덕에 오른 것은 사신이었다.\n밤을 지켜 온 낫과, 달을 삼킨 피가 맞부딪쳤다."),
             new StoryPage(DefeatScene, "피의 여왕은 웃으며, 사신의 피를 한 방울씩 삼켰다."),
-            new StoryPage(DefeatScene, "그리고 처음으로... 사신의 낫이 꺾였다."),
+            new StoryPage(DefeatScene, "그리고 처음으로... 사신의 낫이 꺾였다.", impact: true),
             new StoryPage(FallScene, "힘도, 이름도, 영광도 빼앗긴 사신은\n언덕 아래 어둠의 숲으로 떨어졌다."),
             new StoryPage(FallScene, "숲은 아무 말 없이, 그녀를 깊이 덮어 감추었다."),
             new StoryPage(YearsScene, "오랜 세월이 흘렀다.\n사신을 섬기던 신전은 폐허가 되었고, 사람들은 그 이름조차 잊었다."),
             new StoryPage(YearsScene, "하늘에는 여전히, 붉은 달이 걸려 있었다."),
-            // 마지막 각성 장은 원래 스토리처럼 검은 화면에 문장만 띄우고 곧장 숲 튜토리얼로 넘어간다.
+            // 각성 장은 원래 스토리처럼 검은 화면에 문장만 띄운다.
             new StoryPage(null, "어둠의 숲 깊은 곳.\n잊혀진 사신이, 다시 눈을 뜬다."),
+            // 그다음 문장 없이, 보랏빛 눈을 뜨는 그림을 잠깐 띄우고 숲 튜토리얼(눈꺼풀이 열리는 연출)로 넘어간다. 그림이 없으면 건너뛴다.
+            new StoryPage(AwakenScene, "", impact: true),
         };
+
+        private const float SceneMotionSeconds = 16f;   // 한 장면의 확대·이동이 끝나는 시간(이후엔 멈춰 있다)
+        private const float RevealHoldSeconds = 2.6f;   // 문장 없는 장(각성 그림)을 보여 주는 시간
+        private const float ImpactShake = 22f;          // px
+        private const float ImpactShakeSeconds = 0.55f;
+        private const int MaxMotes = 46;
 
         // 가로세로 비율이 이보다 작으면(세로로 길면) 왼쪽 그림 + 오른쪽 문장 배치를 쓴다.
         private const float PortraitAspectLimit = 1.2f;
@@ -67,7 +112,27 @@ namespace Aethoria.UI
         private Text storyText;
         private Text hintText;
         private Image fade;
+        private Image flash;
+        private RectTransform illustrationRect;
+        private RectTransform moteLayer;
         private System.Action onFinished;
+
+        private SceneMotion motion;
+        private float sceneStart;
+        private float shakeUntil;
+        private float flashAlpha;
+        private Color flashColor = Color.white;
+        private float moteTimer;
+
+        private struct MoteState
+        {
+            public Image Image;
+            public Vector2 Pos, Vel;
+            public float Life, MaxLife, Size, Phase, Spin;
+            public Color Color;
+            public bool Alive;
+        }
+        private readonly List<MoteState> motes = new List<MoteState>();
         private Coroutine routine;
 
         public bool IsOpen => panel != null && panel.activeSelf;
@@ -97,8 +162,27 @@ namespace Aethoria.UI
             Stretch(illustRect);
             illustration = illustGO.GetComponent<RawImage>();
             illustration.raycastTarget = false;
+            illustrationRect = illustRect;
             illustrationFitter = illustGO.GetComponent<AspectRatioFitter>();
             illustrationFitter.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
+            areaGO.AddComponent<RectMask2D>(); // 확대·흔들림으로 그림이 칸 밖으로 나가지 않게
+
+            // 분위기 입자 층(그림 위, 문장 띠 아래).
+            var moteGO = new GameObject("Motes", typeof(RectTransform));
+            moteLayer = (RectTransform)moteGO.transform;
+            moteLayer.SetParent(illustrationArea, false);
+            Stretch(moteLayer);
+            var moteSprite = Aethoria.Fx.FxUtil.SoftCircleSprite;
+            for (int i = 0; i < MaxMotes; i++)
+            {
+                var go = new GameObject("Mote", typeof(RectTransform), typeof(Image));
+                go.transform.SetParent(moteLayer, false);
+                var img = go.GetComponent<Image>();
+                img.sprite = moteSprite;
+                img.raycastTarget = false;
+                img.enabled = false;
+                motes.Add(new MoteState { Image = img });
+            }
 
             // 문장 띠: 단색 반투명 판. 위치는 배치마다 바뀐다(ApplyLayout).
             var bandGO = new GameObject("TextBand", typeof(RectTransform), typeof(Image));
@@ -121,6 +205,16 @@ namespace Aethoria.UI
             fade = fadeGO.GetComponent<Image>();
             fade.color = Color.black;
             fade.raycastTarget = false;
+
+            // 강조 번쩍임(Impact). 페이드보다 아래라 장면 전환 중에는 함께 가려진다.
+            var flashGO = new GameObject("Flash", typeof(RectTransform), typeof(Image));
+            var flashRect = (RectTransform)flashGO.transform;
+            flashRect.SetParent(rect, false);
+            Stretch(flashRect);
+            flashRect.SetSiblingIndex(fadeRect.GetSiblingIndex());
+            flash = flashGO.GetComponent<Image>();
+            flash.color = Color.clear;
+            flash.raycastTarget = false;
 
             panel.SetActive(false);
         }
@@ -171,10 +265,30 @@ namespace Aethoria.UI
             {
                 // 같은 그림이 이어지는 장은 화면을 다시 어둡게 하지 않고 문장만 바꾼다.
                 bool sameScene = i > 0 && Pages[i].Illustration == Pages[i - 1].Illustration;
+                bool reveal = string.IsNullOrEmpty(Pages[i].Text);
+                // 문장 없는 장(각성 그림)은 그림이 없으면 건너뛴다.
+                if (reveal && (string.IsNullOrEmpty(Pages[i].Illustration) || Resources.Load<Texture2D>(Pages[i].Illustration) == null)) continue;
                 if (!sameScene) ShowIllustration(Pages[i].Illustration);
                 storyText.text = "";
+                SetBandVisible(!reveal);
                 if (!sameScene) yield return Fade(1f, 0f);
                 if (SkipPressed()) break;
+                if (Pages[i].Impact) TriggerImpact(reveal ? new Color(0.72f, 0.45f, 1f) : new Color(1f, 0.85f, 0.85f));
+
+                if (reveal)
+                {
+                    // 문장 없이 잠깐 보여 주고(입력하면 바로) 넘어간다.
+                    bool revealSkipped = false;
+                    for (float t = 0f; t < RevealHoldSeconds; t += Time.unscaledDeltaTime)
+                    {
+                        yield return null;
+                        if (SkipPressed()) { revealSkipped = true; break; }
+                        if (AdvancePressed()) break;
+                    }
+                    if (revealSkipped) break;
+                    if (i + 1 >= Pages.Length || Pages[i + 1].Illustration != Pages[i].Illustration) yield return Fade(0f, 1f);
+                    continue;
+                }
 
                 bool skipped = false;
                 yield return TypeText(Pages[i].Text, () => skipped = true);
@@ -226,6 +340,12 @@ namespace Aethoria.UI
             var texture = string.IsNullOrEmpty(path) ? null : Resources.Load<Texture2D>(path);
             illustration.texture = texture;
             illustration.enabled = texture != null;
+            // 새 장면: 움직임을 처음부터, 지난 장면의 입자는 지운다.
+            motion = texture != null ? MotionFor(path) : MotionFor(null);
+            sceneStart = Time.unscaledTime;
+            moteTimer = 0f;
+            ClearMotes();
+            ApplyMotion();
             if (texture == null)
             {
                 ApplyLayout(Layout.TextOnly);
@@ -291,9 +411,219 @@ namespace Aethoria.UI
             fade.color = new Color(0f, 0f, 0f, alpha);
         }
 
+        private void SetBandVisible(bool visible)
+        {
+            bandRect.gameObject.SetActive(visible);
+        }
+
+        private void TriggerImpact(Color color)
+        {
+            flashColor = color;
+            flashAlpha = 0.85f;
+            shakeUntil = Time.unscaledTime + ImpactShakeSeconds;
+            // 효과음 파일(Audio/Sfx/story_impact)이 있으면 함께 튼다.
+            Aethoria.Bootstrap.SfxPlayer.TryPlay("Audio/Sfx/story_impact");
+        }
+
+        private void Update()
+        {
+            if (panel == null || !panel.activeSelf) return;
+            float dt = Time.unscaledDeltaTime;
+            ApplyMotion();
+
+            if (flashAlpha > 0f)
+            {
+                flashAlpha = Mathf.Max(0f, flashAlpha - dt / 0.4f);
+                flash.color = new Color(flashColor.r, flashColor.g, flashColor.b, flashAlpha);
+            }
+            TickMotes(dt);
+        }
+
+        // 확대·이동(천천히 감속) + 잔잔한 떨림 + 강조 흔들림.
+        private void ApplyMotion()
+        {
+            if (illustrationRect == null) return;
+            float t = Mathf.Clamp01((Time.unscaledTime - sceneStart) / SceneMotionSeconds);
+            float e = 1f - (1f - t) * (1f - t);
+            float zoom = Mathf.Lerp(motion.ZoomFrom, motion.ZoomTo, e);
+            if (zoom <= 0f) zoom = 1f;
+            illustrationRect.localScale = new Vector3(zoom, zoom, 1f);
+
+            Vector2 size = illustrationRect.rect.size;
+            Vector2 margin = size * (zoom - 1f) * 0.5f;
+            Vector2 pan = Vector2.Lerp(motion.PanFrom, motion.PanTo, e);
+            Vector2 offset = new Vector2(pan.x * margin.x, pan.y * margin.y);
+
+            float now = Time.unscaledTime;
+            if (motion.Tremble > 0f)
+                offset += new Vector2(Mathf.PerlinNoise(now * 3f, 0f) - 0.5f, Mathf.PerlinNoise(0f, now * 3f) - 0.5f) * 2f * motion.Tremble;
+            if (now < shakeUntil)
+            {
+                float k = (shakeUntil - now) / ImpactShakeSeconds;
+                offset += Random.insideUnitCircle * ImpactShake * k * k;
+            }
+            illustrationRect.anchoredPosition = offset;
+        }
+
+        private void ClearMotes()
+        {
+            for (int i = 0; i < motes.Count; i++)
+            {
+                var m = motes[i];
+                m.Alive = false;
+                if (m.Image != null) m.Image.enabled = false;
+                motes[i] = m;
+            }
+        }
+
+        private float MoteInterval(Mote mote)
+        {
+            switch (mote)
+            {
+                case Mote.Souls: return 0.22f;
+                case Mote.Silver: return 0.3f;
+                case Mote.Embers: return 0.12f;
+                case Mote.Clash: return 0.08f;
+                case Mote.Blood: return 0.2f;
+                case Mote.Leaves: return 0.28f;
+                case Mote.Dust: return 0.25f;
+                default: return 0f;
+            }
+        }
+
+        private void TickMotes(float dt)
+        {
+            if (moteLayer == null) return;
+            if (motion.Mote != Mote.None && illustration.enabled)
+            {
+                moteTimer -= dt;
+                if (moteTimer <= 0f)
+                {
+                    moteTimer = MoteInterval(motion.Mote) * Random.Range(0.6f, 1.4f);
+                    SpawnMote(motion.Mote);
+                }
+            }
+
+            Vector2 area = moteLayer.rect.size;
+            float now = Time.unscaledTime;
+            for (int i = 0; i < motes.Count; i++)
+            {
+                var m = motes[i];
+                if (!m.Alive) continue;
+                m.Life += dt;
+                if (m.Life >= m.MaxLife)
+                {
+                    m.Alive = false;
+                    m.Image.enabled = false;
+                    motes[i] = m;
+                    continue;
+                }
+                float sway = Mathf.Sin(now * 1.6f + m.Phase);
+                m.Pos += (m.Vel + new Vector2(sway * 18f / Mathf.Max(1f, area.x), 0f)) * dt;
+                float u = m.Life / m.MaxLife;
+                float alpha = Mathf.Sin(u * Mathf.PI); // 서서히 나타났다 사라진다
+                var c = m.Color;
+                c.a *= alpha;
+                m.Image.color = c;
+                var rt = m.Image.rectTransform;
+                rt.anchoredPosition = new Vector2((m.Pos.x - 0.5f) * area.x, (m.Pos.y - 0.5f) * area.y);
+                if (m.Spin != 0f)
+                {
+                    rt.localRotation = Quaternion.Euler(0f, 0f, m.Phase * 57f + now * m.Spin);
+                    rt.localScale = new Vector3(0.35f + 0.65f * Mathf.Abs(Mathf.Sin(now * 1.3f + m.Phase)), 1f, 1f);
+                }
+                motes[i] = m;
+            }
+        }
+
+        // 위치는 0~1(입자 층 비율), 속도는 px/초를 층 크기로 나눠 비율로 저장한다.
+        private void SpawnMote(Mote mote)
+        {
+            int slot = -1;
+            for (int i = 0; i < motes.Count; i++) if (!motes[i].Alive) { slot = i; break; }
+            if (slot < 0) return;
+            Vector2 area = moteLayer.rect.size;
+            if (area.x < 1f || area.y < 1f) return;
+
+            var m = motes[slot];
+            m.Alive = true;
+            m.Life = 0f;
+            m.Phase = Random.value * Mathf.PI * 2f;
+            m.Spin = 0f;
+            Vector2 velPx;
+            switch (mote)
+            {
+                case Mote.Souls: // 보랏빛 영혼 불빛이 아래에서 위로 천천히
+                    m.Pos = new Vector2(Random.Range(0.1f, 0.9f), Random.Range(0.0f, 0.45f));
+                    velPx = new Vector2(Random.Range(-10f, 10f), Random.Range(28f, 55f));
+                    m.Size = Random.Range(10f, 22f);
+                    m.Color = Color.Lerp(new Color(0.72f, 0.5f, 1f, 0.85f), new Color(0.92f, 0.85f, 1f, 0.85f), Random.value);
+                    m.MaxLife = Random.Range(4f, 6.5f);
+                    break;
+                case Mote.Silver: // 은빛 달빛 가루
+                    m.Pos = new Vector2(Random.Range(0f, 1f), Random.Range(0.2f, 1f));
+                    velPx = new Vector2(Random.Range(-8f, 8f), Random.Range(-6f, 10f));
+                    m.Size = Random.Range(4f, 9f);
+                    m.Color = new Color(0.9f, 0.92f, 1f, 0.8f);
+                    m.MaxLife = Random.Range(3.5f, 6f);
+                    break;
+                case Mote.Embers: // 핏빛 불씨가 바람에 날리며 오른다
+                    m.Pos = new Vector2(Random.Range(-0.05f, 0.9f), Random.Range(0f, 0.35f));
+                    velPx = new Vector2(Random.Range(25f, 60f), Random.Range(40f, 90f));
+                    m.Size = Random.Range(5f, 11f);
+                    m.Color = Color.Lerp(new Color(1f, 0.25f, 0.15f, 0.9f), new Color(1f, 0.6f, 0.3f, 0.9f), Random.value);
+                    m.MaxLife = Random.Range(2.5f, 4.5f);
+                    break;
+                case Mote.Clash: // 결투: 보랏빛과 진홍빛 불꽃이 가운데에서 튄다
+                {
+                    m.Pos = new Vector2(Random.Range(0.4f, 0.6f), Random.Range(0.45f, 0.7f));
+                    float ang = Random.Range(0f, Mathf.PI * 2f);
+                    velPx = new Vector2(Mathf.Cos(ang), Mathf.Sin(ang)) * Random.Range(60f, 160f);
+                    m.Size = Random.Range(5f, 12f);
+                    m.Color = Random.value < 0.5f ? new Color(0.75f, 0.45f, 1f, 0.95f) : new Color(1f, 0.25f, 0.2f, 0.95f);
+                    m.MaxLife = Random.Range(1f, 2f);
+                    break;
+                }
+                case Mote.Blood: // 핏방울 같은 붉은 가루가 천천히 가라앉는다
+                    m.Pos = new Vector2(Random.Range(0.1f, 0.9f), Random.Range(0.6f, 1f));
+                    velPx = new Vector2(Random.Range(-6f, 6f), Random.Range(-35f, -18f));
+                    m.Size = Random.Range(5f, 10f);
+                    m.Color = new Color(0.85f, 0.08f, 0.12f, 0.85f);
+                    m.MaxLife = Random.Range(3.5f, 5.5f);
+                    break;
+                case Mote.Leaves: // 검푸른 잎이 뒤집히며 떨어진다
+                    m.Pos = new Vector2(Random.Range(0f, 1f), Random.Range(0.85f, 1.05f));
+                    velPx = new Vector2(Random.Range(-20f, 20f), Random.Range(-70f, -40f));
+                    m.Size = Random.Range(12f, 20f);
+                    m.Color = Color.Lerp(new Color(0.18f, 0.32f, 0.2f, 0.9f), new Color(0.45f, 0.3f, 0.6f, 0.9f), Random.value);
+                    m.MaxLife = Random.Range(4f, 6f);
+                    m.Spin = Random.Range(-90f, 90f);
+                    break;
+                default: // Dust: 빛줄기 속 먼지
+                    m.Pos = new Vector2(Random.Range(0f, 1f), Random.Range(0.1f, 1f));
+                    velPx = new Vector2(Random.Range(-6f, 12f), Random.Range(-5f, 5f));
+                    m.Size = Random.Range(3f, 7f);
+                    m.Color = new Color(1f, 0.95f, 0.8f, 0.6f);
+                    m.MaxLife = Random.Range(4f, 7f);
+                    break;
+            }
+            m.Vel = new Vector2(velPx.x / area.x, velPx.y / area.y);
+            var rt = m.Image.rectTransform;
+            rt.sizeDelta = new Vector2(m.Size, m.Spin != 0f ? m.Size * 0.5f : m.Size);
+            rt.localRotation = Quaternion.identity;
+            rt.localScale = Vector3.one;
+            m.Image.enabled = true;
+            m.Image.color = new Color(m.Color.r, m.Color.g, m.Color.b, 0f);
+            motes[slot] = m;
+        }
+
         private void Finish()
         {
             routine = null;
+            ClearMotes();
+            flashAlpha = 0f;
+            if (flash != null) flash.color = Color.clear;
+            SetBandVisible(true);
             panel.SetActive(false);
             illustration.texture = null;
             var finished = onFinished;

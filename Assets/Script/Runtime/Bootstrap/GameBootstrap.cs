@@ -39,6 +39,9 @@ namespace Aethoria.Bootstrap
         private const float AliasBossBgmLoopStart = 15f;
         // 마을 배경 음악(Sound/Game Bgm/2_맵/마을/마을 브금.mp4에서 소리만 뽑은 것, 3분 6초).
         private const string VillageBgmPath = "Audio/Bgm/village";
+        // 타이틀 화면 곡: 처음부터 틀고 끝나면 TitleBgmLoopStart초부터 되풀이한다. 게임을 시작하면 마을 곡으로 바뀐다.
+        private const string TitleBgmPath = "Audio/Bgm/title";
+        private const float TitleBgmLoopStart = 0f;
         // 파일 맨 앞 약 3.95초가 완전한 무음이라, 마을에 들어오자마자 들리도록 그만큼 건너뛰고 튼다(다시 돌 때도 같은 자리부터).
         private const float VillageBgmSilence = 3.9f;
         // 잊혀진 폐허 배경 음악(Sound/Game Bgm/2_맵/잊혀진 폐허의 녹화본에서 소리만 뽑아 앞 무음을 자른 것, 3분 27초).
@@ -160,6 +163,7 @@ namespace Aethoria.Bootstrap
 
         private static void ShowTitleScreen()
         {
+            if (Resources.Load<AudioClip>(TitleBgmPath) != null) BgmPlayer.Play(TitleBgmPath, TitleBgmLoopStart, restartIfPlaying: false);
             var titleGO = new GameObject("TitleScreen");
             titleGO.AddComponent<TitleScreenUI>().Initialize(StartNewGame, ContinueGame);
         }

@@ -32,8 +32,15 @@ namespace Aethoria.Stages
         // 있어서, 메타 파일의 PPU만 믿으면 크기가 다시 커지는 문제가 있었다.
         private const float TargetHeight = 2.1f;
 
+        // 2026-11-29 새 대기: 처음부터 루프로 그린 숨쉬기 8장(Breath)을 돌다가, 한 바퀴가 끝날 때 가끔 천천히 눈을 감았다 뜨고(Idle 8장),
+        // 가끔 가슴 앞에 두 손을 모아 기도하며 빛 입자를 피우고(Habit), 다가오면 고개 숙여 인사한다(Greet). 모두 NpcIdleAnimation.
         [SerializeField] private string resourcesPath = "Art/NPC/Iria/Idle";
-        [SerializeField] private float frameInterval = 0.5f;
+        [SerializeField] private string breathResourcesPath = "Art/NPC/Iria/Breath";
+        [SerializeField] private string habitResourcesPath = "Art/NPC/Iria/Habit";
+        [SerializeField] private string greetResourcesPath = "Art/NPC/Iria/Greet";
+        [SerializeField] private float frameInterval = 0.12f;  // 깜빡임 한 장(무녀답게 조금 느리게)
+        [SerializeField] private float breathPeriod = 3.4f;    // 숨쉬기 8장 한 바퀴
+        [SerializeField] private float blinkInterval = 5f;
         [SerializeField] private float interactRadius = 2f;
         [SerializeField] private float promptHeight = 2.7f;
         [SerializeField] private float talkDuration = 4f;
@@ -54,9 +61,7 @@ namespace Aethoria.Stages
         };
 
         private SpriteRenderer spriteRenderer;
-        private Sprite[] frames;
-        private int frameIndex;
-        private float animTimer;
+        private NpcIdleAnimation idleAnimation;
         private Transform player;
         private CharacterMovement2D playerMovement;
         private NpcDialogueUI dialogueUI;
@@ -116,13 +121,17 @@ namespace Aethoria.Stages
             // 플레이어(0)와 같은 순서면 겹칠 때 앞뒤가 번갈아 깜빡여서, 늘 네크로시아 뒤(건물 -5보다는 앞)에 그린다.
             spriteRenderer.sortingOrder = -1;
 
-            frames = Resources.LoadAll<Sprite>(resourcesPath);
-            if (frames != null && frames.Length > 0)
+            idleAnimation = new NpcIdleAnimation(spriteRenderer, resourcesPath, breathResourcesPath, habitResourcesPath, greetResourcesPath)
             {
-                System.Array.Sort(frames, (a, b) => string.CompareOrdinal(a.name, b.name));
-                spriteRenderer.sprite = frames[0];
-
-                float nativeHeight = frames[0].bounds.size.y;
+                BreathPeriod = breathPeriod,
+                BlinkFrameTime = frameInterval,
+                BlinkInterval = blinkInterval,
+                MotionFrameTime = 0.16f, // 기도·인사는 조금 느긋하게
+            };
+            // 배율은 지금 보이는 첫 그림(숨쉬기 1번) 높이로 계산한다 — 모든 이리아 모션이 같은 캔버스 기준이라 하나로 충분하다.
+            if (spriteRenderer.sprite != null)
+            {
+                float nativeHeight = spriteRenderer.sprite.bounds.size.y;
                 if (nativeHeight > 0f)
                 {
                     float scale = TargetHeight / nativeHeight;
@@ -200,14 +209,7 @@ namespace Aethoria.Stages
 
         private void AdvanceIdleFrame()
         {
-            if (frames == null || frames.Length == 0) return;
-
-            animTimer += Time.deltaTime;
-            if (animTimer < frameInterval) return;
-
-            animTimer -= frameInterval;
-            frameIndex = (frameIndex + 1) % frames.Length;
-            spriteRenderer.sprite = frames[frameIndex];
+            idleAnimation?.Tick(Time.deltaTime);
         }
 
         private void UpdateProximity()
@@ -218,6 +220,7 @@ namespace Aethoria.Stages
             if (nowInRange == inRange) return;
 
             inRange = nowInRange;
+            if (inRange) idleAnimation?.RequestGreet();
             if (promptText != null) promptText.gameObject.SetActive(inRange && !talking);
         }
 

@@ -133,18 +133,26 @@ namespace Aethoria.EditorTools
             ("Art/Monsters/SandDragon/", 150f),
             // 모래룡 꼬리 대지 폭발: 다 솟은 꼬리(약 650px)가 약 3.2유닛(모래룡 머리보다 조금 높게)이 되게 한다.
             ("Art/Effects/SandTailBurst/", 200f),
-            // 노아 대기(고딕 마녀의 8프레임 윙크, 250x443 칸): 머리~부츠 약 428px가 예전 대기와 같은 약 1.66유닛이 되게 한다.
-            ("Art/NPC/Noa/Idle/", 257f),
-            // 노아 숨쉬기(윙크 첫 장에서 허리 위만 0~4px 들어 올린 5장): 같은 칸이라 같은 값.
-            ("Art/NPC/Noa/Breath/", 257f),
-            // 이시스(연습장 NPC, 8프레임 기사 시트, 362x498 칸)는 갑옷 기사라 플레이어(1.5)보다 조금 큰 약 1.8유닛 —
-            // 머리 장식~부츠 약 470px 기준. 숨쉬기(Breath 5장)는 첫 장에서 만든 같은 칸이라 같은 값.
-            ("Art/NPC/Isis/Idle/", 260f), ("Art/NPC/Isis/Breath/", 260f),
-            // 대장장이 엘리(애니 판타지 캐릭터 8프레임, 365x717 칸): 두건~부츠 약 680px가 예전 대기와 같은 약 1.8유닛이 되게 한다.
-            // 숨쉬기(Breath 5장)는 첫 장에서 만든 같은 칸이라 같은 값.
-            ("Art/NPC/Elly/Idle/", 379f), ("Art/NPC/Elly/Breath/", 379f),
-            // 엔스룸 릴리: 프레임 키 538px가 약 1.8유닛(LilyNpc가 실제 높이로 다시 맞추지만 기본값도 비슷하게 둔다).
-            ("Art/NPC/Lily/Idle/", 300f),
+            // 노아(2026-11-29 새 대기 — 예전 그림은 머리가 너무 커 보여서 교체): 숨쉬기 루프(Breath 8장)·윙크(Idle 8장)·
+            // 습관·인사 모두 숨쉬기 1번에 맞춰 자른 칸. 머리~부츠 약 503px가 예전과 같은 약 1.66유닛이 되게 한다.
+            ("Art/NPC/Noa/Idle/", 302f), ("Art/NPC/Noa/Breath/", 302f),
+            ("Art/NPC/Noa/Habit/", 302f), ("Art/NPC/Noa/Greet/", 302f),
+            // 이시스(연습장 NPC, 2026-11-29 새 대기)는 갑옷 기사라 플레이어(1.5)보다 조금 큰 약 1.8유닛 — 머리 장식~부츠 약 484px 기준.
+            // 숨쉬기 루프(Breath 8장)·깜빡임(Idle 8장)·습관·인사 모두 숨쉬기 1번에 맞춰 자른 칸이라 같은 값.
+            ("Art/NPC/Isis/Idle/", 269f), ("Art/NPC/Isis/Breath/", 269f),
+            ("Art/NPC/Isis/Habit/", 269f), ("Art/NPC/Isis/Greet/", 269f),
+            // 대장장이 엘리(2026-11-29 새 대기): 두건~부츠 약 514px가 예전과 같은 약 1.8유닛이 되게 한다.
+            // 숨쉬기 루프(Breath 8장)·깜빡임(Idle 8장)·습관·인사 모두 숨쉬기 1번에 맞춰 자른 칸이라 같은 값.
+            ("Art/NPC/Elly/Idle/", 286f), ("Art/NPC/Elly/Breath/", 286f),
+            ("Art/NPC/Elly/Habit/", 286f), ("Art/NPC/Elly/Greet/", 286f),
+            // 엔스룸 릴리(2026-11-29 새 대기): 숨쉬기 루프(Breath 8장)·깜빡임(Idle 8장)·습관·인사 모두 숨쉬기 1번에 맞춰 자른 칸.
+            // 캔버스 키 약 531px가 약 1.8유닛(LilyNpc가 실제 높이로 다시 맞추지만 기본값도 비슷하게 둔다).
+            ("Art/NPC/Lily/Idle/", 295f), ("Art/NPC/Lily/Breath/", 295f),
+            ("Art/NPC/Lily/Habit/", 295f), ("Art/NPC/Lily/Greet/", 295f),
+            // 성소의 이리아(2026-11-29 새 대기): 릴리와 같은 구성(Breath 8장 루프·Idle 깜빡임·Habit 기도·Greet 인사).
+            // 캔버스 키 약 527px가 약 2.1유닛(IriaNpc가 실제 높이로 다시 맞추지만 기본값도 비슷하게 둔다).
+            ("Art/NPC/Iria/Idle/", 250f), ("Art/NPC/Iria/Breath/", 250f),
+            ("Art/NPC/Iria/Habit/", 250f), ("Art/NPC/Iria/Greet/", 250f),
             // 연습장 허수아비: 배경에 그려진 허수아비보다 작아 보이지 않게 약 2.4유닛(프레임 키 약 739px).
             ("Art/Props/Dummy/", 308f),
             // 맵 끝 포탈: 프레임 키 678px가 약 3.4유닛(캐릭터보다 조금 크게)이 되게 한다.
@@ -160,6 +168,8 @@ namespace Aethoria.EditorTools
             ("Art/Props/SeaPortal/", 380f),
             // 엔스룸 마을 하얀 대리석 꽃 아치 포탈: 문틀이 같은 1086x1448이라 같은 크기로 맞춘다.
             ("Art/Props/EnsroomPortal/", 380f),
+            // 절망의 언덕 붉은 달 고딕 아치 포탈: 문틀이 같은 1086x1448이라 같은 크기로 맞춘다.
+            ("Art/Props/HillPortal/", 380f),
             // 광활한 평야 이끼 낀 돌 아치 포탈: 문틀이 1159x1356이라, 다른 포탈(1448px → 약 3.8유닛)과 같은 키가 되게 356으로 맞춘다.
             ("Art/Props/PlainsPortal/", 356f),
             // 어둠의 숲 고목 아치 포탈(1159x1358)·이시스의 연습장 나무 문 포탈(1166x1349): 다른 포탈과 같은 키(약 3.8유닛)가 되게 맞춘다.
@@ -254,7 +264,8 @@ namespace Aethoria.EditorTools
             ("Art/Effects/DemonGrab/", new Vector2(209f / 434f, 10f / 432f)),
             // E 사슬 결계: 바닥 문양 8장(270x230, 타원 가운데), 사슬 속박 8장(270x460, 바닥 균열 가운데), 사슬 폭발 6장(361x430).
             ("Art/Effects/ESealCircle/", new Vector2(0.5f, 78f / 230f)),
-            ("Art/Effects/ASlash/", new Vector2(0.5f, 0.5f)), // A 낫 일섬 베기 궤적 6장(361x115)
+            ("Art/Effects/ASlash/", new Vector2(0.5f, 0.5f)),
+            ("Art/Effects/UltSweepSlash/", new Vector2(0.5f, 0.5f)), ("Art/Effects/UltChopSlash/", new Vector2(0.5f, 0.5f)), // A 낫 일섬 베기 궤적 6장(361x115)
             ("Art/Effects/ESealChain/", new Vector2(0.5f, 33f / 460f)),
             ("Art/Effects/ESealBurst/", new Vector2(183f / 361f, 212f / 430f)),
             ("Art/Effects/ComboSpinRing/", new Vector2(0.5f, 0.5f)),
@@ -274,9 +285,11 @@ namespace Aethoria.EditorTools
             ("Art/Necrosia/QSkill/", new Vector2(0.5f, 4f / 388f)), // 차원 참격 8장(344x388 칸): 두 발 가운데를 칸 가운데에 맞췄다
             ("Art/Necrosia/ESeal/", new Vector2(0.5f, 4f / 355f)), // 사슬 결계 12장(340x355 칸): 두 부츠 가운데를 칸 가운데에 맞췄다
             ("Art/Necrosia/WGrab/", new Vector2(0.5f, 4f / 323f)), // 악마의 손 움켜쥐기 14장(274x323 칸): 두 발 가운데를 칸 가운데에 맞췄다
+            ("Art/Necrosia/RReaper/", new Vector2(0.5f, 4f / 405f)), // 사신 강림 10장(424x405 칸): 두 부츠 가운데를 칸 가운데에 맞췄다
             ("Art/Necrosia/SFist/", new Vector2(0.5f, 4f / 392f)), // 어둠의 주먹 6장(398x392 칸): 두 발 가운데를 칸 가운데에 맞췄다 // 낫 일섬 8장(760x404 칸): 두 발 가운데를 칸 가운데에 맞춰 잘랐다
             // D스킬(고딕 마녀의 연속 투척 동작, 303x474 칸): 8장 모두 두 발 한가운데(x 189)와 부츠 바닥(아래에서 2px)을 같은 자리에 맞춰 잘랐다.
-            ("Art/Necrosia/DSkill/", new Vector2(189f / 303f, 2f / 474f)),
+            // 새 D(낫 부메랑 8장, 350x441 칸)는 대기 모션과 같은 시트 배치라 대기와 똑같이 잘랐다: 아래 가운데가 기준점.
+            ("Art/Necrosia/DSkill/", new Vector2(0.5f, 0f)),
             // 궁극기 소환(589x374 칸): 네 시트(문 솟음/문 틈 빛/소환/포효)를 문 가운데 첨탑과 땅 높이에 맞춰 한 캔버스에 놓았다.
             ("Art/Effects/UltGate/", new Vector2(290f / 589f, 19f / 374f)),
             ("Art/Effects/UltDragon/", new Vector2(290f / 589f, 19f / 374f)),
@@ -376,6 +389,9 @@ namespace Aethoria.EditorTools
             "Art/Effects/AliasPhase2Aura/", "Art/Effects/AliasPhase2Circle/",
             "Art/Effects/ESealCircle/", "Art/Effects/ESealChain/", "Art/Effects/ESealBurst/",
             "Art/Effects/ASlash/",
+            // R 사신 강림: 크게 키우거나 늘여 쓰는 사신·궤적 그림.
+            "Art/Effects/UltReaperRise/", "Art/Effects/UltReaperSweep/", "Art/Effects/UltReaperChop/",
+            "Art/Effects/UltSweepSlash/", "Art/Effects/UltChopSlash/", "Art/Effects/UltChopBurst/", "Art/Effects/UltChopWave/",
             "Art/Effects/DemonGrab/", // 악마의 손: 키워 쓰는 그림이라 Point면 보랏빛 핏줄이 계단처럼 깨진다
         };
 

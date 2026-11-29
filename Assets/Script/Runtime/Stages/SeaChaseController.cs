@@ -129,12 +129,15 @@ namespace Aethoria.Stages
         private static readonly Color LightningWarnColor = new Color(0.45f, 0.75f, 1f);
         private static readonly Color BossCastColor = new Color(0.7f, 0.85f, 1f);
 
-        private const string ObstacleFolder = "Art/Props/Sea/";
+        // 추격전 전용 장애물(06_BlueSea/Chase/sea_chase_props_new: 하얀 대리석·청록 수정·분홍 산호의 밝은 화풍).
+        // 다른 바다 맵의 발판(Art/Props/Sea)은 예전 그림 그대로 둔다.
+        private const string ObstacleFolder = "Art/Props/SeaChase/";
         private static readonly string[] ObstacleSprites =
         {
-            "sea_rock_small", "sea_rock_spike", "sea_rock_tiny", "sea_rock_wedge", "sea_column_1", "sea_column_2",
+            "chase_rock_1", "chase_rock_spike", "chase_rock_tiny", "chase_rock_wedge", "chase_column_1", "chase_column_2",
         };
-        private static readonly Color ObstacleTint = new Color(0.55f, 0.65f, 0.8f);
+        // 밝은 청록 배경 위에서 피해야 할 장애물이 묻히지 않게 살짝만 어둡게 깐다(그림 자체가 밝아서 예전보다 약하게).
+        private static readonly Color ObstacleTint = new Color(0.8f, 0.86f, 0.95f);
         private const float ObstacleHeight = 1.6f;
         private const float ObstacleSpeed = 6f;
         private const float ObstacleHitboxShrink = 0.7f;
@@ -155,11 +158,11 @@ namespace Aethoria.Stages
         private const float EscapeRetreatTime = 1.2f;
 
         private const string IntroIdleFramesPath = "Art/Necrosia/Idle";
-        private const float IntroIdleFrameRate = 6f;
+        private const float IntroIdleFrameRate = 8f; // 대기 8프레임을 1초에 한 바퀴
         private const float IntroIdleTargetHeight = 1.8f;
         // 등장 대화 동안 네크로시아가 서 있는 돌섬. 대화창이 화면 아래를 가려서 해저가 아니라 화면 가운데쯤에 띄운다.
-        private const string StartPlatformSprite = "sea_rock_small";
-        private const int StartPlatformSurfaceFromTopPx = 38;
+        private const string StartPlatformSprite = "chase_start_island";
+        private const int StartPlatformSurfaceFromTopPx = 33;
         private const float StartPlatformWidth = 3f;
         private const float StartPlatformDrop = 0.5f;   // 화면 가운데보다 이만큼 아래가 밟는 면
         private const float SinkDuration = 1.4f;

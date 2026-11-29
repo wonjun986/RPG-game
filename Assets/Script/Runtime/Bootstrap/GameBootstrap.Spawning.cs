@@ -610,6 +610,7 @@ namespace Aethoria.Bootstrap
         private static void HandleMonsterDiedForDrops(Monster monster)
         {
             if (player == null || player.IsDead || monster == null) return;
+            if (bossRushActive) return; // 보스 러시(타임어택)는 보상 없음 — 강화석·수정구·보스 장비도 주지 않는다
 
             bool isBoss = monster.GetComponent<BossAI>() != null || monster.GetComponent<BossSlimeAI>() != null || monster.GetComponent<SandDragonAI>() != null
                 || monster.GetComponent<AquaAI>() != null || monster.GetComponent<FinalBossAI>() != null;
@@ -657,6 +658,7 @@ namespace Aethoria.Bootstrap
 
         private static void TryDropDevilNecklace()
         {
+            if (bossRushActive) return; // 보스 러시(타임어택)는 보상 없음
             if (Random.value >= DevilNecklaceDropChance) return;
             if (player == null) return;
 

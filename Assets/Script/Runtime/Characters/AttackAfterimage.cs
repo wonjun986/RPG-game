@@ -17,7 +17,7 @@ namespace Aethoria.Characters
             "Art/Necrosia/Attack", "Art/Necrosia/AttackRise", "Art/Necrosia/AttackSmash", "Art/Necrosia/AttackSpin", "Art/Necrosia/AttackDown", "Art/Necrosia/AttackX", "Art/Necrosia/JumpAttack",
             "Art/Necrosia/ASkill", "Art/Necrosia/SFist", "Art/Necrosia/QSkill", "Art/Necrosia/SSkill", "Art/Necrosia/DSkill", "Art/Necrosia/WSkill",
             "Art/Necrosia/ZSkill", "Art/Necrosia/ChainSkill", "Art/Necrosia/ESkill",
-            "Art/Necrosia/Ult", "Art/Necrosia/UltReady",
+            "Art/Necrosia/Ult", "Art/Necrosia/UltReady", "Art/Necrosia/RReaper",
         };
 
         private const float GhostLife = 0.24f;

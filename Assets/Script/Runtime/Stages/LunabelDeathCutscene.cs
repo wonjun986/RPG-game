@@ -12,6 +12,8 @@ namespace Aethoria.Stages
     // 바꿔 둔다(전투가 열린 자리는 언덕 왼쪽이라 원래 자리에 두면 화면에 안 보이고, 2페이즈 모습이 먼저 비치는 것도 막는다).
     // 그다음:
     //   1) 패배 모션(Art/Monsters/FinalBoss/Phase1/Defeat, 고딕 엘프의 몰락과 소멸 12프레임)을 7번째(무릎 꿇고 바닥을 짚음)까지 재생하고,
+    //      (2026-11-30: 파일을 defeat_01~12로 바꿔 순서대로 정렬되게 했다 — 예전 이름은 1,10,11,12,2…로 섞여 재생됐다.
+    //       프레임마다 몸이 닿는 맨 아래를 칸 바닥선에 맞춰 다시 잘라, 쓰러진 모습이 공중에 떠 보이지 않는다.)
     //   2) 그 모습으로 네크로시아와 마지막 대화를 나눈 뒤([Z]/Enter로 넘김) 나머지 프레임으로 완전히 쓰러지고,
     //   3) 서서히 사라지고,
     //   4) onFinished(마을 노아 앞으로 돌아가기)를 부른다.
@@ -127,7 +129,8 @@ namespace Aethoria.Stages
                 side = -side;
                 x = player.transform.position.x + side * StandDistance;
             }
-            transform.position = new Vector3(x, transform.position.y, transform.position.z);
+            // 2페이즈 루나벨은 공중(낫 휘두르기·순간이동)에서 쓰러질 수 있어서, 높이는 지금 자리가 아니라 결전장 바닥에 맞춘다.
+            transform.position = new Vector3(x, bounds.yMin, transform.position.z);
 
             // 패배 프레임은 오른쪽을 보게 잘라 두었다. 네크로시아가 왼쪽에 있으면 뒤집어 네크로시아 쪽을 보게 한다.
             spriteRenderer.flipX = side > 0f;

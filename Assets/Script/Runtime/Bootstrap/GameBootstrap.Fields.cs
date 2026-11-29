@@ -405,6 +405,7 @@ namespace Aethoria.Bootstrap
         // 구멍 왼쪽에서만 싸우도록 몬스터는 이 x까지만 나온다.
         private const int BrokenSeaSpawnMaxX = -4;
         private const string BlueSeaPropFolder = "Art/Props/Sea/";
+        private const string SeaChasePropFolder = "Art/Props/SeaChase/";
         private const int SeaSpiritsPerStage = 3;
 
         private static void BuildBlueSea(int seaIndex, bool enteringForward)
@@ -485,10 +486,10 @@ namespace Aethoria.Bootstrap
             BuildStage(enteringForward: true);
         }
 
-        // 아쿠아 2차전 투기장: 무너진 해저 신전 유적(1672x941) — 석상과 삼지창 깃발이 선 신전 앞 돌바닥 광장.
-        // 광장 윗면이 그림 위에서 712~795px다. 785px로 두니 캐릭터가 돌바닥에 파묻혀 보여서 조금 더 안쪽(765px)을 바닥으로 삼는다.
+        // 아쿠아 2차전 투기장: 밝은 얕은 바다 속 아쿠아의 왕좌 신전(1672x941, 06_BlueSea/Chase/sea_arena_new) — 하얀 대리석 바닥.
+        // 바닥 윗면이 그림 위에서 652~772px(그 아래는 바닥 앞면)다. 예전처럼 윗면 앞쪽 2/3쯤(740px)을 밟는 줄로 삼는다.
         // 양옆에 낮은 돌판 발판을 두어 바닥을 훑는 드릴을 피할 수 있게 한다.
-        private const float SeaArenaGroundFraction = 765f / 941f;
+        private const float SeaArenaGroundFraction = 740f / 941f;
 
         private static void BuildSeaArena()
         {
@@ -503,10 +504,11 @@ namespace Aethoria.Bootstrap
             var follow = Camera.main != null ? Camera.main.GetComponent<CameraFollow>() : null;
             if (follow != null) follow.Follow(player.transform, xMin, xMax, yMin + 4f * 0.6f, yMin, 0f);
 
-            SpawnPlatform(stageRoot.transform, "sea_slab_wide", xMin + 2.6f, yMin + 2.3f, 58, BlueSeaPropFolder);
-            SpawnPlatform(stageRoot.transform, "sea_slab_wide", xMax - 1.6f, yMin + 2.3f, 58, BlueSeaPropFolder);
+            // 발판은 새 투기장과 같은 화풍의 대리석 돌판(추격전 소품 시트 8번, 윗면이 위에서 4px).
+            SpawnPlatform(stageRoot.transform, "chase_arena_slab", xMin + 2.6f, yMin + 2.3f, 4, SeaChasePropFolder);
+            SpawnPlatform(stageRoot.transform, "chase_arena_slab", xMax - 1.6f, yMin + 2.3f, 4, SeaChasePropFolder);
             // 넓어진 가운데에도 발판을 하나 더 둬서, 드릴을 위로 피하거나 아쿠아를 넘어갈 디딤돌로 쓴다.
-            SpawnPlatform(stageRoot.transform, "sea_slab_wide", (xMin + xMax + 1) / 2f, yMin + 2.6f, 58, BlueSeaPropFolder);
+            SpawnPlatform(stageRoot.transform, "chase_arena_slab", (xMin + xMax + 1) / 2f, yMin + 2.6f, 4, SeaChasePropFolder);
             SpawnAqua(stageRoot.transform, xMin, xMax, yMin);
 
             var stageManagerGO = new GameObject("StageManager");

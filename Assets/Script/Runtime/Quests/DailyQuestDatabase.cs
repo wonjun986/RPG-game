@@ -67,7 +67,7 @@ namespace Aethoria.Quests
                 {
                     title = "오늘의 심해 정령 진정",
                     targetMonsterName = "심해 정령",
-                    requiredMainQuests = 6, // 푸른 바다가 열린 뒤
+                    requiredMainQuests = 7, // 푸른 바다가 열린 뒤(이리아를 만난 뒤 — 세이브 버전 3에서 천상을 바다 앞으로 옮겼다)
                     requiredCount = 6,
                     expReward = 160,
                     goldReward = 130,
@@ -78,7 +78,7 @@ namespace Aethoria.Quests
                 {
                     title = "심해 정령 대규모 정화",
                     targetMonsterName = "심해 정령",
-                    requiredMainQuests = 6,
+                    requiredMainQuests = 7,
                     requiredCount = 12,
                     expReward = 240,
                     goldReward = 200,

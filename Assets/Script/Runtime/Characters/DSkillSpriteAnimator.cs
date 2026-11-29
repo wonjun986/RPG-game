@@ -10,10 +10,9 @@ namespace Aethoria.Characters
     public class DSkillSpriteAnimator : MonoBehaviour
     {
         [SerializeField] private string resourcesPath = "Art/Necrosia/DSkill";
-        // 프레임(고딕 마녀의 연속 투척 동작, 8프레임)은 한 줄 시트에서 이웃 프레임과 겹친 머리카락 사이로 가장 덜 걸치는 선을 따라 잘라,
-        // 모두 같은 캔버스(303x474)에 두 발 한가운데·부츠 바닥을 맞춰 놓았다(기준점도 그 자리).
-        // 머리 장식~부츠(416px)가 대기 모션의 서 있는 키(약 1.53유닛)와 같아 보이도록 캔버스 높이를 1.53 * 474 / 416 ≈ 1.74로 맞춘다.
-        [SerializeField] private float targetHeight = 1.74f;
+        // 프레임(D_낫부메랑_새버전, 8프레임)은 대기 모션과 같은 시트 배치로 그려져 있어, 대기와 똑같은 칸(350x441)으로 잘랐다.
+        // 그래서 칸 키도 대기와 같은 1.8로 두면 캐릭터 크기·자리가 대기와 그대로 이어진다.
+        [SerializeField] private float targetHeight = 1.8f;
 
         private SpriteRenderer spriteRenderer;
         private WalkSpriteAnimator walkAnimator;

@@ -14,7 +14,7 @@ namespace Aethoria.Bootstrap
     // 엔스룸 마을, 절망의 언덕, 천상의 신전/이리아의 성소.
     public static partial class GameBootstrap
     {
-        // 엔스룸 마을: 몬스터도 StageManager도 없는 안전 지역. 왼쪽 끝 포탈로 처음 마을(출구 쪽)로 돌아간다.
+        // 엔스룸 마을: 몬스터도 StageManager도 없는 안전 지역. 왼쪽 끝 포탈은 월드맵을 띄운다(천상의 신전과 같다).
         // 배경은 한 장짜리 그림(Backgrounds/ensroom) 대신 시차 배경(낮하늘·성채 도시·대리석 거리·광장 바닥, EnsroomParallaxLayers)을 깐다.
         // 광장 가운데에는 물줄기가 솟았다 잦아드는 대리석 분수(8프레임)가 선다.
         private const float EnsroomGroundFraction = 0.87f; // 시차 배경이라 쓰이지 않지만 BuildMap 인자로 넘긴다
@@ -38,6 +38,7 @@ namespace Aethoria.Bootstrap
             mapXMin = xMin; mapXMax = xMax; mapYMin = yMin; mapYMax = yMax;
             SpawnParallax(EnsroomParallaxLayers(), xMin, xMax, yMin);
             SpawnEnsroomFountain(stageRoot.transform, yMin);
+            SpawnEnsroomDecor(stageRoot.transform, yMin);
 
             player.SetCombatLocked(true);
             // 왼쪽 끝 귀환 포탈 트리거(반경 2)에 걸리지 않을 만큼 떨어진 곳에 세운다(연습장과 같은 이유).
@@ -45,7 +46,8 @@ namespace Aethoria.Bootstrap
             FitCamera(xMin, xMax, yMin);
 
             var backPortal = SpawnPortal(stageRoot.transform, xMin + 0.5f, yMin, backward: true, framed: EnsroomPortalStyle);
-            backPortal.SetCustomTrigger(LeaveFieldToVillage);
+            // 천상의 신전처럼 월드맵을 띄운다. 취소하면 포탈이 다시 발동하도록 풀어준다.
+            backPortal.SetCustomTrigger(() => worldMapUI.Show(backPortal));
 
             SpawnLily(stageRoot.transform, yMin);
 
@@ -63,6 +65,86 @@ namespace Aethoria.Bootstrap
             float frameHeight = 281f / 135f;
             float scale = EnsroomFountainHeight / frameHeight;
             fountain.transform.localScale = new Vector3(scale, scale, 1f);
+        }
+
+        // 광장 소품(2026-11-29): 배경 거리에는 장식이 많지만 걷는 광장 바닥이 분수 하나뿐이라 허전해서 채웠다.
+        //  -15 포탈 | -9 가로등 | -6 대리석 벤치 | -1.3 릴리 | 1.2 분수 | 2.6~4.4 비둘기 | 6.5 꽃 노점 수레 | 11 천사상 | 14 가로등
+        // 그림은 Backgrounds/Parallax/Ensroom/Props(1칸 = 135px, 아래 가운데 기준)에 있고, 키로 크기를 맞춘다.
+        // 모두 바닥(-9)·분수(-7) 사이(-8), 캐릭터 뒤. 화면 위로는 등나무 꽃잎이 흩날린다(EnsroomPetals).
+        private const string EnsroomPropFolder = "Backgrounds/Parallax/Ensroom/Props/";
+        private const float EnsroomPropSink = 0.08f;
+        private const float EnsroomLampHeight = 3.8f;
+
+        private static void SpawnEnsroomDecor(Transform parent, int floorY)
+        {
+            SpawnEnsroomLamp(parent, -9f, floorY);
+            SpawnEnsroomLamp(parent, 14f, floorY);
+            SpawnEnsroomProp(parent, "ensroom_bench", -6f, floorY, 1.15f);       // 1924x658 → 폭 약 3.4칸
+            SpawnEnsroomProp(parent, "ensroom_flowercart", 6.5f, floorY, 2.5f);  // 1299x1053 → 폭 약 3.1칸
+            SpawnEnsroomProp(parent, "ensroom_statue", 11f, floorY, 3.6f);       // 736x1936, 캐릭터 키의 약 2배
+
+            // 비둘기: 분수 오른쪽 바닥에 서너 마리. 서로 다른 박자로 모이를 쪼다가 다가가면 날아간다.
+            var pigeonFrames = Resources.LoadAll<Sprite>(EnsroomPropFolder + "Pigeon");
+            if (pigeonFrames != null && pigeonFrames.Length >= 8)
+            {
+                System.Array.Sort(pigeonFrames, (a, b) => string.CompareOrdinal(a.name, b.name));
+                SpawnEnsroomPigeon(parent, pigeonFrames, 2.7f, floorY, 0.78f);
+                SpawnEnsroomPigeon(parent, pigeonFrames, 3.4f, floorY, 0.72f);
+                SpawnEnsroomPigeon(parent, pigeonFrames, 4.3f, floorY, 0.8f);
+                SpawnEnsroomPigeon(parent, pigeonFrames, -4.4f, floorY, 0.74f); // 벤치 옆 한 마리
+            }
+
+            var petals = new GameObject("EnsroomPetals").AddComponent<Aethoria.Stages.EnsroomPetals>();
+            petals.transform.SetParent(parent);
+            petals.FloorY = floorY;
+        }
+
+        private static SpriteRenderer SpawnEnsroomProp(Transform parent, string name, float x, float bottomY, float height,
+            int sortingOrder = -8)
+        {
+            var sprite = Resources.Load<Sprite>(EnsroomPropFolder + name);
+            if (sprite == null) return null;
+            var go = new GameObject("Ensroom_" + name, typeof(SpriteRenderer));
+            go.transform.SetParent(parent);
+            go.transform.position = new Vector3(x, bottomY - EnsroomPropSink, 0f);
+            float scale = height / sprite.bounds.size.y;
+            go.transform.localScale = new Vector3(scale, scale, 1f);
+            var sr = go.GetComponent<SpriteRenderer>();
+            sr.sprite = sprite;
+            sr.sortingOrder = sortingOrder;
+            return sr;
+        }
+
+        // 가로등(634x2132): 양쪽 등불(그림 가운데에서 ±키의 0.11, 바닥에서 키의 0.74)에 따뜻한 빛무리를 겹쳐 은은하게 일렁이게 한다.
+        private static void SpawnEnsroomLamp(Transform parent, float x, int floorY)
+        {
+            var lamp = SpawnEnsroomProp(parent, "ensroom_lamp", x, floorY, EnsroomLampHeight);
+            if (lamp == null) return;
+            float h = EnsroomLampHeight;
+            for (int side = -1; side <= 1; side += 2)
+            {
+                var glow = Aethoria.Fx.FxUtil.MakeSprite("LampGlow", Aethoria.Fx.FxUtil.SoftCircleSprite,
+                    new Vector3(x + side * 0.11f * h, floorY - EnsroomPropSink + 0.74f * h, 0f),
+                    new Color(1f, 0.86f, 0.55f, 0.4f), -7, parent);
+                glow.transform.localScale = new Vector3(1.5f, 1.5f, 1f);
+                var pulse = glow.gameObject.AddComponent<AlphaPulse>();
+                pulse.MinAlpha = 0.28f;
+                pulse.MaxAlpha = 0.45f;
+                pulse.Period = Random.Range(2.6f, 3.6f);
+            }
+        }
+
+        // 비둘기 그림(305x378 칸)은 날개를 편 프레임까지 담은 칸이라, 서 있는 몸은 칸 키의 약 45%다.
+        private static void SpawnEnsroomPigeon(Transform parent, Sprite[] frames, float x, int floorY, float canvasHeight)
+        {
+            var go = new GameObject("EnsroomPigeon", typeof(SpriteRenderer));
+            go.transform.SetParent(parent);
+            go.transform.position = new Vector3(x, floorY - 0.02f, 0f);
+            float scale = canvasHeight / frames[0].bounds.size.y;
+            go.transform.localScale = new Vector3(scale, scale, 1f);
+            var sr = go.GetComponent<SpriteRenderer>();
+            sr.sortingOrder = -6; // 분수 앞, 캐릭터 뒤
+            go.AddComponent<Aethoria.Stages.EnsroomPigeon>().Initialize(frames, player.transform);
         }
 
         // 릴리: 광장 분수(x≈1.2) 바로 왼쪽에 세운다. 분수 앞을 가리지 않고,
@@ -111,8 +193,8 @@ namespace Aethoria.Bootstrap
             SpawnHillPlatforms(stageRoot.transform, yMin);
             SpawnHillGeysers(stageRoot.transform, yMin);
 
-            // 왼쪽 끝 포탈: 마을로 돌아갈지 묻는다(결전장에 들어가기 전까지는 돌아갈 수 있다).
-            var backPortal = SpawnPortal(stageRoot.transform, xMin + 0.5f, yMin, backward: true);
+            // 왼쪽 끝 포탈: 다른 던전 첫 맵처럼 "마을로 이동하시겠습니까?"를 묻는다(결전장에 들어가기 전까지는 돌아갈 수 있다).
+            var backPortal = SpawnPortal(stageRoot.transform, xMin + 0.5f, yMin, backward: true, framed: HillPortalStyle);
             backPortal.SetCustomTrigger(() => ConfirmReturnToVillage(backPortal));
 
             if (atArena)
@@ -309,6 +391,12 @@ namespace Aethoria.Bootstrap
         // 22.5도씩 돌려 아치 구멍 모양으로 자른 16프레임을 돌린다. 구멍은 (280,196)~(852,1181), 소용돌이 프레임은 절반 해상도(286x492).
         private static readonly FramedPortalStyle ForestPortalStyle = new FramedPortalStyle(
             "Art/Props/ForestPortal/forest_portal_base", "Art/Props/ForestPortal/Swirl", new Vector2(566f, 1181f), sink: 0.08f);
+
+        // 절망의 언덕 포탈: 가시덩굴·녹슨 사슬이 감기고 붉은 수정과 초승달 문장이 박힌 검은 고딕 아치(1086x1448) 한 장을 고정으로
+        // 세우고, 아치 안쪽에 핏빛 소용돌이(4장)를 번갈아 쓰며 22.5도씩 시계 방향으로 돌려 구멍 모양으로 자른 16프레임을 돌린다.
+        // 구멍은 문틀 그림 (262,314)~(822,1246)이고, 소용돌이 프레임은 가장자리를 4px 넓힌 (256,308)~(828,1252) 칸을 절반 해상도(286x472)로 저장했다.
+        private static readonly FramedPortalStyle HillPortalStyle = new FramedPortalStyle(
+            "Art/Props/HillPortal/hill_portal_base", "Art/Props/HillPortal/Swirl", new Vector2(542f, 1252f), sink: 0.02f);
 
         // 이시스의 연습장 포탈: 쇠띠를 두른 나무 아치 위에 엇갈린 연습용 검과 보라 수정 문장, 양옆에 깃발·촛대·방패·허수아비가 선
         // 실내 문(고딕 판타지 검의 문, 1166x1349, 자홍 배경). 소용돌이는 처음 마을 출구와 같은 보랏빛 소용돌이 원본(4장)을 이 문의

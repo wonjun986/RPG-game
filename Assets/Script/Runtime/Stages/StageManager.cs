@@ -50,7 +50,8 @@ namespace Aethoria.Stages
             monster.OnDied -= HandleMonsterDied;
             remainingMonsters--;
 
-            if (player != null && !player.IsDead)
+            // 보스 러시(타임어택)는 기록 도전용이라 경험치·골드를 주지 않는다.
+            if (player != null && !player.IsDead && !Aethoria.Bootstrap.GameBootstrap.BossRushActive)
             {
                 if (monster.Data != null)
                 {

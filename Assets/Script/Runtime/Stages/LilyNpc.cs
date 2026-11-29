@@ -33,8 +33,15 @@ namespace Aethoria.Stages
         // 임포트 PPU가 바뀌어도 크기가 흔들리지 않게 한다.
         private const float TargetHeight = 1.8f;
 
+        // 2026-11-29 새 대기: 처음부터 루프로 그린 숨쉬기 8장(Breath)을 돌다가, 한 바퀴가 끝날 때 가끔 깜빡이고(Idle 8장),
+        // 가끔 머리카락을 귀 뒤로 넘기고(Habit), 다가오면 치맛자락을 잡고 인사한다(Greet). 모두 NpcIdleAnimation.
         [SerializeField] private string resourcesPath = "Art/NPC/Lily/Idle";
-        [SerializeField] private float frameInterval = 0.35f;
+        [SerializeField] private string breathResourcesPath = "Art/NPC/Lily/Breath";
+        [SerializeField] private string habitResourcesPath = "Art/NPC/Lily/Habit";
+        [SerializeField] private string greetResourcesPath = "Art/NPC/Lily/Greet";
+        [SerializeField] private float frameInterval = 0.1f;   // 깜빡임 한 장
+        [SerializeField] private float breathPeriod = 2.8f;    // 숨쉬기 8장 한 바퀴
+        [SerializeField] private float blinkInterval = 4.5f;
         [SerializeField] private float interactRadius = 2f;
         [SerializeField] private float promptHeight = 2.1f;
         [SerializeField] private float talkDuration = 4f;
@@ -53,9 +60,7 @@ namespace Aethoria.Stages
         };
 
         private SpriteRenderer spriteRenderer;
-        private Sprite[] frames;
-        private int frameIndex;
-        private float animTimer;
+        private NpcIdleAnimation idleAnimation;
         private Transform player;
         private CharacterMovement2D playerMovement;
         private NpcDialogueUI dialogueUI;
@@ -98,13 +103,16 @@ namespace Aethoria.Stages
             spriteRenderer.sortingOrder = -1;
             hasTalkFrame = Resources.Load<Texture2D>(TalkFrame) != null;
 
-            frames = Resources.LoadAll<Sprite>(resourcesPath);
-            if (frames != null && frames.Length > 0)
+            idleAnimation = new NpcIdleAnimation(spriteRenderer, resourcesPath, breathResourcesPath, habitResourcesPath, greetResourcesPath)
             {
-                System.Array.Sort(frames, (a, b) => string.CompareOrdinal(a.name, b.name));
-                spriteRenderer.sprite = frames[0];
-
-                float nativeHeight = frames[0].bounds.size.y;
+                BreathPeriod = breathPeriod,
+                BlinkFrameTime = frameInterval,
+                BlinkInterval = blinkInterval,
+            };
+            // 배율은 지금 보이는 첫 그림(숨쉬기 1번) 높이로 계산한다 — 모든 릴리 모션이 같은 캔버스 기준이라 하나로 충분하다.
+            if (spriteRenderer.sprite != null)
+            {
+                float nativeHeight = spriteRenderer.sprite.bounds.size.y;
                 if (nativeHeight > 0f)
                 {
                     float scale = TargetHeight / nativeHeight;
@@ -160,14 +168,7 @@ namespace Aethoria.Stages
 
         private void AdvanceIdleFrame()
         {
-            if (frames == null || frames.Length == 0) return;
-
-            animTimer += Time.deltaTime;
-            if (animTimer < frameInterval) return;
-
-            animTimer -= frameInterval;
-            frameIndex = (frameIndex + 1) % frames.Length;
-            spriteRenderer.sprite = frames[frameIndex];
+            idleAnimation?.Tick(Time.deltaTime);
         }
 
         private void UpdateProximity()
@@ -178,6 +179,7 @@ namespace Aethoria.Stages
             if (nowInRange == inRange) return;
 
             inRange = nowInRange;
+            if (inRange) idleAnimation?.RequestGreet();
             if (promptText != null) promptText.gameObject.SetActive(inRange && !talking);
         }
 

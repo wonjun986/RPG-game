@@ -20,6 +20,9 @@ namespace Aethoria.Characters
         [SerializeField] private int maxAirJumps = 1;
         // 아래로 내려올 때 밟고 있던 발판과의 충돌을 끄는 시간. 몸이 발판 두께를 다 빠져나갈 만큼만 끈다.
         [SerializeField] private float dropThroughDuration = 0.35f;
+        // 최대 낙하 속도(칸/초). 높은 방(바람의 탑·대회랑) 꼭대기에서 바닥까지 뛰어내리면 속도가 30을 넘어
+        // 한 물리 프레임에 바닥 벽(두께 0.5) 너머로 빠져나가 맵 밖으로 떨어졌다. 연속 충돌 검사와 함께 막는다.
+        [SerializeField] private float maxFallSpeed = 22f;
 
         private Rigidbody2D body;
         private Collider2D bodyCollider;
@@ -62,6 +65,7 @@ namespace Aethoria.Characters
             bodyCollider = GetComponent<Collider2D>();
             body.gravityScale = gravityScale;
             body.freezeRotation = true;
+            body.collisionDetectionMode = CollisionDetectionMode2D.Continuous; // 빠르게 떨어져도 얇은 바닥을 뚫지 않게
         }
 
         // 제자리 공격 모션(기본 공격, A/D스킬)이 재생되는 동안 그 자리에 멈춰 세운다. 걷던 중에 공격하면 공격 그림이 걸음째
@@ -136,6 +140,9 @@ namespace Aethoria.Characters
 
         private void FixedUpdate()
         {
+            if (body.linearVelocity.y < -maxFallSpeed)
+                body.linearVelocity = new Vector2(body.linearVelocity.x, -maxFallSpeed);
+
             isGrounded = CheckGrounded();
             onRamp = !inputLocked && TrySnapToRamp();
             if (onRamp) isGrounded = true;

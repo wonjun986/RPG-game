@@ -43,10 +43,13 @@ namespace Aethoria.Stages
         private int storyIndex;
 
         [SerializeField] private string resourcesPath = "Art/NPC/Noa/Idle";
-        // 숨쉬기(Breath 5장): 윙크 시트 첫 장에서 다리·망토 아랫단은 그대로 두고 허리 위만 0~4px 들어 올린 그림.
-        // 1→5→1을 오가며 숨을 쉬고, 숨을 다 내쉰 순간에 가끔 윙크(Idle 8장)를 한 번 넣는다(NpcIdleAnimation).
+        // 숨쉬기(Breath 8장, 2026-11-29 새 대기): 처음부터 루프로 그린 그림을 1→8로 돌고,
+        // 한 바퀴가 끝날 때 가끔 깜빡임+윙크(Idle 8장)를 한 번 넣는다(NpcIdleAnimation).
         [SerializeField] private string breathResourcesPath = "Art/NPC/Noa/Breath";
-        [SerializeField] private float breathPeriod = 3.2f;    // 한 번 들이쉬고 내쉬는 데 걸리는 시간(초)
+        // 습관 동작/인사(각 8장, NpcIdleAnimation). 숨쉬기 1번에 크기·발 위치를 맞춰 잘라 둔 그림.
+        [SerializeField] private string habitResourcesPath = "Art/NPC/Noa/Habit";
+        [SerializeField] private string greetResourcesPath = "Art/NPC/Noa/Greet";
+        [SerializeField] private float breathPeriod = 3f;      // 숨쉬기 8장 루프 한 바퀴(초)
         [SerializeField] private float frameInterval = 0.12f;  // 윙크 한 장 시간
         [SerializeField] private float blinkInterval = 4f;     // 윙크 사이 평균 간격(초). 매번 0.7~1.4배로 흔든다
         [SerializeField] private float interactRadius = 2f;
@@ -115,7 +118,7 @@ namespace Aethoria.Stages
             // 플레이어(0)와 같은 순서면 겹칠 때 앞뒤가 번갈아 깜빡여서, 늘 네크로시아 뒤(건물 -5보다는 앞)에 그린다.
             spriteRenderer.sortingOrder = -1;
 
-            idleAnimation = new NpcIdleAnimation(spriteRenderer, resourcesPath, breathResourcesPath)
+            idleAnimation = new NpcIdleAnimation(spriteRenderer, resourcesPath, breathResourcesPath, habitResourcesPath, greetResourcesPath)
             {
                 BreathPeriod = breathPeriod,
                 BlinkFrameTime = frameInterval,
@@ -204,6 +207,7 @@ namespace Aethoria.Stages
             if (nowInRange == inRange) return;
 
             inRange = nowInRange;
+            if (inRange) idleAnimation?.RequestGreet();
             if (promptText != null) promptText.gameObject.SetActive(inRange && state == TalkState.None);
         }
 

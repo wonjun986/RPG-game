@@ -26,7 +26,7 @@ namespace Aethoria.Characters
             new SkillInfo("Q", "차원 참격", 7),
             new SkillInfo("W", "악마의 손", 10),
             new SkillInfo("E", "사슬 결계", 13),
-            new SkillInfo("R", "죽음의 소용돌이", 16),
+            new SkillInfo("R", "사신 강림", 16),
         };
 
         private readonly HashSet<string> learned = new();
