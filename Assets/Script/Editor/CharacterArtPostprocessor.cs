@@ -53,6 +53,9 @@ namespace Aethoria.EditorTools
             // 점프 내려찍기(보라빛 중갑 기사의 검격 연속)는 걷기 시트와 같은 크기로 그려져 있어 같은 값을 쓴다.
             // 점프 시트는 공중 장면도 칸 바닥에 붙어 있어서, 1~4프레임 아래에 빈 칸을 덧대 뛰어오른 높이(최대 260px)를 만들었다.
             ("Art/Monsters/BossKnight/Attack/", 117f), ("Art/Monsters/BossKnight/JumpAttack/", 160f),
+            // 일반 기사(2026-11-30 새 8프레임 시트): 투구~부츠가 예전 기사(397px/240, 약 1.65유닛)와 같은 키가 되게 한다.
+            // 걷기 시트는 선 자세 키 430px, 공격 시트는 같은 자세가 373px로 작게 그려져 있어 따로 환산했다.
+            ("Art/Monsters/Knight/Walk/", 260f), ("Art/Monsters/Knight/Attack/", 225.5f),
             // 루나벨 시트들은 시트마다 그린 크기가 제각각이라(2페이즈/순간이동/패배 장면이 서로 커졌다 작아졌다 했다),
             // 의자에 앉은 모습을 뺀 모든 시트를 얼굴 가운데~부츠 끝 키가 1페이즈 대기와 같은 약 2.08유닛이 되도록 환산했다
             // (시트마다 첫 장의 얼굴 위치와 발끝을 재서 맞춘 값). 아래 각 줄의 옛 설명은 처음 값을 정할 때의 기록이다.
@@ -240,6 +243,9 @@ namespace Aethoria.EditorTools
             // 언덕 추격의 톱날: 가운데를 축으로 돈다.
             ("Art/Props/Hill/Saw/", new Vector2(0.5f, 0.5f)),
             ("Art/Props/Portal/", new Vector2(0.5f, 0.2f)),
+            // 일반 기사: 시트 칸(362px)에 좌우 40px씩 덧댄 같은 캔버스(442px)라 가운데, 발끝은 아래에서 8px.
+            ("Art/Monsters/Knight/Walk/", new Vector2(0.5f, 8f / 474f)),
+            ("Art/Monsters/Knight/Attack/", new Vector2(0.5f, 8f / 488f)),
             // 언덕 간헐천 균열(272x172 칸): 바위 아래 1/4쯤이 바닥에 묻히도록 바닥 줄을 아래에서 34px에 둔다.
             ("Art/Props/Hill/Geyser/Idle/", new Vector2(0.5f, 34f / 172f)),
             ("Art/Props/Hill/Geyser/Warn/", new Vector2(0.5f, 34f / 172f)),

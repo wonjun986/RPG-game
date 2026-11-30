@@ -32,26 +32,26 @@ namespace Aethoria.Data
     {
         // 실제 드롭 규칙(GameBootstrap.HandleMonsterDiedForDrops / TryDropDevilNecklace)과 맞춘 표시용 목록.
         private static readonly BestiaryDrop[] NormalDrops = { new BestiaryDrop("enhance_stone", "25%") };
-        private static readonly BestiaryDrop[] BossDrops = { new BestiaryDrop("enhance_stone", "×3"), new BestiaryDrop("crystal_orb", "×3") };
+        private static readonly BestiaryDrop[] BossDrops = { new BestiaryDrop("enhance_stone", "×3") };
         private static readonly BestiaryDrop[] AliasDrops =
         {
-            new BestiaryDrop("enhance_stone", "×3"), new BestiaryDrop("crystal_orb", "×3"), new BestiaryDrop("devil_necklace", "30%"),
+            new BestiaryDrop("enhance_stone", "×3"), new BestiaryDrop("devil_necklace", "30%"),
         };
         private static readonly BestiaryDrop[] BossSlimeDrops =
         {
-            new BestiaryDrop("enhance_stone", "×3"), new BestiaryDrop("crystal_orb", "×3"), new BestiaryDrop("slime_king_ring", "30%"),
+            new BestiaryDrop("enhance_stone", "×3"), new BestiaryDrop("slime_king_ring", "30%"),
         };
         private static readonly BestiaryDrop[] SandDragonDrops =
         {
-            new BestiaryDrop("enhance_stone", "×3"), new BestiaryDrop("crystal_orb", "×3"), new BestiaryDrop("golden_scale_boots", "30%"),
+            new BestiaryDrop("enhance_stone", "×3"), new BestiaryDrop("golden_scale_boots", "30%"),
         };
         private static readonly BestiaryDrop[] AquaDrops =
         {
-            new BestiaryDrop("enhance_stone", "×3"), new BestiaryDrop("crystal_orb", "×3"), new BestiaryDrop("abyss_queen_ring", "30%"),
+            new BestiaryDrop("enhance_stone", "×3"), new BestiaryDrop("abyss_queen_ring", "30%"),
         };
         private static readonly BestiaryDrop[] LunabelDrops =
         {
-            new BestiaryDrop("enhance_stone", "×3"), new BestiaryDrop("crystal_orb", "×3"), new BestiaryDrop("crimson_moon_scythe", "첫 처치"),
+            new BestiaryDrop("enhance_stone", "×3"), new BestiaryDrop("crimson_moon_scythe", "첫 처치"),
         };
 
         public static readonly BestiaryEntry[] Entries =

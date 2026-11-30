@@ -103,7 +103,15 @@ namespace Aethoria.Characters
         private static readonly float[] AirHitTimes = { 0.12f, 0.24f, 0.36f }; // 고리가 보이는 3·5·7번째 프레임
         private const float AirDamage = 0.6f;
         private const float AirLift = 3f;                 // 쓰는 순간 최소 상승 속도
-        private const float AirRadius = 1.15f;            // 회전 고리(반지름 약 0.8유닛)보다 조금 넉넉하게
+        // 2026-11-30 사거리 확장: 몸의 회전 고리(반지름 약 0.8유닛) 바깥을 큰 낫 궤적(ASlash) 세 개가 한 바퀴 휘감는다.
+        // 판정은 그 궤적 바깥 끝까지(예전 1.15).
+        private const float AirRadius = 1.4f;
+        private const string AirSlashPath = "Art/Effects/ASlash";
+        private const float AirSlashRadius = 1.0f;        // 회전 중심에서 궤적 가운데까지
+        private const float AirSlashWidth = 2.0f;         // 궤적 한 개의 가로 길이(원의 1/3쯤을 덮는다)
+        private const float AirSlashFrameTime = 0.035f;
+        // 타격마다 궤적이 놓이는 각도(오른쪽을 볼 때, 0° = 앞, 90° = 위). 앞으로 도는 공중제비 방향으로 위 → 앞 아래 → 뒤 아래.
+        private static readonly float[] AirSlashAngles = { 90f, -30f, 210f };
         private const float AirCenterHeight = 0.75f;      // 발 기준점에서 회전 중심까지(CharacterArtPostprocessor의 JumpAttack 기준점과 맞춤)
 
         private bool airAttackUsed;
@@ -191,21 +199,48 @@ namespace Aethoria.Characters
             character.RestoreMana(manaRestoreOnAttack);
             cooldownRemaining = AirDuration;
             stepDuration = 0f;
-            hitRoutine = StartCoroutine(AirHits());
+            hitRoutine = StartCoroutine(AirHits(facing.x < 0f ? -1f : 1f));
         }
 
-        private IEnumerator AirHits()
+        private IEnumerator AirHits(float side)
         {
             float elapsed = 0f;
-            foreach (float t in AirHitTimes)
+            for (int i = 0; i < AirHitTimes.Length; i++)
             {
+                float t = AirHitTimes[i];
                 yield return new WaitForSeconds(t - elapsed);
                 elapsed = t;
                 if (movement.IsGrounded) break; // 착지하면 남은 타격도 끝(모션과 같이)
                 if (t > AirHitTimes[0]) SfxPlayer.Play(SfxPlayer.NecrosiaZAttack);
-                HitCircle((Vector2)transform.position + Vector2.up * AirCenterHeight, AirRadius, AirDamage);
+                Vector2 center = (Vector2)transform.position + Vector2.up * AirCenterHeight;
+                SpawnAirSlash(center, AirSlashAngles[i % AirSlashAngles.Length], side);
+                HitCircle(center, AirRadius, AirDamage);
             }
             hitRoutine = null;
+        }
+
+        // 원 둘레의 angle 자리에 낫 궤적을 하나 띄운다. 궤적 그림은 위로 볼록한 초승달이라, 볼록한 쪽이 바깥을 보게
+        // (angle - 90°)만큼 돌린다. 왼쪽을 보면 좌우를 뒤집는다. 벤 자리에 남는다(캐릭터를 따라다니지 않는다).
+        private Sprite airSlashFirstFrame;
+
+        private void SpawnAirSlash(Vector2 center, float angle, float side)
+        {
+            if (airSlashFirstFrame == null)
+            {
+                var frames = Resources.LoadAll<Sprite>(AirSlashPath);
+                if (frames == null || frames.Length == 0) return;
+                airSlashFirstFrame = frames[0];
+            }
+            float a = side < 0f ? 180f - angle : angle;
+            float rad = a * Mathf.Deg2Rad;
+            Vector2 at = center + new Vector2(Mathf.Cos(rad), Mathf.Sin(rad)) * AirSlashRadius;
+            var fx = FlipbookSpriteEffect.Create("AirSlash", AirSlashPath, at, AirSlashFrameTime, loop: false, sortingOrder: FxUtil.OrderOf(this, 2));
+            if (fx == null) return;
+            var sr = fx.GetComponent<SpriteRenderer>();
+            if (sr != null) sr.sharedMaterial = FxUtil.SpriteMaterial;
+            float s = AirSlashWidth / Mathf.Max(0.01f, airSlashFirstFrame.bounds.size.x);
+            fx.transform.localScale = new Vector3(s * side, s, 1f);
+            fx.transform.rotation = Quaternion.Euler(0f, 0f, a - 90f);
         }
 
         private void HitCircle(Vector2 center, float radius, float multiplier)

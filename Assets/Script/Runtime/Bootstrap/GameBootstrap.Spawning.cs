@@ -72,6 +72,10 @@ namespace Aethoria.Bootstrap
 
         // 일반 몬스터 수. 위치는 맵에 들어올 때마다 MonsterSpawner가 무작위로 고른다.
         // 어둠의 숲(1~2스테이지)에는 기사만, 광활한 평야(1~2번째 맵)에는 슬라임만 나온다. 보스 맵에는 일반 몬스터가 없다.
+        // 일반 기사(2026-11-30 새 8프레임 시트): 걷기는 두 걸음 8장이라 초당 12장, 공격은 장당 0.1초(예전 6장 0.6초와 같은 빠르기).
+        // 공격은 4/8 지점(5번 내려베기 장 시작)에 피해가 들어간다(MonsterAI.hitTiming 0.5).
+        private const float KnightWalkFps = 12f;
+        private const float KnightAttackDuration = 0.8f;
         private const int SlimesPerStage = 4;
         private const int ColossiPerStage = 3;
 
@@ -246,8 +250,8 @@ namespace Aethoria.Bootstrap
                 collider.offset = new Vector2(0f, 0.65f);
 
                 go.AddComponent<Rigidbody2D>();
-                go.AddComponent<MonsterWalkSpriteAnimator>();
-                go.AddComponent<MonsterAttackSpriteAnimator>().Configure("Art/Monsters/Knight/Attack", 0.6f);
+                go.AddComponent<MonsterWalkSpriteAnimator>().ConfigureFrameRate(KnightWalkFps);
+                go.AddComponent<MonsterAttackSpriteAnimator>().Configure("Art/Monsters/Knight/Attack", KnightAttackDuration);
                 go.AddComponent<Monster>().AssignData(data);
                 go.AddComponent<MonsterAI>();
                 go.AddComponent<MonsterHealthBar>();
@@ -520,8 +524,8 @@ namespace Aethoria.Bootstrap
                     break;
                 case 2:
                     data = KnightData();
-                    go.AddComponent<MonsterWalkSpriteAnimator>();
-                    go.AddComponent<MonsterAttackSpriteAnimator>().Configure("Art/Monsters/Knight/Attack", 0.6f);
+                    go.AddComponent<MonsterWalkSpriteAnimator>().ConfigureFrameRate(KnightWalkFps);
+                    go.AddComponent<MonsterAttackSpriteAnimator>().Configure("Art/Monsters/Knight/Attack", KnightAttackDuration);
                     break;
                 case 3:
                     data = ColossusData();
@@ -603,14 +607,12 @@ namespace Aethoria.Bootstrap
         // 강화석 드랍: 일반 몬스터는 25% 확률로 1개, 보스(알리아스/보스 슬라임/모래룡/아쿠아/루나벨)는 항상 3개.
         private const float EnhanceStoneDropChance = 0.25f;
         private const int BossEnhanceStoneDrop = 3;
-        // 수정구: 보스를 잡을 때마다 항상 3개.
-        private const int BossCrystalOrbDrop = 3;
         private const int StarterPotionCount = 3;
 
         private static void HandleMonsterDiedForDrops(Monster monster)
         {
             if (player == null || player.IsDead || monster == null) return;
-            if (bossRushActive) return; // 보스 러시(타임어택)는 보상 없음 — 강화석·수정구·보스 장비도 주지 않는다
+            if (bossRushActive) return; // 보스 러시(타임어택)는 보상 없음 — 강화석·보스 장비도 주지 않는다
 
             bool isBoss = monster.GetComponent<BossAI>() != null || monster.GetComponent<BossSlimeAI>() != null || monster.GetComponent<SandDragonAI>() != null
                 || monster.GetComponent<AquaAI>() != null || monster.GetComponent<FinalBossAI>() != null;
@@ -621,9 +623,7 @@ namespace Aethoria.Bootstrap
             if (isBoss)
             {
                 player.GetComponent<Inventory>().AddItem(ItemDatabase.EnhanceStone, BossEnhanceStoneDrop);
-                player.GetComponent<Inventory>().AddItem(ItemDatabase.CrystalOrb, BossCrystalOrbDrop);
                 Aethoria.Fx.LootFx.SpawnItem(dropFrom, floorY, ItemDatabase.EnhanceStone, BossEnhanceStoneDrop);
-                Aethoria.Fx.LootFx.SpawnItem(dropFrom, floorY, ItemDatabase.CrystalOrb, BossCrystalOrbDrop);
                 TryDropBossEquipment(monster);
             }
             else if (Random.value < EnhanceStoneDropChance)

@@ -110,9 +110,17 @@ namespace Aethoria.Stages
             spriteRenderer.sprite = frames[sequence[0]];
         }
 
+        // 여러 마리가 한꺼번에 날아도 날갯짓 소리는 한 번만 나게 한다.
+        private static float lastFlapSoundTime = -10f;
+
         private void TakeOff()
         {
             state = State.Flying;
+            if (Time.time - lastFlapSoundTime > 0.35f)
+            {
+                lastFlapSoundTime = Time.time;
+                Aethoria.Bootstrap.SfxPlayer.TryPlay(Aethoria.Bootstrap.SfxPlayer.PigeonFlap, 0.7f);
+            }
             bool fleeRight = player == null || player.position.x < home.x;
             spriteRenderer.flipX = !fleeRight; // 그림은 오른쪽을 본다
             flyDirection = new Vector3(fleeRight ? 1f : -1f, Random.Range(0.75f, 1.1f), 0f).normalized;

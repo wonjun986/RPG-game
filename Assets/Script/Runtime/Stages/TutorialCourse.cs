@@ -222,7 +222,7 @@ namespace Aethoria.Stages
     public class KnightSilhouette : MonoBehaviour
     {
         private const string WalkPath = "Art/Monsters/Knight/Walk";
-        private const float FrameRate = 9f;
+        private const float FrameRate = 12f; // 8장 걷기(2026-11-30 새 기사 그림)
         private const float WalkSpeed = 0.9f;
         private const float FadeIn = 0.6f;
         private const float FadeOut = 0.9f;
@@ -251,7 +251,7 @@ namespace Aethoria.Stages
                 s.body.sprite = RoomArt.Square;
                 go.transform.localScale = new Vector3(0.6f, 1.6f, 1f);
             }
-            s.eye = RoomArt.Dot(go.transform, "Eye", feet + new Vector3(0.14f, 1.5f, 0f), 0.28f, new Color(1f, 0.15f, 0.15f, 0f), -5);
+            s.eye = RoomArt.Dot(go.transform, "Eye", feet + new Vector3(0.08f, 1.5f, 0f), 0.28f, new Color(1f, 0.15f, 0.15f, 0f), -5);
             s.born = Time.time;
             s.life = lifeSeconds;
             s.SetAlpha(0f);

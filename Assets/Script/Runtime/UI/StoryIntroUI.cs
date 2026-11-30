@@ -422,7 +422,7 @@ namespace Aethoria.UI
             flashAlpha = 0.85f;
             shakeUntil = Time.unscaledTime + ImpactShakeSeconds;
             // 효과음 파일(Audio/Sfx/story_impact)이 있으면 함께 튼다.
-            Aethoria.Bootstrap.SfxPlayer.TryPlay("Audio/Sfx/story_impact");
+            Aethoria.Bootstrap.SfxPlayer.TryPlay(Aethoria.Bootstrap.SfxPlayer.StoryImpact);
         }
 
         private void Update()

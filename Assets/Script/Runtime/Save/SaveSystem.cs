@@ -245,6 +245,8 @@ namespace Aethoria.Save
             if (legacyChecked) return;
             legacyChecked = true;
 
+            CopySavesFromOldProductFolder();
+
             string legacyPath = Path.Combine(Application.persistentDataPath, LegacyFileName);
             string slot1Path = SlotPath(1);
             if (!File.Exists(legacyPath) || File.Exists(slot1Path)) return;
@@ -256,6 +258,39 @@ namespace Aethoria.Save
             catch (Exception e)
             {
                 Debug.LogError($"Aethoria: 예전 저장 파일을 슬롯 1로 옮기지 못했습니다 - {e.Message}");
+            }
+        }
+
+        // 2026-11-30 제품 이름을 "RPG"에서 "Black Requiem"으로 바꿨다. persistentDataPath는 <회사>/<제품> 폴더라
+        // 이름이 바뀌면 저장 폴더도 바뀐다. 새 폴더에 저장이 하나도 없고 옛 폴더(같은 회사 폴더 안의 RPG)에 있으면 복사해 온다.
+        // 옛 폴더의 파일은 지우지 않고 남겨 둔다.
+        private const string OldProductFolder = "RPG";
+
+        private static void CopySavesFromOldProductFolder()
+        {
+            try
+            {
+                string current = Application.persistentDataPath;
+                string companyDir = Path.GetDirectoryName(current);
+                if (string.IsNullOrEmpty(companyDir)) return;
+                string oldDir = Path.Combine(companyDir, OldProductFolder);
+                if (string.Equals(Path.GetFullPath(oldDir), Path.GetFullPath(current), StringComparison.OrdinalIgnoreCase)) return;
+                if (!Directory.Exists(oldDir)) return;
+
+                if (Directory.Exists(current) && Directory.GetFiles(current, "save*.json").Length > 0) return;
+                string[] oldSaves = Directory.GetFiles(oldDir, "save*.json");
+                if (oldSaves.Length == 0) return;
+
+                Directory.CreateDirectory(current);
+                foreach (string file in oldSaves)
+                {
+                    File.Copy(file, Path.Combine(current, Path.GetFileName(file)), overwrite: false);
+                }
+                Debug.Log($"Aethoria: 예전 저장 폴더({oldDir})의 세이브 {oldSaves.Length}개를 새 폴더로 복사했습니다.");
+            }
+            catch (Exception e)
+            {
+                Debug.LogError($"Aethoria: 예전 저장 폴더의 세이브를 복사하지 못했습니다 - {e.Message}");
             }
         }
     }

@@ -20,7 +20,7 @@ namespace Aethoria.Bootstrap
     // 방 사이 이동은 포탈이 아니라 화면 가장자리(RoomExit)로 걸어 나가거나, 천장 구멍으로 뛰어오르거나, 바닥 구멍으로 떨어진다.
     // 들어온 출구의 반대편 짝 출구 앞에서 시작한다. 진행 상태(열쇠, 덮개, 부순 가지, 퍼즐, 정예 처치, 문)는 WorldFlags로 저장된다.
     // currentStage는 숲 방 안에서 계속 1이다(숲 음악·분위기·퀘스트가 1을 보고 있다). 지금 어느 방인지는 forestRoom이 들고 있다.
-    // 그림은 아직 임시(색 사각형·기존 숲 발판·천상 수정 그림)다.
+    // 방 장치·테두리 그림은 모두 들어가 있다. 그림 파일이 빠졌을 때만 색 사각형(RoomArt)으로 대신 그린다.
     public static partial class GameBootstrap
     {
         private const string RoomEntrance = "entrance", RoomS1 = "s1", RoomA = "a", RoomB = "b", RoomS2 = "s2",
@@ -429,8 +429,8 @@ namespace Aethoria.Bootstrap
             collider.size = new Vector2(0.6f, 1.3f);
             collider.offset = new Vector2(0f, 0.65f);
             go.AddComponent<Rigidbody2D>();
-            go.AddComponent<MonsterWalkSpriteAnimator>();
-            go.AddComponent<MonsterAttackSpriteAnimator>().Configure("Art/Monsters/Knight/Attack", 0.6f);
+            go.AddComponent<MonsterWalkSpriteAnimator>().ConfigureFrameRate(KnightWalkFps);
+            go.AddComponent<MonsterAttackSpriteAnimator>().Configure("Art/Monsters/Knight/Attack", KnightAttackDuration);
             var monster = go.AddComponent<Monster>();
             monster.AssignData(data);
             go.AddComponent<MonsterAI>();

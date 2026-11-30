@@ -404,6 +404,7 @@ namespace Aethoria.Monsters
             {
                 foreach (var effect in patternEffects) if (effect != null) Destroy(effect);
                 patternEffects.Clear();
+                SfxPlayer.TryPlay(SfxPlayer.LunabelDefeat);
                 if (target != null) target.ClearBleed(); // 이기고 나서 출혈로 쓰러지지 않게
             };
             body = GetComponent<Rigidbody2D>();
@@ -617,6 +618,7 @@ namespace Aethoria.Monsters
                 yield return null;
             }
             renderer.color = Color.white;
+            SfxPlayer.TryPlay(SfxPlayer.LunabelBloodPillar, 0.7f);
 
             for (int i = 0; i < frames.Length; i++)
             {
@@ -646,6 +648,7 @@ namespace Aethoria.Monsters
             if (monster.IsDead) { EndPattern(); yield break; }
 
             float groundY = GroundY();
+            SfxPlayer.TryPlay(SfxPlayer.LunabelVortex);
             foreach (float side in new[] { -1f, 1f })
             {
                 SandWhirlwind.Spawn(new Vector2(transform.position.x + side * vortexSpawnOffset, groundY), side, monster.Attack,
@@ -672,6 +675,7 @@ namespace Aethoria.Monsters
             if (!monster.IsDead)
             {
                 Vector2 at = new Vector2(transform.position.x + facing * handMuzzleForward * 1.5f, GroundY());
+                SfxPlayer.TryPlay(SfxPlayer.LunabelTornado);
                 SandWhirlwind.Spawn(at, facing, monster.Attack, tornadoDamageMultiplier, tornadoSpeed, tornadoLifetime,
                     tornadoHitInterval, tornadoHitWidth, tornadoHeight, tornadoHeight, BloodPillarTornadoPath, hitReaction: false);
             }
@@ -708,6 +712,7 @@ namespace Aethoria.Monsters
                 float end = transform.position.x + facing * thornRange;
                 // 한 줄을 다 쏘는 동안 다음 손짓을 기다리지 않고, 가시는 따로 뻗어 나간다.
                 StartCoroutine(ThornLine(frames, x, end, facing, groundY, bounds));
+                SfxPlayer.TryPlay(SfxPlayer.LunabelThorn);
                 if (volley < thornVolleys - 1) yield return new WaitForSeconds(thornVolleyInterval);
             }
             yield return new WaitForSeconds(castAnimDuration * (1f - castFireTiming));
@@ -787,6 +792,7 @@ namespace Aethoria.Monsters
 
             // 모으기: 끌어당긴 손에 구슬이 커지고, 뻗을 손끝에서 플레이어 쪽으로 가는 가는 예고선이 깜빡인다.
             attackAnimator.PlayClipAndHold(LaserWindupClip, laserWindupAnim);
+            SfxPlayer.TryPlay(SfxPlayer.LunabelLaserCharge);
             var orb = NewLaserPart(root, "Charge", 6, false);
             var warning = NewLaserPart(root, "Warning", 4, true);
             warning.sprite = beamFrames[0];
@@ -813,6 +819,7 @@ namespace Aethoria.Monsters
             Destroy(orb.gameObject);
             Destroy(warning.gameObject);
             attackAnimator.PlayClipLoop(LaserFireClip, laserFireCycle);
+            SfxPlayer.TryPlay(SfxPlayer.LunabelLaserFire);
             var follow = Camera.main != null ? Camera.main.GetComponent<CameraFollow>() : null;
             if (follow != null) follow.Shake(laserDuration, 0.06f);
             var beam = NewLaserPart(root, "Beam", 5, true);
@@ -1019,6 +1026,7 @@ namespace Aethoria.Monsters
         {
             attackAnimator.PlayClip(ScytheSwingClip, scytheSwingAnim);
             SpawnScytheSlash(facing, groundY);
+            SfxPlayer.TryPlay(SfxPlayer.LunabelScytheSwing);
             var follow = Camera.main != null ? Camera.main.GetComponent<CameraFollow>() : null;
             float power = finisher ? 1.4f : 1f;
             if (follow != null) follow.Shake(0.12f, 0.07f * power);
@@ -1030,6 +1038,7 @@ namespace Aethoria.Monsters
                 if (!impacted && t >= scytheImpactTime)
                 {
                     impacted = true;
+                    SfxPlayer.TryPlay(SfxPlayer.LunabelScytheImpact, finisher ? 1f : 0.8f);
                     if (follow != null) follow.Shake(0.4f, scytheImpactShake * power);
                 }
                 if (!hit && HitPlayerInBox(boxBottom, scytheReach, scytheHitHeight, scytheDamageMultiplier, hitReaction: true))
@@ -1219,6 +1228,7 @@ namespace Aethoria.Monsters
             bool facingLeft = spriteRenderer.flipX;
             spriteRenderer.flipX = !facingLeft;
             attackAnimator.PlayClip(clip, duration);
+            SfxPlayer.TryPlay(SfxPlayer.LunabelTeleport, 0.8f);
             yield return new WaitForSeconds(duration);
             spriteRenderer.flipX = facingLeft;
         }
@@ -1322,6 +1332,7 @@ namespace Aethoria.Monsters
         private IEnumerator TransformRoutine()
         {
             isTransforming = true;
+            SfxPlayer.TryPlay(SfxPlayer.LunabelTransform);
             if (castRoutine != null) StopCoroutine(castRoutine);
             castRoutine = null;
             isCasting = false;
@@ -1566,6 +1577,7 @@ namespace Aethoria.Monsters
             yield return new WaitForSeconds(specialRaiseDuration);
 
             attackAnimator.PlayClipLoop(ChargeClip, specialChargeCycle);
+            SfxPlayer.TryPlay(SfxPlayer.LunabelOrbCharge);
             // 피를 모으기 시작하면 화면 가운데에 광기 어린 웃음이 떠오른다. 웃음이 사라질 때까지 구체를 키운 뒤 던진다.
             bool laughDone = !laugh || ChargeLaugh == null;
             if (!laughDone) StartCoroutine(RunThen(ChargeLaugh(), () => laughDone = true));
@@ -1611,6 +1623,7 @@ namespace Aethoria.Monsters
             // 던진 자세 그대로 공중에 멈춰 서서 구체가 터지는 모습을 내려다본다.
             attackAnimator.PlayClipAndHold(ThrowClip, specialThrowDuration);
             yield return new WaitForSeconds(specialThrowDuration * specialReleaseTiming);
+            SfxPlayer.TryPlay(SfxPlayer.LunabelOrbThrow);
 
             Vector2 center = new Vector2(centerX, groundY);
             if (specialOrb != null)
@@ -1896,6 +1909,7 @@ namespace Aethoria.Monsters
             if (!monster.IsDead)
             {
                 Vector2 muzzle = (Vector2)transform.position + new Vector2(facing * handMuzzleForward, handMuzzleHeight);
+                SfxPlayer.TryPlay(SfxPlayer.LunabelBloodHand);
                 BloodHandProjectile.Launch(muzzle, new Vector2(facing, 0f), monster.Attack * handDamageMultiplier,
                     handSpeed, handTravelRange, handHitRadius, handHitInterval);
             }
@@ -1922,6 +1936,7 @@ namespace Aethoria.Monsters
                 WarnLane(landX - facing * specialBurstWidth * 0.5f, lastX + facing * specialBurstWidth * 0.5f, specialBurstHeight, until);
             }
             yield return new WaitForSeconds(specialRaiseDuration);
+            SfxPlayer.TryPlay(SfxPlayer.LunabelOrbCharge);
 
             // 머리 위로 든 두 손 사이에서 진홍빛 에너지 구체(개막과 같은 6프레임 반복)가 점점 커진다.
             attackAnimator.PlayClipLoop(ChargeClip, specialChargeCycle);
@@ -1972,6 +1987,7 @@ namespace Aethoria.Monsters
             attackAnimator.PlayClip(ThrowClip, specialThrowDuration);
             yield return new WaitForSeconds(specialThrowDuration * specialReleaseTiming);
             if (monster.IsDead) { EndSpecial(); yield break; }
+            SfxPlayer.TryPlay(SfxPlayer.LunabelOrbThrow);
 
             // 앞으로 뻗은 손에서 앞쪽 땅으로 구체가 내리꽂힌다.
             float groundY = GroundY();
@@ -1999,6 +2015,7 @@ namespace Aethoria.Monsters
                 // 떨어진 자리에서 핏빛 구체가 터진다(8단계 섬광 → 파편 → 흩어지는 붉은 안개).
                 var burstFx = FlipbookSpriteEffect.Create("LunabelOrbBurst", OrbBurstPath, landing + Vector2.up * 0.6f, 0.055f, loop: false, sortingOrder: 4);
                 burstFx.transform.localScale = Vector3.one * 0.9f;
+                SfxPlayer.TryPlay(SfxPlayer.LunabelOrbBurst);
                 var follow = Camera.main != null ? Camera.main.GetComponent<CameraFollow>() : null;
                 if (follow != null) follow.Shake(0.25f, 0.12f);
             }

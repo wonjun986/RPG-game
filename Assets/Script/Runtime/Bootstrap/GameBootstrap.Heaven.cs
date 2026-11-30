@@ -65,6 +65,9 @@ namespace Aethoria.Bootstrap
             float frameHeight = 281f / 135f;
             float scale = EnsroomFountainHeight / frameHeight;
             fountain.transform.localScale = new Vector3(scale, scale, 1f);
+            // 물소리(파일이 있을 때만): 플레이어가 가까이 갈수록 커진다.
+            fountain.gameObject.AddComponent<Aethoria.Fx.ProximityLoopSfx>()
+                .Initialize(Aethoria.Bootstrap.SfxPlayer.FountainLoop, player.transform, 0.45f, 2.5f, 12f);
         }
 
         // 광장 소품(2026-11-29): 배경 거리에는 장식이 많지만 걷는 광장 바닥이 분수 하나뿐이라 허전해서 채웠다.

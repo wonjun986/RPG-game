@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using Aethoria.Bootstrap;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 using Aethoria.Characters;
@@ -449,6 +450,7 @@ namespace Aethoria.Monsters
             phaseTwo = true;
             casting = true;
             Shake(0.6f, 0.3f);
+            SfxPlayer.TryPlay(SfxPlayer.AquaPhaseTwo);
             yield return new WaitForSeconds(0.7f);
             casting = false;
         }
@@ -470,6 +472,7 @@ namespace Aethoria.Monsters
             poseFrames = null;
             transform.rotation = Quaternion.identity;
             Shake(0.5f, 0.3f);
+            SfxPlayer.TryPlay(SfxPlayer.AquaDefeat);
 
             // 화면 밖에서 쓰러졌을 수도 있으니 대화하는 동안 보이는 자리로 데려온다.
             Vector2 from = Center;
@@ -556,6 +559,7 @@ namespace Aethoria.Monsters
             AimDrill(new Vector2(dir, 0f));
 
             PlayPose(drillTransformFrames, drillChargeTime, loops: false);
+            SfxPlayer.TryPlay(SfxPlayer.AquaDrillCharge);
             var lane =CreateWarning(new Vector2((arenaMinX + arenaMaxX) / 2f, laneY), new Vector2(arenaMaxX - arenaMinX, drillLaneHeight), 0f);
             Vector2 start = Center;
             for (float t = 0f; t < drillChargeTime; t += Time.deltaTime)
@@ -568,6 +572,7 @@ namespace Aethoria.Monsters
 
             drilling = true;
             PlayPose(drillLoopFrames, 0.3f, loops: true);
+            SfxPlayer.TryPlay(SfxPlayer.AquaDrillDash);
             float fromX = Center.x;
             float toX = dir > 0f ? arenaMaxX + drillTravelMargin : arenaMinX - drillTravelMargin;
             // 투기장이 넓어져도 돌진 속도는 예전(폭 14) 그대로 — 거리에 비례해 시간을 늘린다.
@@ -629,6 +634,7 @@ namespace Aethoria.Monsters
             DestroyEffect(lane);
 
             Vector2 end = start + direction * length;
+            SfxPlayer.TryPlay(SfxPlayer.AquaDrillDash, 0.85f);
             for (float t = 0f; t < drillDiagonalDuration; t += Time.deltaTime)
             {
                 SetCenter(Vector2.Lerp(start, end, t / drillDiagonalDuration));
@@ -690,6 +696,7 @@ namespace Aethoria.Monsters
 
             PlayPose(pullLoopFrames, 0.5f, loops: true);
             var stream = CreateStream();
+            SfxPlayer.TryPlay(SfxPlayer.AquaSuction);
             pulling = true;
             if (targetDash != null) targetDash.Blocked = true;
 
@@ -770,6 +777,7 @@ namespace Aethoria.Monsters
             float scale = trapFrames.Length > 0 ? trapSize / trapFrames[0].bounds.size.x : 1f;
             Vector2 playerOffset = targetCollider != null ? (Vector2)(targetCollider.bounds.center - target.transform.position) : Vector2.up * 0.75f;
             Shake(0.3f, 0.2f);
+            SfxPlayer.TryPlay(SfxPlayer.AquaTrap);
 
             float hitInterval = trapDuration / trapHits;
             float nextHit = 0f;
@@ -803,6 +811,7 @@ namespace Aethoria.Monsters
             // 소용돌이가 터지며 튕겨 낸다(마지막 한 방은 넉백 + 피격 무적).
             HitPlayer(trapFinisherMultiplier, Center);
             Shake(0.3f, 0.25f);
+            SfxPlayer.TryPlay(SfxPlayer.AquaTrapBurst);
             for (float t = 0f; t < 0.25f; t += Time.deltaTime)
             {
                 go.transform.localScale = Vector3.one * scale * (1f + t * 2f);
@@ -848,6 +857,7 @@ namespace Aethoria.Monsters
                 yield return new WaitForSeconds(lanceWindup);
                 casting = false;
                 FireVolley();
+                SfxPlayer.TryPlay(SfxPlayer.AquaLance);
                 yield return new WaitForSeconds(lanceVolleyGap);
                 poseFrames = null;
             }
@@ -939,6 +949,7 @@ namespace Aethoria.Monsters
                 var bolts = new List<SpriteRenderer>();
                 foreach (float x in columns) bolts.Add(CreateBolt(x));
                 Shake(0.25f, 0.2f);
+                SfxPlayer.TryPlay(SfxPlayer.AquaLightning);
                 for (float t = 0f; t < boltDuration; t += Time.deltaTime)
                 {
                     float k = t / boltDuration;
@@ -985,6 +996,7 @@ namespace Aethoria.Monsters
 
             var bolt = CreateBolt(x);
             Shake(0.15f, 0.15f);
+            SfxPlayer.TryPlay(SfxPlayer.AquaLightning, 0.6f);
             for (float t = 0f; t < boltDuration; t += Time.deltaTime)
             {
                 float k = t / boltDuration;

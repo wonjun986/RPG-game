@@ -12,7 +12,7 @@ namespace Aethoria.UI
         private static readonly string[] FileNames = { "ui_move", "ui_confirm", "ui_cancel", "ui_open", "ui_close", "ui_error", "enhance_hammer", "enhance_success", "enhance_fail" };
         // 같은 프레임에 겹치면 숫자가 큰 쪽이 이긴다.
         private static readonly int[] Priority = { 0, 3, 3, 2, 2, 4, 5, 6, 6 };
-        private static readonly float[] Volume = { 0.35f, 0.55f, 0.5f, 0.5f, 0.45f, 0.5f, 0.7f, 0.7f, 0.6f };
+        private static readonly float[] Volume = { 0.55f, 0.55f, 0.5f, 0.5f, 0.45f, 0.5f, 0.7f, 0.7f, 0.6f };
 
         private static AudioClip[] clips;
         private static AudioSource source;

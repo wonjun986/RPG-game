@@ -7,9 +7,9 @@ using Aethoria.UI;
 
 namespace Aethoria.Stages
 {
-    // 어둠의 숲 방(비선형 맵 시범)에 쓰는 장치들. 그림이 아직 없어서 색 사각형·원과 기존 그림을 임시로 쓴다.
+    // 숲·지역 방(비선형 맵)에 쓰는 장치들. 각 장치는 전용 그림을 쓰고, 그림 파일이 없을 때만 아래 RoomArt로 대신 그린다.
 
-    // 임시 그림: 흰 1x1 사각형과 부드러운 원 스프라이트를 만들어 두고 색·크기만 바꿔 쓴다.
+    // 대체 그림: 흰 1x1 사각형과 부드러운 원 스프라이트를 만들어 두고 색·크기만 바꿔 쓴다.
     public static class RoomArt
     {
         private static UnityEngine.Sprite square, circle;

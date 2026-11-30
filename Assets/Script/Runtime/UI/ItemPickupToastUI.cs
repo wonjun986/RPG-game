@@ -84,7 +84,7 @@ namespace Aethoria.UI
             if (inventory != null) inventory.OnItemAdded -= HandleItemAdded;
         }
 
-        // 한꺼번에 여러 아이템을 얻으면(보스 처치: 강화석 + 수정구) 덮어쓰지 않고 차례로 하나씩 띄운다.
+        // 한꺼번에 여러 아이템을 얻으면(보스 처치: 강화석 + 보스 장비) 덮어쓰지 않고 차례로 하나씩 띄운다.
         private readonly Queue<(ItemData item, int count)> pending = new();
 
         private void HandleItemAdded(ItemData item, int count)

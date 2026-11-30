@@ -75,6 +75,7 @@ namespace Aethoria.Stages
             if (greetFrames.Length == 0 || motion != null || Time.time < greetReadyTime) return;
             greetReadyTime = Time.time + GreetCooldown;
             StartMotion(greetFrames);
+            Aethoria.Bootstrap.SfxPlayer.TryPlay(Aethoria.Bootstrap.SfxPlayer.NpcGreet, 0.6f);
         }
 
         public void Tick(float deltaTime)

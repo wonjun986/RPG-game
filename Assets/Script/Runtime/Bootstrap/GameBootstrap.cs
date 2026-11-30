@@ -322,7 +322,7 @@ namespace Aethoria.Bootstrap
         }
 
         // Esc 메뉴의 "마을로": 마을 밖 어디서든(튜토리얼 숲은 빼고) 마을 출구 쪽으로 돌아간다. 마을에서는 대신 "타이틀로"가 나온다.
-        // 체력은 채우지 않는다(던전 첫 포탈로 걸어 나온 것과 같다).
+        // 마을에 들어오면 체력과 마나가 가득 찬다(BuildStage).
         public static bool CanReturnToVillageFromMenu => currentStage != VillageStage && currentStage != TutorialStage;
 
         public static void ReturnToVillageFromMenu()
@@ -708,6 +708,17 @@ namespace Aethoria.Bootstrap
             // 던전 첫 맵에 앞으로 걸어 들어왔으면(마을/월드맵에서 출발) 스테이지 클리어 창에 보여줄 획득 기록을 새로 시작한다.
             // 방 사이를 넘어갈 때는(어둠의 숲·평야·폐허·바다 방) 기록을 새로 시작하지 않는다.
             if (enteringForward && !forestRoomTransition && !regionRoomTransition && (currentStage == 1 || currentStage == PlainsStage1 || currentStage == RuinsStage1 || currentStage == BlueSeaStage1 || currentStage == HillStage)) stageClearUI.BeginRun();
+
+            // 안전 지역(노아의 마을, 엔스룸 마을, 천상의 신전, 신전 안 이리아의 성소)에 들어오면
+            // 어느 길로 왔든(포탈, Esc 메뉴, 연습장, 월드맵) 체력과 마나를 가득 채운다.
+            bool safeArea = currentStage == VillageStage || currentStage == EnsroomStage
+                || currentStage == TempleStage || currentStage == SanctuaryStage;
+            if (safeArea && player != null)
+            {
+                player.ClearMaxHpPenalty();
+                player.Heal(player.MaxHp);
+                player.RestoreMana(player.MaxMana);
+            }
 
             if (currentStage == VillageStage)
             {

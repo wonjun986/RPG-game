@@ -30,7 +30,7 @@ namespace Aethoria.Bootstrap
     //   [비밀방] ── 산호 벽(부숨) ── [해저 동굴] 정예 심연의 정령
     //
     // 진행 상태(부순 벽, 퍼즐, 정예, 전멸방)는 WorldFlags로 저장된다. 지금 지역의 방 안에서 currentStage는 그 지역 1번 맵 번호다.
-    // 벽·천장·문·스위치는 아직 임시(색 사각형)다.
+    // 벽·천장·문·스위치는 지역 그림으로 그린다. 그림 파일이 없을 때만 색 사각형으로 대신 그린다.
     public static partial class GameBootstrap
     {
         private const string RegionBossRoom = "boss";
@@ -520,7 +520,7 @@ namespace Aethoria.Bootstrap
             back.SetCustomTrigger(() => ConfirmReturnToVillage(back));
         }
 
-        // ---------------------------------------------------------------- 임시 벽·천장
+        // ---------------------------------------------------------------- 벽·천장 (그림이 없으면 색 사각형)
 
         private static void BuildRegionEdges(RegionRoomCtx c, List<ForestExit> exits, bool dark)
         {
