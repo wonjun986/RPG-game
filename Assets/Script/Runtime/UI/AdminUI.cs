@@ -58,7 +58,7 @@ namespace Aethoria.UI
             rect.anchorMax = new Vector2(1f, 0.5f);
             rect.pivot = new Vector2(1f, 0.5f);
             rect.anchoredPosition = new Vector2(-12f, 0f);
-            rect.sizeDelta = new Vector2(360f, 720f);
+            rect.sizeDelta = new Vector2(360f, 750f);
             var image = panel.GetComponent<Image>();
             image.color = new Color(0.05f, 0.03f, 0.08f, 0.88f);
             image.raycastTarget = false;
@@ -171,7 +171,9 @@ namespace Aethoria.UI
                 }
                 else
                 {
-                    questManager.AdminAdvance();
+                    // Shift+F10: 지금 퀘스트를 한 번에 끝내고(수락→달성→보고) 다음 이야기로 넘어간다.
+                    if (keyboard.shiftKey.isPressed) questManager.AdminSkipToNextStory();
+                    else questManager.AdminAdvance();
                     ShowMessage(questManager.Current != null ? $"퀘스트: {questManager.Current.title} ({StatusName(questManager.Status)})" : "메인 퀘스트 전부 완료");
                 }
             }
@@ -309,6 +311,7 @@ namespace Aethoria.UI
             sb.AppendLine("[F7] 필살 게이지 가득 <size=13>(전투 중)</size>");
             sb.AppendLine($"[F9] 월드맵 전 지역 열기   {(WorldMapUI.AdminUnlockAll ? "<color=#73F27F>ON</color>" : "<color=#888888>OFF</color>")}");
             sb.AppendLine("[F10] 메인 퀘스트 한 단계 진행 <size=13>(수락→달성→보고)</size>");
+            sb.AppendLine("[Shift+F10] 다음 스토리로 바로 넘어가기");
             sb.AppendLine($"[F11] 도감 전부 열기   {(Bestiary.AdminUnlockAll ? "<color=#73F27F>ON</color>" : "<color=#888888>OFF</color>")}");
             sb.AppendLine("[F12] 보스 2페이즈로 <size=13>(알리아스 분노 / 루나벨 변신)</size>");
             sb.AppendLine("[End] 맵 초기화 <size=13>/ Shift+End 전부 풀기 (입구부터)</size>");

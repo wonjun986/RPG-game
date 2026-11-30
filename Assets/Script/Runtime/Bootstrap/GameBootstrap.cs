@@ -139,7 +139,7 @@ namespace Aethoria.Bootstrap
         // 아쿠아 2차전 등장 대사를 이번 실행에서 본 적 있는지. 쓰러져 다시 도전할 때 Esc로 건너뛸 수 있게 한다.
         private static bool aquaArenaIntroSeen;
         private static bool lunabelGazeTalkSeen;
-        // 루나벨을 처음 쓰러뜨린 뒤 엔딩(EndingCreditsUI)을 이미 봤는지. 다시 쓰러뜨릴 때는 엔딩 없이 바로 마을로 돌아간다.
+        // 엔딩(EndingCreditsUI)을 한 번이라도 봤는지(건너뛴 것도 포함). 보스 러시 해금 조건으로 쓴다.
         private static bool endingSeen;
         // 노아와의 첫 만남 대사가 아직 남았는지(새 게임에서만 true, 한 번 보면 false로 저장된다).
         private static bool noaFirstMeetingPending;

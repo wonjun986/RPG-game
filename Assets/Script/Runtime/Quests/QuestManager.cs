@@ -137,6 +137,14 @@ namespace Aethoria.Quests
             }
         }
 
+        // 관리자 모드(AdminUI, Shift+F10): 지금 메인 퀘스트를 수락·달성·보고까지 한 번에 끝내고 다음 이야기로 넘어간다.
+        // 보고 보상(경험치)도 평소처럼 받고, 월드맵 지역도 진행도에 맞춰 열린다.
+        public void AdminSkipToNextStory()
+        {
+            int start = questIndex;
+            for (int guard = 0; guard < 4 && Current != null && questIndex == start; guard++) AdminAdvance();
+        }
+
         private void HandleMonsterDied(Monster monster)
         {
             if (status != QuestStatus.InProgress || Current.type != QuestType.Kill) return;

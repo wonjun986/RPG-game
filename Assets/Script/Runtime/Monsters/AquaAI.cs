@@ -178,6 +178,11 @@ namespace Aethoria.Monsters
         private enum Pattern { Drill, Lance, Lightning, ChaseLightning, Suction }
         private static readonly Pattern[] PatternOrder = { Pattern.Drill, Pattern.ChaseLightning, Pattern.Suction, Pattern.Lance, Pattern.Lightning };
 
+        // 등장 때 이름 자막이 뜨는 동안 아쿠아를 비추는 클로즈업.
+        private const float IntroCloseUpSize = 3f;
+        private const float IntroZoomDuration = 0.6f;
+        private const float IntroCameraSmoothTime = 0.4f;
+
         private Monster monster;
         private SpriteRenderer spriteRenderer;
         private Rigidbody2D body;
@@ -434,10 +439,26 @@ namespace Aethoria.Monsters
             }
             SetCenter(to);
 
-            // 이름 자막(보스 체력바 연결 시 뜬다)을 먼저 보여 주고, 끝난 뒤에 대사를 시작한다.
+            // 이름 자막(보스 체력바 연결 시 뜬다)은 카메라가 아쿠아를 클로즈업한 채로 보여 주고(예전에는 네크로시아를
+            // 비춘 채 자막이 떠서 어색했다), 끝나면 화면을 되돌린 뒤 대사를 시작한다.
+            var cam = Camera.main;
+            var cameraFollow = cam != null ? cam.GetComponent<CameraFollow>() : null;
+            if (cameraFollow != null)
+            {
+                cameraFollow.SetTarget(transform, IntroCameraSmoothTime);
+                cameraFollow.ZoomTo(IntroCloseUpSize, IntroZoomDuration);
+                yield return new WaitForSeconds(IntroZoomDuration);
+            }
             onReveal?.Invoke();
             onReveal = null;
             yield return Aethoria.UI.BossTitleCard.WaitUntilDone();
+            if (cameraFollow != null && target != null)
+            {
+                cameraFollow.SetTarget(target.transform, IntroCameraSmoothTime);
+                cameraFollow.ResetZoom(IntroZoomDuration);
+                yield return new WaitForSeconds(IntroZoomDuration);
+                cameraFollow.ResetSmoothTime();
+            }
             onIntroShown?.Invoke();
             yield return Talk(IntroLines, introSkippable);
             dialogueUI?.Hide();

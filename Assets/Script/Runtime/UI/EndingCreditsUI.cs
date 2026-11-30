@@ -6,7 +6,7 @@ using Aethoria.Bootstrap;
 
 namespace Aethoria.UI
 {
-    // 루나벨을 처음 쓰러뜨렸을 때 처치 연출(LunabelDeathCutscene)이 끝난 뒤 한 번 나오는 엔딩.
+    // 루나벨을 쓰러뜨릴 때마다 처치 연출(LunabelDeathCutscene)이 끝난 뒤 나오는 엔딩.
     //   1) 에필로그: 장마다 일러스트(UI/Ending/...)를 깔고 문장을 한 글자씩 쓴다. 그림이 아직 없으면 검은 화면에 문장만.
     //   2) 크레딧: 검은 화면 아래에서 위로 글이 천천히 올라간다. Z/Enter를 누르고 있으면 빨리 올라간다.
     // Esc를 누르면 남은 엔딩을 모두 건너뛴다. 엔딩 곡(Audio/Bgm/ending)이 없으면 마을 곡을 대신 튼다.
@@ -92,6 +92,9 @@ namespace Aethoria.UI
         public void Play(System.Action finished = null)
         {
             onFinished = finished;
+            hintText.text = "[Z] 다음   [Esc] 건너뛰기"; // 지난번 크레딧 안내가 남아 있지 않게
+            illustration.enabled = false;
+            band.enabled = true;
             panel.SetActive(true);
             panel.transform.SetAsLastSibling(); // 다른 HUD보다 위에
             BgmPlayer.Play(EndingBgmPath, 0f, fallbackPath: FallbackBgmPath);

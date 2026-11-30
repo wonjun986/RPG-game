@@ -325,7 +325,7 @@ namespace Aethoria.Bootstrap
                 () => lunabelGazeTalkSeen = true);
 
             // 루나벨을 쓰러뜨리면 필드로 돌아와 패배 모션 → 네크로시아와의 마지막 대화 → 쓰러져 사라진 뒤 마을의 노아 앞으로 돌아간다.
-            // 처음 쓰러뜨렸을 때는 마을로 돌아가기 전에 엔딩(PlayEndingThenReturn)이 한 번 나온다.
+            // 마을로 돌아가기 전에 엔딩(PlayEndingThenReturn)이 나온다(쓰러뜨릴 때마다, Esc로 건너뛰기 가능).
             go.AddComponent<LunabelDeathCutscene>().Initialize(player, npcDialogueUI, PlayEndingThenReturn);
 
             var intro = go.AddComponent<LunabelIntroCutscene>();
@@ -583,11 +583,12 @@ namespace Aethoria.Bootstrap
             return monster;
         }
 
-        // 첫 클리어 엔딩: 엔딩이 도는 동안 플레이어를 묶어 두고, 끝나면 저장한 뒤 마을의 노아 앞으로 돌아간다.
+        // 엔딩: 루나벨을 쓰러뜨릴 때마다 나온다(Esc로 건너뛸 수 있다). 엔딩이 도는 동안 플레이어를 묶어 두고,
+        // 끝나면 저장한 뒤 마을의 노아 앞으로 돌아간다.
         private static void PlayEndingThenReturn()
         {
             if (TryAdvanceBossRush()) return; // 보스 러시의 마지막(루나벨)이면 엔딩 대신 완주 기록
-            if (endingSeen || endingCreditsUI == null || player == null)
+            if (endingCreditsUI == null || player == null)
             {
                 ReturnToVillage(spawnAtNoa: true);
                 return;

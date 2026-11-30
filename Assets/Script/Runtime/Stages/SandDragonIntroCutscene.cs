@@ -193,6 +193,15 @@ namespace Aethoria.Stages
             Reveal();
             if (skipped) { yield return SkipToBattle(); yield break; }
 
+            // 이름 자막(BossTitleCard)은 모래룡을 비춘 채로 다 보여 준 뒤에 네크로시아에게 넘어간다
+            // (예전에는 자막이 네크로시아 클로즈업 위에 떠서 어색했다).
+            while (Aethoria.UI.BossTitleCard.IsShowing && !skipped)
+            {
+                if (SkipPressed()) skipped = true;
+                yield return null;
+            }
+            if (skipped) { yield return SkipToBattle(); yield break; }
+
             // 4) 네크로시아 클로즈업 → 대사.
             if (cameraFollow != null && player != null)
             {
