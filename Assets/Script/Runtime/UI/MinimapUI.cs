@@ -156,6 +156,8 @@ namespace Aethoria.UI
 
         private void UpdateAreaTitle()
         {
+            // 실행 중 스크립트가 다시 컴파일되면(에디터) 만들어 둔 참조가 비어 매 프레임 오류가 쌓였다 — 비었으면 건너뛴다.
+            if (areaGroup == null || areaLine == null || areaMain == null) return;
             if (!areaGroup.gameObject.activeSelf) return;
             float t = Time.unscaledTime - areaStart;
             const float fadeIn = 0.45f, fadeOut = 0.7f;

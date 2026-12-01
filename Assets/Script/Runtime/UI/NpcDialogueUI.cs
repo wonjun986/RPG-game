@@ -338,6 +338,8 @@ namespace Aethoria.UI
         private void Update()
         {
             if (!typing || box == null || !box.activeSelf) return;
+            // 실행 중 스크립트가 다시 컴파일되면(에디터) 장 목록이 비어 오류가 났다 — 타이핑을 멈춘다.
+            if (pages == null || pageIndex < 0 || pageIndex >= pages.Count) { typing = false; return; }
             typedChars += Time.unscaledDeltaTime * CharsPerSecond * Aethoria.Save.GameSettings.DialogueSpeedMultiplier;
             if (typedChars >= pageVisibleChars)
             {

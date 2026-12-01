@@ -73,6 +73,8 @@ namespace Aethoria.Characters
         private void LateUpdate()
         {
             if (source == null) return;
+            // 실행 중 스크립트가 다시 컴파일되면(에디터) HashSet은 보존되지 않아 비어 있다 — 다시 채운다.
+            if (attackSprites == null) Awake();
             var t = source.transform;
             var sprite = source.sprite;
             bool visible = source.enabled && source.gameObject.activeInHierarchy && sprite != null;
