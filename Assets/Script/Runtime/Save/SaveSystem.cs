@@ -26,7 +26,7 @@ namespace Aethoria.Save
     [Serializable]
     public class SaveData
     {
-        // 2: 메인 퀘스트에 황금 모래룡(5번)과 아쿠아(7번)가 끼워 들어갔다. 1이면 불러올 때 퀘스트 번호를 옮긴다.
+        // 2: 메인 퀘스트에 고대의 황금룡(5번)과 아쿠아(7번)가 끼워 들어갔다. 1이면 불러올 때 퀘스트 번호를 옮긴다.
         // 3: 이야기 순서가 바뀌어 천상(이리아 찾기)이 바다(심해 정령·아쿠아)보다 앞으로 왔다.
         public const int CurrentVersion = 3;
         public int version = CurrentVersion;
@@ -55,7 +55,7 @@ namespace Aethoria.Save
         public bool bossIntroSeen;
         // 루나벨(절망의 언덕) 등장 연출을 본 적 있는지. 본 뒤로는 등장 대사를 Esc로 건너뛸 수 있다.
         public bool lunabelIntroSeen;
-        // 황금 모래룡(잊혀진 폐허 보스) 등장 연출을 본 적 있는지. 본 뒤로는 Esc로 건너뛸 수 있다.
+        // 고대의 황금룡(잊혀진 폐허 보스) 등장 연출을 본 적 있는지. 본 뒤로는 Esc로 건너뛸 수 있다.
         public bool sandDragonIntroSeen;
         // 푸른 바다 추격전의 아쿠아 등장 연출을 본 적 있는지. 본 뒤로는 Esc로 건너뛸 수 있다.
         public bool seaChaseIntroSeen;
@@ -207,8 +207,8 @@ namespace Aethoria.Save
         {
             if (data.version < 2)
             {
-                // 버전 1의 메인 퀘스트: 0 슬라임, 1 보스 슬라임, 2 기사, 3 알리아스, 4 콜로서스, 5 심해 정령, 6 이리아, 7 루나벨.
-                // 5(황금 모래룡)와 7(아쿠아)이 끼워 들어가서 5번부터 뒤로 밀린다. 이미 지나온 지역이 다시 잠기지 않게,
+                // 버전 1의 메인 퀘스트: 0 슬라임, 1 슬라임킹, 2 기사, 3 알리아스, 4 콜로서스, 5 심해 정령, 6 이리아, 7 루나벨.
+                // 5(고대의 황금룡)와 7(아쿠아)이 끼워 들어가서 5번부터 뒤로 밀린다. 이미 지나온 지역이 다시 잠기지 않게,
                 // 예전 5번 이상에 있던 캐릭터는 새로 생긴 퀘스트를 건너뛴 자리로 옮긴다.
                 data.questIndex = ShiftV1QuestIndex(data.questIndex);
                 if (data.mapUnlockSeen >= 0) data.mapUnlockSeen = ShiftV1QuestIndex(data.mapUnlockSeen);

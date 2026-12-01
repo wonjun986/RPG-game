@@ -5,7 +5,7 @@ namespace Aethoria.Bootstrap
 {
     // 보스 러시(도전 모드): 엔딩을 본 뒤 마을의 이시스에게서 시작한다([3] 보스 러시).
     // 기록(타임어택) 도전이라 보스를 쓰러뜨려도 경험치·골드·아이템 보상을 주지 않는다(StageManager, HandleMonsterDiedForDrops).
-    // 보스 슬라임 → 알리아스 → 황금 모래룡 → 아쿠아 → 루나벨을 쉬지 않고 이어서 상대하고, 걸린 시간을 잰다.
+    // 슬라임킹 → 알리아스 → 고대의 황금룡 → 아쿠아 → 루나벨을 쉬지 않고 이어서 상대하고, 걸린 시간을 잰다.
     //  - 각 보스 맵은 평소 보스 맵을 그대로 짓는다(등장 연출은 이미 본 것이라 Esc로 건너뛸 수 있다). 언덕은 결전장 입구에서 시작한다.
     //  - 보스를 쓰러뜨리면 원래 열리던 포탈·마을 귀환·엔딩 대신 다음 보스로 넘어간다(TryAdvanceBossRush).
     //    사이사이에 최대 체력의 30%와 마나를 모두 채워 준다.
@@ -16,9 +16,9 @@ namespace Aethoria.Bootstrap
     {
         private static readonly (int Stage, string Name)[] BossRushOrder =
         {
-            (PlainsStage3, "보스 슬라임"),
+            (PlainsStage3, "슬라임킹"),
             (BossStage, "알리아스"),
-            (RuinsStage3, "황금 모래룡"),
+            (RuinsStage3, "고대의 황금룡"),
             (SeaArenaStage, "아쿠아"),
             (HillStage, "루나벨"),
         };

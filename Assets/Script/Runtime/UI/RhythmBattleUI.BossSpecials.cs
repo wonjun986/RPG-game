@@ -259,7 +259,7 @@ namespace Aethoria.UI
             phaseBannerText.text = "";
         }
 
-        // ---- 황금 모래룡: 황금 브레스 ----
+        // ---- 고대의 황금룡: 황금 브레스 ----
         // 입에 금빛 기운을 모으는 모션(에너지 충전 8프레임)을 한 번 재생 → 마지막 두 프레임(커진 구슬)을 반복하며 차징하는
         // 동안 "기운 흩트리기" 채보가 흐른다(알리아스/루나벨 필살기와 같은 규칙: 맞힌 노드는 구슬을 흩트린다).
         // 하나라도 놓치면 놓친 비율만큼의 위력으로 입에서 플레이어에게 황금 빔(6프레임)을 쏜다. 빔이 닿아 있는 동안 여러 번 나눠 맞는다.
@@ -297,7 +297,7 @@ namespace Aethoria.UI
         private IEnumerator SandDragonBeam()
         {
             phaseBannerText.color = EnemyNoteColor;
-            phaseBannerText.text = "모래룡이 입을 벌린다... 금빛 기운이 모여든다!";
+            phaseBannerText.text = "황금룡이 입을 벌린다... 금빛 기운이 모여든다!";
             PlayMonsterOneShot(sandChargeFrames, SandDragonChargeInterval, restart: true);
             yield return new WaitForSecondsRealtime(SandDragonChargeInterval * sandChargeFrames.Length);
             if (BattleEnded()) yield break;
@@ -416,7 +416,7 @@ namespace Aethoria.UI
             rect.localRotation = Quaternion.identity;
         }
 
-        // ---- 황금 모래룡: 꼬리 대지 폭발 ----
+        // ---- 고대의 황금룡: 꼬리 대지 폭발 ----
         // 모래룡이 몸을 들어 땅을 내리치는 모션(대지 강타 6프레임)과 함께 "충격" 노드가 흐른다. 놓친 노드 비율만큼 땅속으로
         // 충격이 퍼져, 플레이어 발밑에서 금빛 꼬리가 솟구친다(꼬리 대지 폭발 4프레임 — 루나벨 피의 기둥과 같은 자리/방식으로
         // 솟은 뒤 여러 번 나눠 피해). 전부 막으면 꼬리가 빗나가 피해가 없다.
@@ -440,7 +440,7 @@ namespace Aethoria.UI
         private IEnumerator SandDragonTailStrike()
         {
             phaseBannerText.color = EnemyNoteColor;
-            phaseBannerText.text = "모래룡이 몸을 치켜든다... 땅이 울린다! 노드를 막아 충격을 흘려라!";
+            phaseBannerText.text = "황금룡이 몸을 치켜든다... 땅이 울린다! 노드를 막아 충격을 흘려라!";
             PlayMonsterOneShot(monsterAttackFrames, SandDragonSlamFrameInterval, restart: true);
             yield return new WaitForSecondsRealtime(SandDragonSlamFrameInterval * Mathf.Max(1, monsterAttackFrames.Length) * 0.5f);
             if (BattleEnded()) yield break;

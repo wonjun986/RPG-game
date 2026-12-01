@@ -628,7 +628,7 @@ namespace Aethoria.UI
         private Vector2 monsterBaseWorldSize = Vector2.one; // 대기 첫 프레임의 월드 크기. 이게 칸에 꽉 차게 맞춘다.
         // 전용 대기 모션이 있는 몬스터(보스 기사)는 칸보다 조금 크게 그린다 — 대기 모션은 칸에 맞춰 줄면 공격 모션보다 작아 보였다.
         private const float DedicatedIdleDisplayScale = 1.1f;
-        // 황금 모래룡은 원화가 가로로 길어(약 2:1) 칸 폭에 맞추면 키가 플레이어 초상화의 절반쯤밖에 안 됐다.
+        // 고대의 황금룡은 원화가 가로로 길어(약 2:1) 칸 폭에 맞추면 키가 플레이어 초상화의 절반쯤밖에 안 됐다.
         // 몸통이 플레이어보다 커 보이게 크게 그린다(칸 밖 왼쪽으로 꼬리/모래가 넘쳐 보이는 게 맞다).
         private const float SandDragonDisplayScale = 2.2f;
         private float monsterDisplayScale = 1f;

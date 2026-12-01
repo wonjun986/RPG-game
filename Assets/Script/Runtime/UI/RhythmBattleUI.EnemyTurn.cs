@@ -72,7 +72,7 @@ namespace Aethoria.UI
                 yield break;
             }
 
-            // 황금 모래룡: 3번째 적 턴마다 황금 브레스(충전 → 차징 → 발사), 그 밖의 짝수 턴엔 대지 강타 → 꼬리 대지 폭발.
+            // 고대의 황금룡: 3번째 적 턴마다 황금 브레스(충전 → 차징 → 발사), 그 밖의 짝수 턴엔 대지 강타 → 꼬리 대지 폭발.
             if (isSandDragonBattle) sandDragonEnemyTurns++;
             if (isSandDragonBattle && sandChargeFrames.Length > 0 && sandBeamFrames.Length > 0
                 && sandDragonEnemyTurns % SandDragonBeamEveryTurns == 0)

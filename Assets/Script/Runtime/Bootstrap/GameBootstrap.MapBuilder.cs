@@ -272,7 +272,7 @@ namespace Aethoria.Bootstrap
         private const float PortalHeightAboveFloor = 0.7f;
         private const float PortalVisualInwardOffset = 0.9f;
 
-        // 던전 보스(알리아스, 보스 슬라임, 황금 모래룡)를 잡으면 스테이지 클리어 창 대신 맵 오른쪽 끝에 포탈이 열린다.
+        // 던전 보스(알리아스, 슬라임킹, 고대의 황금룡)를 잡으면 스테이지 클리어 창 대신 맵 오른쪽 끝에 포탈이 열린다.
         // 그 포탈로 들어가면 체력/마나를 채우고 마을(노아 앞)로 돌아간다. 루나벨은 처치 연출이 끝나면 바로 마을로 돌아간다.
         private static void OpenBossExitPortal(FramedPortalStyle framed = null)
         {

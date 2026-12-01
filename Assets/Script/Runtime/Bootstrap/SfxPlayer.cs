@@ -39,7 +39,7 @@ namespace Aethoria.Bootstrap
         public const string FountainLoop = "Audio/Sfx/fountain_loop"; // 엔스룸 분수 물소리(반복, 가까울수록 크게)
 
         // ---- 보스 효과음(2026-11-30 자리만 만듦). 모두 TryPlay라 파일이 없으면 조용히 넘어간다. ----
-        // 보스 슬라임
+        // 슬라임킹
         public const string SlimeCannonCharge = "Audio/Sfx/slime_cannon_charge"; // 물대포를 머금는 순간
         public const string SlimeCannonFire = "Audio/Sfx/slime_cannon_fire";     // 물대포 발사
         // 아쿠아

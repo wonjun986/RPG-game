@@ -47,20 +47,21 @@ namespace Aethoria.Monsters
         private const float DeathFadeTime = 0.5f;    // 마지막 장(물방울)이 옅어지는 시간
         // 흡입 모션(8장)은 앞 네 장이 손을 내미는 동작, 뒤 네 장이 손끝에 소용돌이가 휘도는 동작이다.
         private const int PullLoopFirstFrame = 4;
-        // 흡입 모션에서 내민 손끝(소용돌이 가운데)은 그림 기준점(아래 가운데)보다 앞쪽 1.31, 위 2.15유닛에 있다(443px 칸의 (393, 161)).
-        private static readonly Vector2 HandOffset = new Vector2(1.31f, 2.15f);
+        // 흡입 모션에서 내민 손끝(소용돌이 가운데)은 그림 기준점(아래 가운데)보다 앞쪽 1.36, 위 2.31유닛에 있다
+        // (2026-12-01 새 그림: 482x430 칸의 (413, 141), 182px = 1칸, VisualScale 곱함).
+        private static readonly Vector2 HandOffset = new Vector2(1.37f, 2.30f);
 
-        // 그림(916x564 칸, 240px = 1칸, 피벗 아래 가운데)은 소용돌이 몸통이 칸 한가운데에 오게 잘려 있다.
+        // 대기 그림(2026-12-01 새 그림: 370x506 칸, 215px = 1칸 → 키 2.35유닛, 피벗 아래 가운데 = 소용돌이 가운데).
         // 오브젝트째 키워서 키 약 3.4유닛(알리아스보다 조금 크게)으로 쓴다.
         public const float VisualScale = 1.45f;
-        private static readonly Vector2 CenterOffset = new Vector2(0f, 564f / 240f * VisualScale / 2f);
+        private static readonly Vector2 CenterOffset = new Vector2(0f, 506f / 215f * VisualScale / 2f);
         // 실제 몸통(소용돌이 폭, 몸 키)만 맞는 범위. 캔버스는 뻗은 창까지 담아 넓다.
         private static readonly Vector2 BodyHitSize = new Vector2(2.2f, 2.9f);
         public static Vector2 BodyColliderSize => BodyHitSize / VisualScale;
         public static Vector2 BodyColliderOffset => CenterOffset / VisualScale;
         private const float HoverLift = 0.2f;   // 캔버스 아래끝이 바닥보다 이만큼 위(몸통 아래가 Z 공격 높이 안에 들어온다)
         private const float FrameRate = 8f;
-        private const int DrillLoopFirstFrame = 3;   // 회전 시트 앞 세 장은 작게 시작하는 장면이라 뒤쪽만 반복한다
+        private const int DrillLoopFirstFrame = 0;   // 새 드릴 시트(2026-12-01)는 8장 모두 다 자란 드릴이라 전부 돌린다(예전 시트는 앞 세 장이 작게 시작하는 장면이었다)
 
         [Header("이동")]
         [SerializeField] private float moveSpeed = 2.6f;
@@ -335,6 +336,7 @@ namespace Aethoria.Monsters
         {
             animationTime += Time.deltaTime;
             AnimatePose();
+            UpdateDrillFx();
             if (body != null) body.linearVelocity = Vector2.zero; // 스킬 넉백 등이 떠 있는 몸을 밀어내지 않게
             spriteRenderer.color = Time.time < hurtUntil ? HurtColor
                 : casting ? Color.Lerp(BaseColor, CastColor, Mathf.PingPong(Time.time * 6f, 1f))
@@ -592,7 +594,7 @@ namespace Aethoria.Monsters
             DestroyEffect(lane);
 
             drilling = true;
-            PlayPose(drillLoopFrames, 0.3f, loops: true);
+            PlayPose(drillLoopFrames, 0.24f, loops: true);
             SfxPlayer.TryPlay(SfxPlayer.AquaDrillDash);
             float fromX = Center.x;
             float toX = dir > 0f ? arenaMaxX + drillTravelMargin : arenaMinX - drillTravelMargin;
@@ -673,6 +675,73 @@ namespace Aethoria.Monsters
             spriteRenderer.flipX = left;
             float angle = Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg;
             SetAngle(left ? angle - 180f : angle);
+        }
+
+        // ---- 드릴 회전 효과 ----
+        // 새 드릴 시트(2026-12-01)는 8장이 거의 같은 그림이라 프레임만 돌리면 그림이 미끄러지는 것처럼 보였다.
+        // 돌진하는 동안 원뿔(DrillCore) 모양을 따라 물살 고리들이 끝에서 뒤로 흘러가며(나선이 도는 착시), 뒤쪽으로 물보라 꼬리를 뿜는다.
+        private const int DrillRingCount = 6;
+        private const float DrillRingScroll = 2.6f;      // 고리가 끝→뒤로 흘러가는 속도(1초에 원뿔을 몇 번 지나는지)
+        private const float DrillSprayInterval = 0.045f;
+        private readonly List<SpriteRenderer> drillRings = new List<SpriteRenderer>();
+        private float drillFxTime;
+        private float drillSprayTimer;
+
+        private void UpdateDrillFx()
+        {
+            if (!drilling || effectsRoot == null)
+            {
+                if (drillRings.Count > 0 && drillRings[0] != null && drillRings[0].enabled)
+                    foreach (var r in drillRings) if (r != null) r.enabled = false;
+                return;
+            }
+
+            while (drillRings.Count < DrillRingCount)
+            {
+                var ring = Aethoria.Fx.FxUtil.MakeSprite("AquaDrillRing", Aethoria.Fx.FxUtil.RingSprite, Vector3.zero, Color.white,
+                    spriteRenderer.sortingOrder + 1, effectsRoot);
+                drillRings.Add(ring);
+            }
+
+            drillFxTime += Time.deltaTime;
+            Vector2 axis = DrillAxis;
+            Vector2 lift = transform.rotation * (Vector3.up * DrillTipLift);
+            Vector2 tip = Center + lift + axis * DrillCoreFront;
+            float length = DrillCoreFront + DrillCoreBack;
+            float angle = Mathf.Atan2(axis.y, axis.x) * Mathf.Rad2Deg;
+
+            for (int i = 0; i < drillRings.Count; i++)
+            {
+                var ring = drillRings[i];
+                if (ring == null) continue;
+                ring.enabled = true;
+                // u: 0 = 드릴 끝, 1 = 뒤 끝. 끝은 좁고 뒤로 갈수록 넓어진다.
+                float u = Mathf.Repeat(drillFxTime * DrillRingScroll + i / (float)DrillRingCount, 1f);
+                float radius = Mathf.Lerp(0.15f, DrillCoreRadius * 1.25f, u);
+                // 나선이 도는 느낌: 고리 지름이 조금씩 출렁이고, 가운데에서 가장 진하다.
+                float wobble = 1f + 0.12f * Mathf.Sin(drillFxTime * 28f + i * 1.7f);
+                ring.transform.position = tip - axis * (u * length);
+                ring.transform.rotation = Quaternion.Euler(0f, 0f, angle);
+                ring.transform.localScale = new Vector3(radius * 0.45f, radius * 2f * wobble, 1f);
+                float alpha = Mathf.Sin(u * Mathf.PI) * 0.75f;
+                ring.color = new Color(0.75f, 0.95f, 1f, alpha);
+            }
+
+            drillSprayTimer -= Time.deltaTime;
+            if (drillSprayTimer <= 0f)
+            {
+                drillSprayTimer = DrillSprayInterval;
+                Vector2 back = Center + lift - axis * DrillCoreBack;
+                float backAngle = angle + 180f;
+                Aethoria.Fx.FxUtil.Burst(back, new Aethoria.Fx.FxUtil.BurstSpec
+                {
+                    count = 7, lifeMin = 0.25f, lifeMax = 0.55f, speedMin = 2.5f, speedMax = 6f,
+                    sizeMin = 0.12f, sizeMax = 0.3f, sizeEnd = 0.3f, gravity = 0.6f, drag = 2.5f,
+                    arcStart = backAngle - 35f, arc = 70f, radius = DrillCoreRadius * 0.8f,
+                    colorA = new Color(0.85f, 0.97f, 1f, 0.9f), colorB = new Color(0.25f, 0.6f, 1f, 0.8f),
+                    texture = Aethoria.Fx.FxUtil.SoftCircle, sortingOrder = spriteRenderer.sortingOrder - 1,
+                });
+            }
         }
 
         // 드릴 끝이 향하는 방향(좌우를 뒤집었으면 그림의 오른쪽 반대).

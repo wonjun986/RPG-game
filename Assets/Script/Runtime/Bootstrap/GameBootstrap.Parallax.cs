@@ -84,10 +84,11 @@ namespace Aethoria.Bootstrap
                 Path = PlainsParallaxFolder + "plains_near", Scale = 0.62f, ScrollX = 0.6f, ScrollY = 0.6f, BottomAboveFloor = -0.7f,
                 SortingOrder = -12, Tint = new Color(0.92f, 0.94f, 0.92f),
             },
-            // 들꽃 흙길 띠(2048x656): 평평한 돌이 박힌 흙길 윗면이 위에서 약 130px.
+            // 들꽃 흙길 띠(2048x656): 평평한 돌이 박힌 흙길이 위에서 약 105~158px. 길 뒤쪽 가장자리(130px)를 바닥으로 삼으면
+            // 캐릭터가 길 뒤끝에 얹혀 떠 보여서, 길 앞쪽 절반(145px)을 밟게 한다.
             new ParallaxBackground.Layer
             {
-                Path = PlainsParallaxFolder + "plains_ground", ScrollX = 1f, ScrollY = 1f, BottomAboveFloor = -(656f - 130f) / 135f,
+                Path = PlainsParallaxFolder + "plains_ground", ScrollX = 1f, ScrollY = 1f, BottomAboveFloor = -(656f - 145f) / 135f,
                 SortingOrder = -9, ExtendBottom = true,
             },
         };

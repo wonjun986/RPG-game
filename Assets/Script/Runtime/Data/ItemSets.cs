@@ -45,7 +45,7 @@ namespace Aethoria.Data
             },
         };
 
-        // 보스 드랍으로만 모이는 세트: 악마의 목걸이(알리아스) + 황금 비늘 장화(황금 모래룡) + 심해 여왕의 반지(아쿠아).
+        // 보스 드랍으로만 모이는 세트: 악마의 목걸이(알리아스) + 황금 비늘 장화(고대의 황금룡) + 심해 여왕의 반지(아쿠아).
         public static readonly ItemSet AbyssLord = new ItemSet
         {
             id = "abyss_lord",
@@ -57,7 +57,68 @@ namespace Aethoria.Data
             },
         };
 
-        private static readonly ItemSet[] All = { VoidGothic, AbyssLord };
+        // 초반 메인 퀘스트 보상: 소리 없는 장화(슬라임 퇴치) + 가죽 조끼(슬라임킹) + 덧댄 바지(숲 기사 토벌). 처음 모으는 세트라 효과가 작다.
+        public static readonly ItemSet WandererHunter = new ItemSet
+        {
+            id = "wanderer_hunter",
+            name = "떠돌이 사냥꾼",
+            tiers = new[]
+            {
+                (2, new ItemStats { attack = 1f }),
+                (3, new ItemStats { critChance = 4f }),
+            },
+        };
+
+        // 어둠의 숲: 기사단의 검은 흉갑(비밀의 장소) + 강철 각반 + 철장화(일반 상자). 공격력 위주.
+        public static readonly ItemSet ForestKnight = new ItemSet
+        {
+            id = "forest_knight",
+            name = "숲의 기사단",
+            tiers = new[]
+            {
+                (2, new ItemStats { attack = 2f }),
+                (3, new ItemStats { critChance = 3f, critDamage = 20f }),
+            },
+        };
+
+        // 잊혀진 폐허: 왕조의 황금 낫(비밀의 장소) + 금사 비단 치마(정예 상자) + 태양 문장 목걸이(일반 상자). 스킬 위주.
+        public static readonly ItemSet DesertDynasty = new ItemSet
+        {
+            id = "desert_dynasty",
+            name = "사막의 왕조",
+            tiers = new[]
+            {
+                (2, new ItemStats { skillDamage = 8f }),
+                (3, new ItemStats { attack = 3f, critChance = 4f }),
+            },
+        };
+
+        // 푸른 바다: 산호 비늘 갑주 + 물결 조류의 치마 + 흑진주 목걸이 + 파도 소리 반지. 유일한 4부위 세트.
+        public static readonly ItemSet DeepTide = new ItemSet
+        {
+            id = "deep_tide",
+            name = "심해의 조류",
+            tiers = new[]
+            {
+                (2, new ItemStats { critChance = 4f }),
+                (3, new ItemStats { skillDamage = 10f }),
+                (4, new ItemStats { attack = 2f, critDamage = 30f }),
+            },
+        };
+
+        // 루나벨: 진홍의 달 낫(첫 처치) + 진홍 달빛 드레스 + 붉은 달 펜던트(이후 처치마다 확률).
+        public static readonly ItemSet CrimsonMoon = new ItemSet
+        {
+            id = "crimson_moon",
+            name = "진홍의 달",
+            tiers = new[]
+            {
+                (2, new ItemStats { skillDamage = 10f, critDamage = 15f }),
+                (3, new ItemStats { attack = 4f, critChance = 6f }),
+            },
+        };
+
+        private static readonly ItemSet[] All = { VoidGothic, AbyssLord, WandererHunter, ForestKnight, DesertDynasty, DeepTide, CrimsonMoon };
 
         public static ItemSet Find(string id)
         {

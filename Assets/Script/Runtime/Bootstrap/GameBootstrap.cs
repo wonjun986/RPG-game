@@ -18,7 +18,7 @@ namespace Aethoria.Bootstrap
         private const int MapWidth = 20;
         // 어둠의 숲 1·2 맵 폭(보스 맵은 MapWidth). 넓어진 만큼 기사도 3 → 5마리.
         private const int ForestWidth = 40;
-        private const int ForestKnightsPerStage = 5;
+        private const int ForestKnightsPerStage = 6; // 기사·가시덩굴 늑대를 번갈아(SpawnForestMobs)
         private const int MapHeight = 14;
         private const float WallThickness = 0.5f;
         private const int VillageStage = 0; // 게임 시작 시 진입하는 안전 지역. 몬스터 없이 포탈로 1스테이지에 들어간다.
@@ -133,7 +133,7 @@ namespace Aethoria.Bootstrap
         // 보스 기사 등장 연출을 이미 봤는지(세이브에 저장). 두 번째 만남부터는 등장 대사를 Esc로 건너뛸 수 있다.
         private static bool bossIntroSeen;
         private static bool lunabelIntroSeen;
-        // 황금 모래룡 등장 연출을 본 적 있는지(세이브에 저장). 본 뒤로는 Esc로 건너뛸 수 있다.
+        // 고대의 황금룡 등장 연출을 본 적 있는지(세이브에 저장). 본 뒤로는 Esc로 건너뛸 수 있다.
         private static bool sandDragonIntroSeen;
         private static bool seaChaseIntroSeen;
         // 아쿠아 2차전 등장 대사를 이번 실행에서 본 적 있는지. 쓰러져 다시 도전할 때 Esc로 건너뛸 수 있게 한다.
@@ -235,6 +235,8 @@ namespace Aethoria.Bootstrap
 
             // 기본 무기: 처음 시작하는 캐릭터든 이어하기든 항상 최소 1개는 가방에 갖고 있다(장착은 직접).
             EnsureDefaultWeapon(inventory);
+            // 메인 퀘스트 장비 보상이 생기기 전에 보고한 퀘스트가 있으면 빠진 장비를 채워 준다.
+            if (save != null) questManager.GrantMissedItemRewards();
             // 새로 시작하는 캐릭터는 회복 포션 몇 개를 들고 시작한다(이어하기는 저장된 개수 그대로).
             if (save == null) inventory.AddItem(ItemDatabase.Potion, StarterPotionCount);
 
@@ -421,6 +423,14 @@ namespace Aethoria.Bootstrap
             BuildStage(enteringForward: false, VillageSpawn.Isis);
         }
 
+        // 월드맵에서 "어둠의 숲"을 골랐을 때 호출된다. 항상 숲 1번째 맵부터 시작한다.
+        // EnterNextStage(currentStage++)를 쓰면 마을(0)이 아닌 곳(신전 -10, 엔스룸 -8)에서 열었을 때 엉뚱한 맵으로 갔다.
+        public static void EnterDarkForest()
+        {
+            currentStage = 1;
+            BuildStage(enteringForward: true);
+        }
+
         // 월드맵에서 "광활한 평야"를 골랐을 때 호출된다. 항상 평야 1번째 맵부터 시작한다.
         public static void EnterPlains()
         {
@@ -512,7 +522,7 @@ namespace Aethoria.Bootstrap
             ("광활한 평야 1", PlainsStage1),
             ("광활한 평야 보스 (슬라임)", PlainsStage3),
             ("잊혀진 폐허 1", RuinsStage1),
-            ("잊혀진 폐허 보스 (황금 모래룡)", RuinsStage3),
+            ("잊혀진 폐허 보스 (고대의 황금룡)", RuinsStage3),
             ("푸른 바다 1", BlueSeaStage1),
             ("푸른 바다 3 (붕괴)", BlueSeaStage3),
             ("푸른 바다 추격전", SeaChaseStage),
@@ -837,7 +847,7 @@ namespace Aethoria.Bootstrap
             {
                 // 기본 간격(2.5)은 맵이 좁아지니 기사 세 마리가 한데 뭉쳐 나와 피할 틈이 없었다.
                 // 서로 최소 4.5 떨어뜨려서 최소 한쪽은 지나갈 길이 남게 한다.
-                SpawnKnights(stageRoot.transform, yMin,
+                SpawnForestMobs(stageRoot.transform, yMin,
                     MonsterSpawner.PickSpawnXs(ForestKnightsPerStage, xMin, xMax, playerSpawnX, minSpacing: 4.5f));
             }
 

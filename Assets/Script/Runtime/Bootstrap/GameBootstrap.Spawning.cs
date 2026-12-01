@@ -76,8 +76,8 @@ namespace Aethoria.Bootstrap
         // 공격은 4/8 지점(5번 내려베기 장 시작)에 피해가 들어간다(MonsterAI.hitTiming 0.5).
         private const float KnightWalkFps = 12f;
         private const float KnightAttackDuration = 0.8f;
-        private const int SlimesPerStage = 4;
-        private const int ColossiPerStage = 3;
+        private const int SlimesPerStage = 5;   // 슬라임·이끼뿔 멧돼지를 번갈아(SpawnPlainsMobs)
+        private const int ColossiPerStage = 4;  // 콜로서스·황금 사막 전갈을 번갈아(SpawnRuinsMobs)
 
         private static void SpawnSlimes(Transform parent, int floorY, IEnumerable<float> xOffsets)
         {
@@ -125,11 +125,12 @@ namespace Aethoria.Bootstrap
             monster.AssignData(data);
             go.AddComponent<BossSlimeAI>();
 
-            bossHealthUI.Bind(monster, data.monsterName);
+            // 이름 자막(체력바 연결 시 뜬다)은 카메라가 슬라임을 클로즈업한 뒤에 띄운다(BossSlimeIntro).
+            go.AddComponent<BossSlimeIntro>().Initialize(player, () => bossHealthUI.Bind(monster, data.monsterName));
             monster.OnDied += _ => OpenBossExitPortal(PlainsPortalStyle);
         }
 
-        // 잊혀진 폐허의 필드 보스 황금 모래룡(황금 모래룡 애니메이션 스프라이트 시트, 8프레임). 마지막 폐허 맵 오른쪽 끝에서
+        // 잊혀진 폐허의 필드 보스 고대의 황금룡(고대의 황금룡 애니메이션 스프라이트 시트, 8프레임). 마지막 폐허 맵 오른쪽 끝에서
         // 천천히 다가오다 가까이 붙으면 대지 강타로 앞쪽 바닥을 내려찍는다(SandDragonAI).
         // 잡으면 맵 오른쪽 끝에 마을로 돌아가는 포탈이 열린다.
         private const string SandDragonWalkPath = "Art/Monsters/SandDragon/Walk";
@@ -377,7 +378,7 @@ namespace Aethoria.Bootstrap
         private static MonsterData BossSlimeData()
         {
             var data = ScriptableObject.CreateInstance<MonsterData>();
-            data.monsterName = "보스 슬라임";
+            data.monsterName = "슬라임킹";
             data.level = 6;
             // 몸통 접촉 약 11, 물대포(x1.5) 약 15.
             data.maxHp = 800f;
@@ -391,7 +392,7 @@ namespace Aethoria.Bootstrap
         private static MonsterData SandDragonData()
         {
             var data = ScriptableObject.CreateInstance<MonsterData>();
-            data.monsterName = "황금 모래룡";
+            data.monsterName = "고대의 황금룡";
             data.level = 11;
             // 대지 강타(x1.3) 약 19. 3장 순서(알리아스 다음)라 알리아스보다 조금 단단하다.
             data.maxHp = 2000f;
@@ -495,10 +496,15 @@ namespace Aethoria.Bootstrap
             ("기사", 170f),
             ("콜로서스", 300f),
             ("심해 정령", 380f),
-            ("보스 슬라임", 0f),
+            ("슬라임킹", 0f),
             ("알리아스", 0f),
-            ("황금 모래룡", 0f),
+            ("고대의 황금룡", 0f),
             ("루나벨", 0f),
+            // 2026-12-01 추가 일반 몹(GameBootstrap.NewMobs). 보스 뒤에 붙여 기존 번호(case 0~8)를 그대로 둔다.
+            ("이끼뿔 멧돼지", 160f),
+            ("가시덩굴 늑대", 165f),
+            ("황금 사막 전갈", 290f),
+            ("산호 갑각 게", 400f),
         };
 
         // 리듬 대결 상대를 만든다. 화면 밖 멀리에 보이지 않게, 움직이지 않게 세워 둔다(Monster.IsMinigameOpponent).
@@ -556,6 +562,10 @@ namespace Aethoria.Bootstrap
                     dragonWalk.ConfigureIdle(SandDragonWalkPath, 6f);
                     go.AddComponent<MonsterAttackSpriteAnimator>().Configure(SandDragonAttackPath, 1.2f);
                     break;
+                case 9: data = ConfigureMinigameMob(go, MossBoar); break;
+                case 10: data = ConfigureMinigameMob(go, ThornWolf); break;
+                case 11: data = ConfigureMinigameMob(go, GoldenScorpion); break;
+                case 12: data = ConfigureMinigameMob(go, CoralCrab); break;
                 default:
                     data = LunabelData();
                     var lunabelWalk = go.AddComponent<MonsterWalkSpriteAnimator>();
@@ -605,7 +615,7 @@ namespace Aethoria.Bootstrap
             });
         }
 
-        // 강화석 드랍: 일반 몬스터는 25% 확률로 1개, 보스(알리아스/보스 슬라임/모래룡/아쿠아/루나벨)는 항상 3개.
+        // 강화석 드랍: 일반 몬스터는 25% 확률로 1개, 보스(알리아스/슬라임킹/모래룡/아쿠아/루나벨)는 항상 3개.
         private const float EnhanceStoneDropChance = 0.25f;
         private const int BossEnhanceStoneDrop = 3;
         private const int StarterPotionCount = 3;
@@ -634,7 +644,7 @@ namespace Aethoria.Bootstrap
             }
         }
 
-        // 보스 전용 장비: 보스 슬라임/황금 모래룡/아쿠아는 30% 확률, 루나벨은 처음 잡을 때 확정으로 준다.
+        // 보스 전용 장비: 슬라임킹/고대의 황금룡/아쿠아는 30% 확률, 루나벨은 처음 잡을 때 확정으로 준다.
         // 이미 가진 장비는 다시 주지 않는다(장비는 여러 개 가져도 쓸모가 없다). 알리아스의 악마의 목걸이는 TryDropDevilNecklace.
         // 표시용 목록(Bestiary.cs)도 함께 맞춰 둔다.
         private const float BossEquipmentDropChance = 0.3f;
@@ -646,12 +656,27 @@ namespace Aethoria.Bootstrap
             if (monster.GetComponent<BossSlimeAI>() != null) item = ItemDatabase.SlimeKingRing;
             else if (monster.GetComponent<SandDragonAI>() != null) item = ItemDatabase.GoldenScaleBoots;
             else if (monster.GetComponent<AquaAI>() != null) item = ItemDatabase.AbyssQueenRing;
-            else if (monster.GetComponent<FinalBossAI>() != null) { item = ItemDatabase.CrimsonMoonScythe; chance = 1f; }
+            else if (monster.GetComponent<FinalBossAI>() != null) { item = PickLunabelDrop(ref chance); }
             if (item == null) return;
 
             var inventory = player.GetComponent<Inventory>();
             if (inventory.GetCount(item.id) > 0 || Random.value >= chance) return;
             inventory.AddItem(item);
+        }
+
+        // 루나벨: 처음 잡으면 진홍의 달 낫을 확정으로 주고, 그 뒤로는 진홍의 달 세트의 남은 조각(드레스·펜던트) 중 하나를 30% 확률로 준다.
+        private static ItemData PickLunabelDrop(ref float chance)
+        {
+            var inventory = player.GetComponent<Inventory>();
+            if (inventory.GetCount(ItemDatabase.CrimsonMoonScythe.id) == 0)
+            {
+                chance = 1f;
+                return ItemDatabase.CrimsonMoonScythe;
+            }
+            var missing = new List<ItemData>();
+            foreach (var piece in new[] { ItemDatabase.CrimsonMoonDress, ItemDatabase.BloodMoonPendant })
+                if (inventory.GetCount(piece.id) == 0) missing.Add(piece);
+            return missing.Count > 0 ? missing[Random.Range(0, missing.Count)] : null;
         }
 
         // 보스 기사를 잡으면 30% 확률로 악마의 목걸이(장식)를 준다.

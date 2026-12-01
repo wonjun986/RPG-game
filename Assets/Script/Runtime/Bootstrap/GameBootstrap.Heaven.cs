@@ -47,7 +47,7 @@ namespace Aethoria.Bootstrap
 
             var backPortal = SpawnPortal(stageRoot.transform, xMin + 0.5f, yMin, backward: true, framed: EnsroomPortalStyle);
             // 천상의 신전처럼 월드맵을 띄운다. 취소하면 포탈이 다시 발동하도록 풀어준다.
-            backPortal.SetCustomTrigger(() => worldMapUI.Show(backPortal));
+            backPortal.SetCustomTrigger(() => worldMapUI.Show(backPortal, "엔스룸 마을"));
 
             SpawnLily(stageRoot.transform, yMin);
 
@@ -442,7 +442,7 @@ namespace Aethoria.Bootstrap
 
             // 왼쪽 끝 포탈은 마을 출구처럼 월드맵을 띄운다. 취소하면 포탈이 다시 발동하도록 풀어준다.
             var backPortal = SpawnPortal(stageRoot.transform, xMin + 0.5f, yMin, backward: true, framed: HeavenPortalStyle);
-            backPortal.SetCustomTrigger(() => worldMapUI.Show(backPortal));
+            backPortal.SetCustomTrigger(() => worldMapUI.Show(backPortal, "천상의 신전"));
 
             SpawnSanctuaryBuilding(stageRoot.transform, yMin);
             SpawnTempleFloatingIslands(stageRoot.transform, yMin);

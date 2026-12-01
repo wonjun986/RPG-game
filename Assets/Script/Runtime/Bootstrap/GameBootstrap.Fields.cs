@@ -41,14 +41,14 @@ namespace Aethoria.Bootstrap
             bool isFirstPlains = plainsIndex <= 1;
             bool isLastPlains = plainsIndex >= TotalPlainsStages;
 
-            // 보스 맵(마지막 평야)에는 보스 슬라임만 나오고 일반 슬라임은 나오지 않는다.
+            // 보스 맵(마지막 평야)에는 슬라임킹만 나오고 일반 슬라임은 나오지 않는다.
             if (isLastPlains)
             {
                 SpawnBossSlime(stageRoot.transform, yMin);
             }
             else
             {
-                SpawnSlimes(stageRoot.transform, yMin, MonsterSpawner.PickSpawnXs(SlimesPerStage, xMin, xMax, playerSpawnX));
+                SpawnPlainsMobs(stageRoot.transform, yMin, MonsterSpawner.PickSpawnXs(SlimesPerStage, xMin, xMax, playerSpawnX));
             }
 
             var backPortal = SpawnPortal(stageRoot.transform, xMin + 0.5f, yMin, backward: true, framed: PlainsPortalStyle);
@@ -301,7 +301,7 @@ namespace Aethoria.Bootstrap
 
             SpawnRuinsPlatforms(stageRoot.transform, yMin, ruinsIndex);
             SpawnRuinsSecrets(stageRoot.transform, yMin, ruinsIndex);
-            // 보스 맵(마지막 폐허)에는 황금 모래룡만 나오고 콜로서스는 나오지 않는다(평야의 보스 슬라임과 같은 방식).
+            // 보스 맵(마지막 폐허)에는 고대의 황금룡만 나오고 콜로서스는 나오지 않는다(평야의 슬라임킹과 같은 방식).
             SandDragonIntroCutscene sandDragonIntro = null;
             if (isLastRuins)
             {
@@ -309,7 +309,7 @@ namespace Aethoria.Bootstrap
             }
             else
             {
-                SpawnColossi(stageRoot.transform, x => yMin + TerrainHeightAt(terrain, x),
+                SpawnRuinsMobs(stageRoot.transform, x => yMin + TerrainHeightAt(terrain, x),
                     MonsterSpawner.PickSpawnXs(ColossiPerStage, xMin, xMax, playerSpawnX, minSpacing: 3.5f));
             }
 
@@ -382,16 +382,23 @@ namespace Aethoria.Bootstrap
                     break;
                 default:
                     // 마당 2(모래룡 보스 맵): 탑이 솟은 성문 섬과 밧줄 다리 섬이 번갈아 나오는 높낮이 큰 코스.
-                    // 커다란 모래룡과 땅에서 싸우도록 공중 발판은 줄였다(윗길 디딤돌과 모래룡 자리의 기둥 섬은 뺐다).
-                    // 대신 보스 구역(x 6~19)에는 모래룡(몸통 높이 약 4.4)을 넘어 반대편으로 건너갈 수 있게, 양쪽 디딤돌과
-                    // 모래룡 머리 위를 가로지르는 긴 공중 다리(높이 5.7, 폭 약 4)를 깐다. 인접 발판 높이 차는 2단 점프(약 3.2) 안.
+                    // 모래룡(몸통 높이 약 4.4)을 넘어 반대편으로 건너갈 수 있게 양쪽 디딤돌과 머리 위 긴 공중 다리를 깐다.
+                    // 예전에는 높은 다리가 오른쪽 끝(x 13.6) 하나뿐이라, 다른 곳에서는 넘어가려면 무조건 맞아야 했다 — 아래 윗길 참고.
+                    // 인접 발판 높이 차는 2단 점프(약 3.2) 안.
                     SpawnPlatform(parent, "ruin_pillar_1", -15.2f, floorY + 1.3f, 152, RuinsPropFolder);
                     SpawnPlatform(parent, "ruin_mound_1", -10.6f, floorY + 2.8f, 69, RuinsPropFolder);
                     SpawnPlatform(parent, "ruin_rock_2", -6.4f, floorY + 4.3f, 58, RuinsPropFolder);
                     SpawnPlatform(parent, "ruin_gate_high", -1.6f, floorY + 2.0f, 222, RuinsPropFolder);
                     SpawnPlatform(parent, "ruin_rope", 4.2f, floorY + 3.4f, 95, RuinsPropFolder);
-                    SpawnPlatform(parent, "ruin_mound_2", 8.6f, floorY + 4.8f, 32, RuinsPropFolder);
                     SpawnPlatform(parent, "ruin_slab_1", 12.6f, floorY + 3.2f, 7, RuinsPropFolder);
+                    // 윗길(2026-12-01): 황금룡(몸통 판정 폭 6 · 높이 4.4)이 맵 어디에 있든 머리 위로 넘어갈 수 있게, 높이 5.6~6.3에
+                    // 긴 공중 다리(폭 약 4)를 맵 끝에서 끝까지 이어 깐다(다리 사이 틈 0.8~2, 오른쪽 끝은 원래 있던 긴 다리).
+                    // 아래 발판(-10.6 · -6.4 · 4.2 · 6.2)에서 2단 점프(3.2) 안에 오른다. 새 다리와 겹치던 8.6의 작은 돌섬은 뺐다.
+                    SpawnPlatform(parent, "ruin_bridge_long", -14.0f, floorY + 5.8f, 110, RuinsPropFolder);
+                    SpawnPlatform(parent, "ruin_bridge_long", -8.5f, floorY + 5.8f, 110, RuinsPropFolder);
+                    SpawnPlatform(parent, "ruin_bridge_long", -3.0f, floorY + 6.3f, 110, RuinsPropFolder);
+                    SpawnPlatform(parent, "ruin_bridge_long", 1.8f, floorY + 5.8f, 110, RuinsPropFolder);
+                    SpawnPlatform(parent, "ruin_bridge_long", 7.6f, floorY + 5.6f, 110, RuinsPropFolder);
                     SpawnPlatform(parent, "ruin_rock_1", 6.2f, floorY + 2.4f, 20, RuinsPropFolder);
                     SpawnPlatform(parent, "ruin_bridge_long", 13.6f, floorY + 5.7f, 110, RuinsPropFolder);
                     SpawnPlatform(parent, "ruin_rock_2", 17.6f, floorY + 3.8f, 58, RuinsPropFolder);
@@ -406,7 +413,7 @@ namespace Aethoria.Bootstrap
         private const int BrokenSeaSpawnMaxX = -4;
         private const string BlueSeaPropFolder = "Art/Props/Sea/";
         private const string SeaChasePropFolder = "Art/Props/SeaChase/";
-        private const int SeaSpiritsPerStage = 3;
+        private const int SeaSpiritsPerStage = 4; // 심해 정령·산호 갑각 게를 번갈아(SpawnSeaMobs)
 
         private static void BuildBlueSea(int seaIndex, bool enteringForward)
         {
@@ -427,7 +434,7 @@ namespace Aethoria.Bootstrap
             if (isLastSea) collapsePieces = SpawnBrokenSeaGround(stageRoot.transform, xMin, xMax, yMin);
             SpawnBlueSeaPlatforms(stageRoot.transform, yMin, seaIndex);
             SpawnSeaSecrets(stageRoot.transform, yMin, seaIndex);
-            SpawnSeaSpirits(stageRoot.transform, yMin,
+            SpawnSeaMobs(stageRoot.transform, yMin,
                 MonsterSpawner.PickSpawnXs(SeaSpiritsPerStage, xMin, isLastSea ? BrokenSeaSpawnMaxX : xMax, playerSpawnX, minSpacing: 4f));
 
             var backPortal = SpawnPortal(stageRoot.transform, xMin + 0.5f, yMin, backward: true, framed: SeaPortalStyle);

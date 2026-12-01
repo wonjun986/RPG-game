@@ -4,7 +4,7 @@ using Aethoria.Combat;
 
 namespace Aethoria.Monsters
 {
-    // 보스 슬라임이 쏘는 물대포. 옆으로 곧게 날아가다가 플레이어에게 맞으면 피해를 주고 사라진다.
+    // 슬라임킹이 쏘는 물대포. 옆으로 곧게 날아가다가 플레이어에게 맞으면 피해를 주고 사라진다.
     // 사거리를 다 날아가도 사라진다. 그림은 FlipbookSpriteEffect(2프레임 반복)가 그린다.
     public class SlimeWaterBall : MonoBehaviour
     {

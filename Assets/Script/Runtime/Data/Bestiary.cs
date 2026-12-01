@@ -52,6 +52,7 @@ namespace Aethoria.Data
         private static readonly BestiaryDrop[] LunabelDrops =
         {
             new BestiaryDrop("enhance_stone", "×3"), new BestiaryDrop("crimson_moon_scythe", "첫 처치"),
+            new BestiaryDrop("crimson_moon_dress", "30%"), new BestiaryDrop("blood_moon_pendant", "30%"),
         };
 
         public static readonly BestiaryEntry[] Entries =
@@ -76,12 +77,21 @@ namespace Aethoria.Data
             },
             new BestiaryEntry
             {
-                key = "보스 슬라임", kind = "슬라임 · 우두머리", size = "거대", habitat = "광활한 평야 끝", danger = 3,
+                key = "이끼뿔 멧돼지", kind = "짐승", size = "보통", habitat = "광활한 평야", danger = 2,
+                portraitPath = "Art/Monsters/Boar/Walk", drops = NormalDrops,
+                description = "등에 이끼랑 들꽃이 자라는 멧돼지야. 얌전히 풀 뜯다가도 눈이 마주치면 고개를 푹 숙이고 돌진해! " +
+                              "엄니가 돌처럼 단단하니까 머리를 낮추는 게 보이면 옆으로 비켜 줘.",
+                secretKills = 10,
+                secret = "저 등에 핀 들꽃, 평야에서는 멧돼지 등에서만 자라는 꽃이래. 씨앗을 멀리멀리 옮겨 주는 대신 꽃이 등을 따뜻하게 덮어 준대. 서로 돕고 사는 거지!",
+            },
+            new BestiaryEntry
+            {
+                key = "슬라임킹", kind = "슬라임 · 우두머리", size = "거대", habitat = "광활한 평야 끝", danger = 3,
                 portraitPath = "Art/Monsters/BossSlime/Walk", drops = BossSlimeDrops,
                 description = "슬라임들이 잔뜩 뭉쳐서 생긴 평야의 왕! 왕관 같은 건 없지만 덩치만큼은 진짜 왕이야. " +
                               "물방울을 뿅뿅 쏘아 대니까 옷 젖지 않게 조심해.",
                 secretKills = 3,
-                secret = "보스 슬라임 몸속엔 옛날 평야 사람들이 잃어버린 물건들이 둥둥 떠 있대. 반지, 단추, 그리고... 누군가의 연애편지까지! 꺼내 보고 싶지 않아?",
+                secret = "슬라임킹 몸속엔 옛날 평야 사람들이 잃어버린 물건들이 둥둥 떠 있대. 반지, 단추, 그리고... 누군가의 연애편지까지! 꺼내 보고 싶지 않아?",
             },
             new BestiaryEntry
             {
@@ -91,6 +101,15 @@ namespace Aethoria.Data
                               "셋이 몰려다니니까 발판 위로 폴짝 피해 다니는 게 요령이래.",
                 secretKills = 10,
                 secret = "저 기사들, 원래는 이 땅을 지키던 진짜 기사였대. 붉은 달이 뜬 밤 언덕으로 갔다가... 갑옷만 돌아온 거래. 이시스 언니한테는 이 얘기 하지 마. 알았지?",
+            },
+            new BestiaryEntry
+            {
+                key = "가시덩굴 늑대", kind = "저주받은 짐승", size = "보통", habitat = "어둠의 숲", danger = 2,
+                portraitPath = "Art/Monsters/Wolf/Walk", drops = NormalDrops,
+                description = "몸을 뚫고 가시덩굴이 자란 검은 늑대야. 엄청 빨라서 눈 깜짝할 새 덮쳐 와. " +
+                              "체력은 약한 편이니까 달려들기 전에 먼저 베어 버리는 게 좋아.",
+                secretKills = 10,
+                secret = "숲 사람들 말로는 원래 이 늑대들이 기사들과 같이 숲을 지키던 사냥개였대. 붉은 달빛을 받고 가시가 돋아난 뒤로는 주인도 못 알아본대... 불쌍해.",
             },
             new BestiaryEntry
             {
@@ -112,12 +131,21 @@ namespace Aethoria.Data
             },
             new BestiaryEntry
             {
-                key = "황금 모래룡", kind = "용 · 우두머리", size = "거대", habitat = "잊혀진 폐허 가장 안쪽", danger = 4,
+                key = "황금 사막 전갈", kind = "갑각 벌레", size = "보통", habitat = "잊혀진 폐허", danger = 3,
+                portraitPath = "Art/Monsters/Scorpion/Walk", drops = NormalDrops,
+                description = "황금 껍데기에 청록 보석이 박힌 커다란 전갈이야. 꼬리를 뒤로 젖히면 곧 찌르기가 날아오니까 조심! " +
+                              "껍데기가 단단해서 기술로 한 번에 몰아치는 게 좋대.",
+                secretKills = 10,
+                secret = "껍데기에 새겨진 태양 무늬, 사막 왕조 사제들이 일부러 새겨 넣은 거래. 왕조의 보물 창고를 지키라고 길렀던 전갈의 후손이라나? 그럼 저 보석도 진짜일까...?",
+            },
+            new BestiaryEntry
+            {
+                key = "고대의 황금룡", kind = "용 · 우두머리", size = "거대", habitat = "잊혀진 폐허 가장 안쪽", danger = 4,
                 portraitPath = "Art/Monsters/SandDragon/Walk", drops = SandDragonDrops,
                 description = "폐허 가장 안쪽 모래 속에 사는 황금빛 용이야! 비늘이 전부 금이라는 소문이 있어서 보물 사냥꾼들이 몰려갔다가... " +
                               "다들 모래투성이가 돼서 울면서 돌아왔대. 모래 물결을 타고 스르륵 다가오니까 발밑 조심!",
                 secretKills = 3,
-                secret = "콜로서스 등에 새겨진 '이 문을 지나는 자에게 평안을', 그 문 너머에 살던 게 바로 모래룡이래. 폐허가 아직 왕국이던 시절의 수호룡! " +
+                secret = "콜로서스 등에 새겨진 '이 문을 지나는 자에게 평안을', 그 문 너머에 살던 게 바로 고대의 황금룡이래. 폐허가 아직 왕국이던 시절의 수호룡! " +
                          "백성들이 다 떠난 뒤에도 혼자 남아서 문을 지킨 거야. ...조금 외로웠을지도 몰라.",
             },
             new BestiaryEntry
@@ -128,6 +156,15 @@ namespace Aethoria.Data
                               "요즘 바다가 거칠어진 게 얘네가 화가 나서래.",
                 secretKills = 10,
                 secret = "물속 폐허에서 들린다는 노랫소리, 사실 심해 정령들이 부르는 자장가래. 잠들지 못하는 옛 도시 사람들을 재워 주려고. ...나도 한 번만 들어 보고 싶다.",
+            },
+            new BestiaryEntry
+            {
+                key = "산호 갑각 게", kind = "갑각류", size = "보통", habitat = "푸른 바다", danger = 3,
+                portraitPath = "Art/Monsters/Crab/Walk", drops = NormalDrops,
+                description = "등딱지에 붉은 산호를 투구처럼 얹은 큰 게야. 느릿느릿하지만 정말 단단해! " +
+                              "큰 집게를 번쩍 드는 게 보이면 내려찍기가 오니까 뒤로 물러서.",
+                secretKills = 10,
+                secret = "등딱지에 박힌 진주는 게가 직접 주워다 붙인 거래. 많이 붙일수록 바닷속에서 인기가 많대! ...그러니까 진주를 떼 가면 엄청 화낼 거야.",
             },
             new BestiaryEntry
             {
@@ -157,6 +194,8 @@ namespace Aethoria.Data
         private static readonly Dictionary<string, string> RenamedKeys = new()
         {
             { "보스 기사", "알리아스" },
+            { "보스 슬라임", "슬라임킹" },
+            { "황금 모래룡", "고대의 황금룡" },
         };
 
         // 관리자 모드(AdminUI): 처치 기록과 상관없이 모든 칸과 비밀 메모를 보여 준다. 저장되는 처치 수는 건드리지 않는다.

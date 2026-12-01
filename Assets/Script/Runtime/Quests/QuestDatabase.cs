@@ -4,7 +4,7 @@ namespace Aethoria.Quests
     // (WorldMapUI의 RequiredQuests). 루나벨에게 패배하고 숲에서 깨어난 네크로시아가 힘을 되찾아 가며 붉은 달의 정체를 쫓고,
     // 천상의 무녀 이리아를 만나 절망의 언덕의 루나벨과 결판을 낸다.
     // 이야기 순서: 광활한 평야 → (엔스룸 마을) → 어둠의 숲 → 잊혀진 폐허 → 천상의 신전 → 푸른 바다 → 절망의 언덕.
-    // 순서: 0 슬라임, 1 보스 슬라임, 2 기사, 3 알리아스, 4 콜로서스, 5 황금 모래룡, 6 이리아 찾기, 7 심해 정령, 8 아쿠아, 9 루나벨.
+    // 순서: 0 슬라임, 1 슬라임킹, 2 기사, 3 알리아스, 4 콜로서스, 5 고대의 황금룡, 6 이리아 찾기, 7 심해 정령, 8 아쿠아, 9 루나벨.
     // 세이브 버전 3에서 천상(이리아)을 바다보다 앞으로 옮겼다 — 예전 세이브의 번호는 SaveSystem.Load에서 옮겨 준다.
     // targetMonsterName은 GameBootstrap에서 정한 몬스터 이름과 같아야 한다.
     public static class QuestDatabase
@@ -25,6 +25,7 @@ namespace Aethoria.Quests
                     requiredCount = 5,
                     location = "광활한 평야",
                     expReward = 80,
+                    itemRewardId = "hunter_boots",
                     offerStory = new[]
                     {
                         Npc("힘을 되찾으시려면 우선 가벼운 상대부터 시작하는 게 좋겠어요."),
@@ -42,18 +43,19 @@ namespace Aethoria.Quests
                 new QuestData
                 {
                     chapter = "1장 깨어난 사신",
-                    title = "평야의 왕 보스 슬라임",
-                    targetMonsterName = "보스 슬라임",
+                    title = "평야의 왕 슬라임킹",
+                    targetMonsterName = "슬라임킹",
                     requiredCount = 1,
                     location = "광활한 평야 끝",
                     expReward = 250,
+                    itemRewardId = "hunter_vest",
                     offerStory = new[]
                     {
                         Npc("그런데 평야 끝에서 왕관을 쓴 커다란 슬라임을 봤다는 소문이 있어요."),
                         Me("왕관이라... 슬라임 주제에."),
                         Npc("붉은 달이 뜬 뒤로 저런 녀석들이 자꾸 커지고 있대요. 물대포를 쏜다니 조심하세요!"),
                     },
-                    offerLine = "평야 끝의 보스 슬라임을 쓰러뜨려 주세요.",
+                    offerLine = "평야 끝의 슬라임킹을 쓰러뜨려 주세요.",
                     completeStory = new[]
                     {
                         Me("붉은 달의 기운이 저 녀석까지 부풀렸던 건가."),
@@ -72,6 +74,7 @@ namespace Aethoria.Quests
                     requiredCount = 5,
                     location = "어둠의 숲",
                     expReward = 150,
+                    itemRewardId = "hunter_pants",
                     offerStory = new[]
                     {
                         Npc("네크로시아 님이 깨어나신 그 숲... 요즘은 갑옷 입은 기사들이 길을 막고 있대요."),
@@ -139,17 +142,17 @@ namespace Aethoria.Quests
                 {
                     chapter = "3장 잊혀진 폐허",
                     title = "폐허의 수호룡",
-                    targetMonsterName = "황금 모래룡",
+                    targetMonsterName = "고대의 황금룡",
                     requiredCount = 1,
                     location = "잊혀진 폐허 가장 깊은 곳",
                     expReward = 600,
                     offerStory = new[]
                     {
-                        Npc("폐허 가장 깊은 곳의 문 앞에서 황금빛 모래룡이 깨어났대요. 오래된 기록을 지키는 수호룡이라나 봐요."),
+                        Npc("폐허 가장 깊은 곳의 문 앞에서 고대의 황금룡이 깨어났대요. 오래된 기록을 지키는 수호룡이라나 봐요."),
                         Me("그 문 너머에 기록이 있다면, 비켜 달라고 할 수밖에."),
                         Npc("모래 폭풍을 일으키고 땅을 내려찍는대요. 정말, 정말 조심하셔야 해요!"),
                     },
-                    offerLine = "황금 모래룡을 쓰러뜨리고 폐허의 기록을 확인해 주세요.",
+                    offerLine = "고대의 황금룡을 쓰러뜨리고 폐허의 기록을 확인해 주세요.",
                     completeStory = new[]
                     {
                         Me("기록에는 붉은 달이 처음 뜬 밤이 적혀 있었다. 그리고 마지막 장에 한 줄 — '달을 꺾을 길은 구름 위 무녀가 안다.'"),

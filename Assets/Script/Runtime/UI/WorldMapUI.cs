@@ -111,7 +111,7 @@ namespace Aethoria.UI
 
             // 지도(UI/WorldMap/All_Area_Map, 1672x941)에는 글자가 없고 지역마다 길 위에 빛나는 표시점이 그려져 있다.
             // 노드는 그 표시점(그림 픽셀)을 가운데로 잡고, 지역 이름은 그 아래에 코드로 쓴다. 마을 = 취소하고 그대로 있기.
-            // RequiredQuests는 QuestDatabase 순서(0 슬라임, 1 보스 슬라임, 2 기사, 3 보스 기사, 4 콜로서스, 5 황금 모래룡,
+            // RequiredQuests는 QuestDatabase 순서(0 슬라임, 1 슬라임킹, 2 기사, 3 보스 기사, 4 콜로서스, 5 고대의 황금룡,
             // 6 이리아 찾기, 7 심해 정령, 8 아쿠아, 9 루나벨)에서 "그 지역을 소개하는 퀘스트의 번호" — 앞 퀘스트를 보고해야 열린다.
             // 이야기 순서: 평야 → 엔스룸 마을 → 어둠의 숲 → 잊혀진 폐허 → 천상의 신전 → 푸른 바다 → 절망의 언덕.
             nodes = new[]
@@ -693,10 +693,13 @@ namespace Aethoria.UI
             text.text = label;
         }
 
-        public void Show(Portal portal)
+        // startRegion: 커서를 처음 세울 지역 이름. 엔스룸 마을·천상의 신전의 포탈에서 열면 그 지역에서 시작해야
+        // 방향키가 그 자리 기준으로 길을 따라간다(예전엔 항상 "마을"에서 시작해서 엉뚱한 지역으로 걸어갔다).
+        public void Show(Portal portal, string startRegion = null)
         {
             sourcePortal = portal;
-            currentIndex = 0;
+            currentIndex = startRegion != null ? Mathf.Max(0, NodeIndex(startRegion)) : 0;
+            openedAwayFromVillage = currentIndex != 0;
             CloseInfo();
             panel.SetActive(true);
             ResetZoom();
@@ -896,7 +899,7 @@ namespace Aethoria.UI
 
             if (node == villageNode)
             {
-                ShowExitConfirm();
+                ShowExitConfirm(travelToVillage: true);
                 return;
             }
 
@@ -905,9 +908,21 @@ namespace Aethoria.UI
         }
 
         // 마을 칸을 고르거나 Esc를 누르면 뜨는 확인 창(공통 선택 팝업). 실수로 지도를 닫는 걸 막는다.
-        private void ShowExitConfirm()
+        // 노아의 마을 출구에서 열었으면 둘 다 "지도를 닫고 마을에 남기"다. 엔스룸·신전에서 열었으면 마을 칸은 실제로 마을로 가고,
+        // Esc는 지도만 닫고 그 자리에 남는다.
+        private bool openedAwayFromVillage;
+
+        private void ShowExitConfirm(bool travelToVillage = false)
         {
-            ChoicePopup.Ask("마을로 이동하시겠습니까?", HandleCancel);
+            if (openedAwayFromVillage && travelToVillage) ChoicePopup.Ask("마을로 이동하시겠습니까?", HandleReturnToVillage);
+            else if (openedAwayFromVillage) ChoicePopup.Ask("지도를 닫으시겠습니까?", HandleCancel);
+            else ChoicePopup.Ask("마을로 이동하시겠습니까?", HandleCancel);
+        }
+
+        private void HandleReturnToVillage()
+        {
+            Hide();
+            GameBootstrap.ReturnToVillage();
         }
 
         private void ShowAlert(string message)
@@ -935,7 +950,7 @@ namespace Aethoria.UI
         private void HandleEnterDarkForest()
         {
             Hide();
-            GameBootstrap.EnterNextStage();
+            GameBootstrap.EnterDarkForest();
         }
 
         private void HandleEnterPlains()

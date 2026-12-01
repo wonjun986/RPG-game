@@ -316,7 +316,7 @@ namespace Aethoria.Stages
                 {
                     var finished = quests.TurnIn();
                     var next = quests.Current;
-                    string reward = $"{finished.completeLine}\n<color=#7A4A12>경험치 +{finished.expReward}</color>";
+                    string reward = $"{finished.completeLine}\n<color=#7A4A12>경험치 +{finished.expReward}{finished.ItemRewardSuffix}</color>";
                     if (next != null && quests.Status == QuestStatus.Available && next.giverNpc == QuestData.Iria)
                     {
                         // 보상 안내를 한 장 보여 준 뒤 [Z]로 다음 의뢰 이야기로 넘어간다.
@@ -333,7 +333,7 @@ namespace Aethoria.Stages
                 PlayStory(quest.offerStory, () =>
                 {
                     state = TalkState.QuestOffer;
-                    ShowIria($"{quest.offerLine}\n<color=#7A4A12>보상: 경험치 {quest.expReward}</color>   [Z] 수락   [X] 거절");
+                    ShowIria($"{quest.offerLine}\n<color=#7A4A12>보상: 경험치 {quest.expReward}{quest.ItemRewardSuffix}</color>   [Z] 수락   [X] 거절");
                 });
             }
             else

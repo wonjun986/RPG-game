@@ -5,7 +5,7 @@ using Aethoria.Monsters;
 
 namespace Aethoria.Stages
 {
-    // 황금 모래룡 사망 연출. 체력이 0이 되면 하던 패턴을 모두 끊고, 마지막으로 포효한 뒤(SandDragonAI.DeathRoar)
+    // 고대의 황금룡 사망 연출. 체력이 0이 되면 하던 패턴을 모두 끊고, 마지막으로 포효한 뒤(SandDragonAI.DeathRoar)
     // 모래 속에 쓰러지는 모션(Art/Monsters/SandDragon/Die 8프레임, 모래 드래곤의 최후의 붕괴)을 한 번 재생한다.
     // 쓰러진 모습으로 잠깐 멈췄다가 서서히 사라지고, 그다음 onFinished(출구 포탈)를 부른 뒤 모래룡을 지운다.
     // 보상(경험치/골드/드랍/퀘스트)은 쓰러진 순간 Monster.OnDied/AnyDied로 이미 처리된다.

@@ -59,6 +59,53 @@ namespace Aethoria.Monsters
             knockbackWeight = 1f / (1f + extraHalfWidth * 3f);
 
             monster.OnDamaged += HandleDamaged;
+
+            ownCollider = box;
+            if (target != null)
+            {
+                foreach (var c in target.GetComponents<Collider2D>())
+                {
+                    if (!c.isTrigger) { playerCollider = c; break; }
+                }
+            }
+        }
+
+        // 몬스터마다 다른 움직임(빠른 늑대, 느린 게 등). AddComponent 직후에 부른다. 0 이하로 넘긴 값은 기본값을 그대로 둔다.
+        // newContactRange: 공격을 시작하는 중심 거리. 머리·집게가 몸 앞으로 길게 뻗은 몬스터는 그림의 앞 끝에 맞춰 넓힌다
+        // (기본 계산은 기사 기준이라, 늑대·멧돼지처럼 긴 몸은 그림이 닿아 보여도 공격하지 않았다).
+        public void Configure(float newMoveSpeed, float newAttackInterval = 0f, float newHitTiming = 0f, float newContactRange = 0f)
+        {
+            if (newMoveSpeed > 0f) moveSpeed = newMoveSpeed;
+            if (newAttackInterval > 0f) attackInterval = newAttackInterval;
+            if (newHitTiming > 0f) hitTiming = Mathf.Clamp01(newHitTiming);
+            if (newContactRange > 0f) contactRange = newContactRange;
+        }
+
+        // ---- 머리 위에 올라서지 못하게 ----
+        // 플레이어가 몬스터 위로 떨어지면(발이 몬스터 윗면 근처) 둘 사이 충돌을 꺼서 그대로 통과해 바닥에 내려오게 하고,
+        // 옆으로 완전히 벗어나면 다시 켠다. 예전에는 넓고 낮은 몬스터(멧돼지·게 등) 등에 올라타 버렸다.
+        private Collider2D ownCollider;
+        private Collider2D playerCollider;
+        private bool ignoringPlayer;
+
+        private void GuardAgainstStandingOn()
+        {
+            if (ownCollider == null || playerCollider == null) return;
+            Bounds m = ownCollider.bounds, p = playerCollider.bounds;
+            bool overlapX = p.max.x > m.min.x && p.min.x < m.max.x;
+            if (!ignoringPlayer)
+            {
+                if (overlapX && p.min.y >= m.max.y - 0.25f)
+                {
+                    Physics2D.IgnoreCollision(ownCollider, playerCollider, true);
+                    ignoringPlayer = true;
+                }
+            }
+            else if (!overlapX)
+            {
+                Physics2D.IgnoreCollision(ownCollider, playerCollider, false);
+                ignoringPlayer = false;
+            }
         }
 
         private void OnDestroy()
@@ -82,6 +129,8 @@ namespace Aethoria.Monsters
 
         private void FixedUpdate()
         {
+            if (!monster.IsDead && !monster.IsMinigameOpponent) GuardAgainstStandingOn();
+
             if (monster.IsDead || monster.IsImmobilized || target == null || target.IsDead)
             {
                 body.linearVelocity = new Vector2(0f, body.linearVelocity.y);
@@ -113,9 +162,32 @@ namespace Aethoria.Monsters
             else
             {
                 float direction = Mathf.Sign(distance);
-                body.linearVelocity = new Vector2(direction * moveSpeed, body.linearVelocity.y);
+                // 앞이 구멍(어둠의 숲 입구 방의 아래층 통로 등)이면 그 끝에서 멈춘다. 예전에는 쫓아오다 그대로 빠져 끝없이 떨어졌다.
+                bool blocked = IsLedgeAhead(direction);
+                body.linearVelocity = new Vector2(blocked ? 0f : direction * moveSpeed, body.linearVelocity.y);
                 spriteRenderer.flipX = direction < 0f;
             }
+        }
+
+        private const float LedgeProbeDepth = 1.2f;
+        private static readonly RaycastHit2D[] LedgeHits = new RaycastHit2D[8];
+
+        // 몸 앞 끝 바로 아래에 밟을 땅(다른 몬스터·플레이어·트리거가 아닌 콜라이더)이 없으면 true. 공중에 떠 있을 때는 막지 않는다.
+        private bool IsLedgeAhead(float direction)
+        {
+            var box = GetComponent<BoxCollider2D>();
+            if (box == null || Mathf.Abs(body.linearVelocity.y) > 0.5f) return false;
+            Bounds b = box.bounds;
+            var origin = new Vector2(direction > 0f ? b.max.x + 0.15f : b.min.x - 0.15f, b.min.y + 0.1f);
+            int count = Physics2D.RaycastNonAlloc(origin, Vector2.down, LedgeHits, LedgeProbeDepth);
+            for (int i = 0; i < count; i++)
+            {
+                var c = LedgeHits[i].collider;
+                if (c == null || c.isTrigger || c == box) continue;
+                if (c.GetComponent<Monster>() != null || c.GetComponent<Character>() != null) continue;
+                return false;
+            }
+            return true;
         }
 
         private void TryAttack()

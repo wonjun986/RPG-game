@@ -130,6 +130,12 @@ namespace Aethoria.Stages
                     inventory.AddItem(ItemDatabase.Potion, entry.Potions);
                     LootFx.SpawnItem(top, floorY, ItemDatabase.Potion, entry.Potions);
                 }
+                var equipment = ItemDatabase.Find(entry.ItemId);
+                if (equipment != null)
+                {
+                    inventory.AddItem(equipment);
+                    LootFx.SpawnItem(top, floorY, equipment);
+                }
             }
 
             if (!SfxPlayer.TryPlay(SfxPlayer.ItemPickup)) ProceduralAudio.PlayHit(HitSound.Critical);

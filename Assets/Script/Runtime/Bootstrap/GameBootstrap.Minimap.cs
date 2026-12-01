@@ -58,7 +58,7 @@ namespace Aethoria.Bootstrap
                     ("sky", "하늘 다리", new Rect(4.4f, 3.1f, 3.6f, 1.7f)),
                     ("secret", "금 간 벽 너머", new Rect(8f, 3.1f, 1.6f, 1.4f)),
                     ("arena", "시련의 회랑", new Rect(8f, 0f, 3f, 2f)),
-                    (RegionBossRoom, "모래룡의 사막", new Rect(11f, 0f, 2f, 2f)),
+                    (RegionBossRoom, "황금룡의 사막", new Rect(11f, 0f, 2f, 2f)),
                     ("crypt", "지하 묘실", new Rect(0f, -2f, 4f, 2f)),
                     ("runes", "룬 퍼즐방", new Rect(4f, -2.3f, 3.6f, 2.3f)),
                 }

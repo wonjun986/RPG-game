@@ -18,7 +18,7 @@ namespace Aethoria.Bootstrap
     //
     // 폐허                 [하늘 다리] ── 금 간 벽(부숨) ── [비밀방]
     //                          ↑ 숨겨진 포탈
-    //   ▶[입구] ── [대회랑(높은 방)] ── [전멸방] ── [보스: 황금 모래룡]
+    //   ▶[입구] ── [대회랑(높은 방)] ── [전멸방] ── [보스: 고대의 황금룡]
     //      ↓            ↑ 높은 턱(룬 방에서만 들어옴: 지름길)
     //   [지하 묘실] ── [룬 퍼즐방] 벽화 순서대로 룬 기둥 4개
     //    정예 고대 수호 거상
@@ -326,9 +326,9 @@ namespace Aethoria.Bootstrap
 
         private static void RegionMobs(string region, Transform parent, int floorY, IEnumerable<float> xs)
         {
-            if (region == TreasureChests.Plains) SpawnSlimes(parent, floorY, xs);
-            else if (region == TreasureChests.Ruins) SpawnColossi(parent, _ => floorY, xs);
-            else SpawnSeaSpirits(parent, floorY, xs);
+            if (region == TreasureChests.Plains) SpawnPlainsMobs(parent, floorY, xs);
+            else if (region == TreasureChests.Ruins) SpawnRuinsMobs(parent, _ => floorY, xs);
+            else SpawnSeaMobs(parent, floorY, xs);
         }
 
         // 정예: 지역 기본 몬스터를 크고 붉게, 세 배 넘게 질기게. 잡으면 그 자리에 보물상자가 나온다(잡은 뒤에 오면 상자만 있다).

@@ -4,7 +4,7 @@ using Aethoria.Combat;
 
 namespace Aethoria.Monsters
 {
-    // 황금 모래룡이 포효하며 일으키는 거대한 모래 회오리. 솟은 자리에서 정해진 방향으로 밀려 나가고,
+    // 고대의 황금룡이 포효하며 일으키는 거대한 모래 회오리. 솟은 자리에서 정해진 방향으로 밀려 나가고,
     // 회오리 기둥 안에 있으면 일정 간격으로 피해를 입는다. 그림은 화면 안에 깔때기 끝까지 보이는 키(height)로 세우고,
     // 맞는 범위(hitHeight)는 그보다 조금 높게 잡아 땅에서는 점프로 못 넘고 대시 무적으로만 뚫고 지나갈 수 있다.
     // 그림(Art/Effects/SandWhirlwind, 6프레임 반복)은 피벗이 아래 가운데라 바닥 높이에 세운다.
@@ -23,7 +23,7 @@ namespace Aethoria.Monsters
         private float age;
         private float hitTimer;
         private SpriteRenderer spriteRenderer;
-        // false면 피격 직후 무적/넉백 없이 hitInterval마다 계속 깎이는 연타가 된다(황금 모래룡 회오리).
+        // false면 피격 직후 무적/넉백 없이 hitInterval마다 계속 깎이는 연타가 된다(고대의 황금룡 회오리).
         private bool hitReaction = true;
 
         public static SandWhirlwind Spawn(Vector2 bottomCenter, float direction, float attackPower, float damageMultiplier,

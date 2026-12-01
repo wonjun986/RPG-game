@@ -11,7 +11,8 @@ namespace Aethoria.UI
 {
     // 테스트용 관리자 모드. F1로 화면 오른쪽에 명령 목록을 여닫고, 열려 있는 동안 F2~F12(와 Home·End)로 바로 실행한다.
     // 숫자/Z/X 키는 NPC 대화·리듬 전투와 겹치므로 기능 키만 쓴다. 순간이동(F8)은 목록을 펼친 뒤
-    // PageUp/PageDown 으로 고르고 F8을 한 번 더 눌러 이동한다. 창이 떠 있어도 게임은 멈추지 않는다.
+    // PageUp/PageDown 으로 고르고 F8을 한 번 더 눌러 이동한다. 아이템 받기(Insert)도 같은 방식이다.
+    // 창이 떠 있어도 게임은 멈추지 않는다.
     public class AdminUI : MonoBehaviour
     {
         private const int GoldAmount = 10000;
@@ -28,6 +29,13 @@ namespace Aethoria.UI
 
         private bool warpListOpen;
         private int warpIndex;
+
+        // 아이템 받기(Insert): 목록을 펼친 뒤 PgUp/PgDn으로 고르고 Insert를 한 번 더 누르면 가방에 넣는다.
+        // 장비는 1개, 재료·소모품은 StackGiveCount개씩. 목록이 길어서 고른 칸 주변만 보여 준다.
+        private const int StackGiveCount = 10;
+        private const int ItemListVisible = 11;
+        private bool itemListOpen;
+        private int itemIndex;
 
         public void Initialize(Character playerCharacter)
         {
@@ -100,6 +108,7 @@ namespace Aethoria.UI
             {
                 panel.SetActive(!panel.activeSelf);
                 warpListOpen = false;
+                itemListOpen = false;
                 Refresh();
             }
             if (!panel.activeSelf) return;
@@ -147,6 +156,7 @@ namespace Aethoria.UI
                 if (!warpListOpen)
                 {
                     warpListOpen = true;
+                    itemListOpen = false;
                 }
                 else if (GameBootstrap.AdminWarp(warpIndex))
                 {
@@ -201,6 +211,24 @@ namespace Aethoria.UI
                     ShowMessage("맵 초기화 — 열쇠·장치·퍼즐·상자를 처음 상태로");
                 else
                     ShowMessage("전투·대화·메뉴 중에는 초기화할 수 없어요", false);
+            }
+            else if (keyboard.insertKey.wasPressedThisFrame)
+            {
+                if (keyboard.shiftKey.isPressed) GiveAllEquipment();
+                else if (!itemListOpen)
+                {
+                    itemListOpen = true;
+                    warpListOpen = false;
+                }
+                else GiveItem(ItemDatabase.AllItems[itemIndex]);
+            }
+            else if (itemListOpen && keyboard.pageDownKey.wasPressedThisFrame)
+            {
+                itemIndex = (itemIndex + 1) % ItemDatabase.AllItems.Count;
+            }
+            else if (itemListOpen && keyboard.pageUpKey.wasPressedThisFrame)
+            {
+                itemIndex = (itemIndex - 1 + ItemDatabase.AllItems.Count) % ItemDatabase.AllItems.Count;
             }
             else if (warpListOpen && keyboard.pageDownKey.wasPressedThisFrame)
             {
@@ -277,6 +305,30 @@ namespace Aethoria.UI
             ShowMessage("이 맵에는 2페이즈가 있는 보스가 없어요 — [F8]로 보스방에 가 주세요", false);
         }
 
+        private void GiveItem(ItemData item)
+        {
+            var inventory = player.GetComponent<Inventory>();
+            if (inventory == null || item == null) return;
+            int count = item.IsEquipment ? 1 : StackGiveCount;
+            inventory.AddItem(item, count);
+            ShowMessage(count > 1 ? $"{item.itemName} ×{count} 받음" : $"{item.itemName} 받음");
+        }
+
+        // 아직 없는 장비를 전부 하나씩 넣는다(이미 가진 장비는 건너뛴다).
+        private void GiveAllEquipment()
+        {
+            var inventory = player.GetComponent<Inventory>();
+            if (inventory == null) return;
+            int given = 0;
+            foreach (var item in ItemDatabase.AllItems)
+            {
+                if (!item.IsEquipment || inventory.GetCount(item.id) > 0) continue;
+                inventory.AddItem(item);
+                given++;
+            }
+            ShowMessage(given > 0 ? $"장비 {given}종 받음" : "장비를 이미 전부 갖고 있어요", given > 0);
+        }
+
         private static string StatusName(QuestStatus status)
         {
             switch (status)
@@ -315,7 +367,26 @@ namespace Aethoria.UI
             sb.AppendLine($"[F11] 도감 전부 열기   {(Bestiary.AdminUnlockAll ? "<color=#73F27F>ON</color>" : "<color=#888888>OFF</color>")}");
             sb.AppendLine("[F12] 보스 2페이즈로 <size=13>(알리아스 분노 / 루나벨 변신)</size>");
             sb.AppendLine("[End] 맵 초기화 <size=13>/ Shift+End 전부 풀기 (입구부터)</size>");
+            sb.AppendLine(itemListOpen ? "[Insert] 선택한 아이템 받기   <size=13>PgUp/PgDn 고르기</size>" : "[Insert] 아이템 목록 열기");
+            sb.AppendLine("[Shift+Insert] 모든 장비 받기");
             sb.AppendLine(warpListOpen ? "[F8] 선택한 곳으로 이동   <size=13>PgUp/PgDn 고르기</size>" : "[F8] 순간이동 목록 열기");
+
+            if (itemListOpen)
+            {
+                var items = ItemDatabase.AllItems;
+                var inventory = player.GetComponent<Inventory>();
+                int start = Mathf.Clamp(itemIndex - ItemListVisible / 2, 0, Mathf.Max(0, items.Count - ItemListVisible));
+                int end = Mathf.Min(items.Count, start + ItemListVisible);
+                if (start > 0) sb.AppendLine("     <size=13><color=#888888>▲</color></size>");
+                for (int i = start; i < end; i++)
+                {
+                    var item = items[i];
+                    int owned = inventory != null ? inventory.GetCount(item.id) : 0;
+                    string line = $"{item.itemName} <size=12><color=#AAAAAA>{item.GradeLabel}{(owned > 0 ? $" · 보유 {owned}" : "")}</color></size>";
+                    sb.AppendLine(i == itemIndex ? $"  <color=#E8C94A>▶ {line}</color>" : $"     <size=15>{line}</size>");
+                }
+                if (end < items.Count) sb.AppendLine("     <size=13><color=#888888>▼</color></size>");
+            }
 
             if (warpListOpen)
             {

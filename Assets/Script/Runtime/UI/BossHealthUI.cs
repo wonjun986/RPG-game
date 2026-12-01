@@ -23,8 +23,8 @@ namespace Aethoria.UI
         private static readonly System.Collections.Generic.Dictionary<string, string> Subtitles = new()
         {
             { "알리아스", "어둠의 숲을 지키는 붉은 기사" },
-            { "보스 슬라임", "평야를 삼킨 거대한 점액" },
-            { "황금 모래룡", "폐허에 잠든 사막의 군주" },
+            { "슬라임킹", "평야를 삼킨 거대한 점액" },
+            { "고대의 황금룡", "폐허에 잠든 사막의 군주" },
             { "아쿠아", "푸른 바다의 지배자" },
             { "루나벨", "절망의 언덕에 군림하는 자" },
         };

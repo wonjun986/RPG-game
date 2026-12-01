@@ -42,6 +42,18 @@ namespace Aethoria.Quests
         public string turnInNpc = Noa; // 완료 보고를 받는 NPC
         public int expReward;
         public int goldReward; // 일일 의뢰에서 사용. 메인 퀘스트는 0(경험치만 지급).
+        // 보고하면 함께 주는 장비(ItemDatabase id). 비어 있으면 경험치만 준다.
+        public string itemRewardId;
+
+        // 대사에 붙이는 보상 글에 덧붙일 장비 이름(", 사냥꾼의 가죽 조끼"). 장비 보상이 없으면 빈 글.
+        public string ItemRewardSuffix
+        {
+            get
+            {
+                var item = Aethoria.Data.ItemDatabase.Find(itemRewardId);
+                return item != null ? $", {item.itemName}" : string.Empty;
+            }
+        }
         // 일일 의뢰 전용: 메인 퀘스트를 이만큼 보고해야 후보에 오른다(월드맵 지역 해금과 같은 기준, 0 = 처음부터).
         public int requiredMainQuests;
 

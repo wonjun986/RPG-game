@@ -275,7 +275,7 @@ namespace Aethoria.Bootstrap
                     FP(root, "forest_platform_3", -9.4f, floorY, 7.2f);
                     FP(root, "forest_platform_2", -12f, floorY, 9.6f);
                     if (!WorldFlags.Has(FlagBranch)) SpawnBranch(root, new Vector2(-12f, floorY + 12f));
-                    SpawnKnights(root, floorY, new[] { 0.5f, 14f });
+                    SpawnForestMobs(root, floorY, new[] { 0.5f, 14f });
                     break;
                 }
                 case RoomS1:
@@ -295,7 +295,7 @@ namespace Aethoria.Bootstrap
                         RoomArt.Rect(root, "HatchClosed", new Vector2(6f, floorY - 0.02f), new Vector2(2.7f, 0.28f), new Color(0.32f, 0.2f, 0.12f), -8);
                         RoomArt.Rect(root, "HatchBand", new Vector2(6f, floorY - 0.02f), new Vector2(0.18f, 0.32f), new Color(0.15f, 0.15f, 0.18f), -7);
                     }
-                    SpawnKnights(root, floorY, new[] { -10f, 1.5f, 15f });
+                    SpawnForestMobs(root, floorY, new[] { -10f, 1.5f, 15f });
                     break;
                 case RoomB:
                 {
@@ -310,14 +310,14 @@ namespace Aethoria.Bootstrap
                     FP(root, "forest_platform_6", 10.4f, floorY, 18f);
                     FP(root, "forest_platform_4", 8f, floorY, 20.3f);
                     SpawnKeyGate(root, right - 1.4f, floorY);
-                    SpawnKnights(root, floorY, new[] { -3f, 5f });
+                    SpawnForestMobs(root, floorY, new[] { -3f, 5f });
                     break;
                 }
                 case RoomS2:
                     FP(root, "forest_platform_1", -4.5f, floorY, 1.2f);     // 제단
                     if (!WorldFlags.Has(FlagKey1)) SpawnKey(root, new Vector2(-4.5f, floorY + 2.4f), FlagKey1);
                     SpawnTreasureChest(root, "forest_2", -8.4f, floorY);
-                    SpawnKnights(root, floorY, new[] { 1.5f });
+                    SpawnForestMobs(root, floorY, new[] { 1.5f });
                     break;
                 case RoomC:
                     // 입구로 다시 올라가는 길(천장 구멍 x 8)
@@ -327,7 +327,7 @@ namespace Aethoria.Bootstrap
                     FP(root, "forest_platform_2", 8.8f, floorY, 9.6f);
                     if (!WorldFlags.Has(FlagElite)) SpawnEliteKnight(root, floorY, -8f);
                     else if (!WorldFlags.Has(FlagKey2)) SpawnKey(root, new Vector2(-8f, floorY + 1.2f), FlagKey2); // 잡고 열쇠를 안 주웠으면 그 자리에
-                    SpawnKnights(root, floorY, new[] { -16f });
+                    SpawnForestMobs(root, floorY, new[] { -16f });
                     break;
                 case RoomD:
                     // 위로 올라가 A의 덮개를 여는 길(천장 구멍 x 6)
@@ -345,7 +345,7 @@ namespace Aethoria.Bootstrap
                     FP(root, "forest_platform_4", -17f, floorY, 2.4f);
                     FP(root, "forest_platform_2", -13.6f, floorY, 4.8f);
                     SpawnHiddenPortal(root, TreasureChests.Forest, -13.6f, floorY + 4.8f);
-                    SpawnKnights(root, floorY, new[] { -9f, -1f, 13f });
+                    SpawnForestMobs(root, floorY, new[] { -9f, -1f, 13f });
                     break;
                 case RoomS3:
                     BuildCrystalPuzzle(root, floorY, right);

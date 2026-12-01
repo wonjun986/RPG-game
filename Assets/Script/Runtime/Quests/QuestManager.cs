@@ -84,6 +84,7 @@ namespace Aethoria.Quests
 
             var finished = Current;
             if (player != null) player.AddExp(ExperienceMath.GetQuestExp(player.Level, finished.expReward));
+            GiveItemReward(finished);
             SfxPlayer.Play(SfxPlayer.QuestComplete);
 
             questIndex++;
@@ -91,6 +92,22 @@ namespace Aethoria.Quests
             status = Current != null ? QuestStatus.Available : QuestStatus.AllDone;
             OnChanged?.Invoke();
             return finished;
+        }
+
+        // 장비 보상은 이미 갖고 있으면 다시 주지 않는다.
+        private void GiveItemReward(QuestData quest)
+        {
+            var item = Aethoria.Data.ItemDatabase.Find(quest?.itemRewardId);
+            var inventory = player != null ? player.GetComponent<Inventory>() : null;
+            if (item == null || inventory == null || inventory.GetCount(item.id) > 0) return;
+            inventory.AddItem(item);
+        }
+
+        // 장비 보상이 생기기 전에 이미 보고한 퀘스트가 있는 세이브: 불러온 뒤 한 번 불러서 빠진 장비를 채워 준다.
+        public void GrantMissedItemRewards()
+        {
+            if (quests == null) return;
+            for (int i = 0; i < questIndex && i < quests.Length; i++) GiveItemReward(quests[i]);
         }
 
         // 이 NPC에게 말을 걸면 퀘스트 장면이 나와야 하는지(의뢰할 퀘스트, 찾아온 Talk 퀘스트, 보고받을 퀘스트). NPC 머리 위 표시에도 쓴다.

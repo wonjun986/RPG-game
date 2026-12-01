@@ -392,7 +392,7 @@ namespace Aethoria.Stages
                         state = TalkState.QuestOffer;
                         stateTimer = 0f;
                         dialogueUI?.Show("UI/Talk/Noa_Talk",
-                            $"{quest.offerLine}\n<color=#F2D94E>보상: 경험치 {quest.expReward}</color>\n[Z] 수락   [X] 거절");
+                            $"{quest.offerLine}\n<color=#F2D94E>보상: 경험치 {quest.expReward}{quest.ItemRewardSuffix}</color>\n[Z] 수락   [X] 거절");
                     });
                     break;
 
@@ -413,7 +413,7 @@ namespace Aethoria.Stages
                     PlayStory(quest.completeStory, () =>
                     {
                         var finished = quests.TurnIn();
-                        EnterResponse($"{finished.completeLine}\n<color=#F2D94E>경험치 +{finished.expReward}</color>");
+                        EnterResponse($"{finished.completeLine}\n<color=#F2D94E>경험치 +{finished.expReward}{finished.ItemRewardSuffix}</color>");
                     });
                     break;
 

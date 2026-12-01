@@ -8,7 +8,7 @@ using Aethoria.UI;
 
 namespace Aethoria.Stages
 {
-    // 황금 모래룡 등장 연출(마지막 폐허 맵). 모래룡은 처음엔 땅속에 숨어 있어 아무것도 보이지 않는다.
+    // 고대의 황금룡 등장 연출(마지막 폐허 맵). 모래룡은 처음엔 땅속에 숨어 있어 아무것도 보이지 않는다.
     // 네크로시아가 일정 거리까지 걸어오면: 조작을 막고 땅이 울린다 → 카메라가 빈 땅을 클로즈업 → 모래가 터지며
     // 모래룡이 땅 밑에서 솟아오른다(지하 분출 8프레임, Emerge) → 포효(포효 6프레임, Roar — 입을 크게 벌리는 순간
     // 화면이 크게 흔들리고 입에서 모래빛 충격파 고리가 연달아 퍼지며 화면이 번쩍인다 + 포효 효과음) →
@@ -20,7 +20,7 @@ namespace Aethoria.Stages
         // 모래룡과 이만큼 가까워지면 연출이 시작된다.
         private const float TriggerDistance = 10f;
         // 보스 맵에 들어와서는 폐허 곡이 이어지다가, 모래룡이 땅을 뚫고 솟아오르는 순간 보스 곡으로 바뀐다
-        // (Sound/Game Bgm/3_보스/황금 모래룡 (잊혀진 폐허)/Map_Bgm.mp4, 3분 58초).
+        // (Sound/Game Bgm/3_보스/고대의 황금룡 (잊혀진 폐허)/Map_Bgm.mp4, 3분 58초).
         public const string BossBgmPath = "Audio/Bgm/sand_dragon_boss";
 
         private const float RumbleDuration = 1.0f;

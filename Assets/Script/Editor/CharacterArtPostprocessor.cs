@@ -125,14 +125,19 @@ namespace Aethoria.EditorTools
             ("Art/Props/RoomDevices/", 135f), ("Art/Props/ForestDevices/", 135f),
             // 보물상자(닫힘/열림): 몸통 폭 약 1.4칸으로 미리 줄여 두었다. 두 장 모두 몸통 가운데가 그림 가운데라 피벗(아래 가운데)이 맞는다.
             ("Art/Props/Chest/", 135f),
-            // 보스 슬라임은 폭 약 3.5유닛(플레이어 키의 2배 이상)으로 크게 보이게 한다. 공격 시트는 잘라낼 때
+            // 슬라임킹은 폭 약 3.5유닛(플레이어 키의 2배 이상)으로 크게 보이게 한다. 공격 시트는 잘라낼 때
             // 왕관 폭 기준으로 이동 시트와 같은 크기로 맞춰 두었으므로 같은 값을 쓴다. 물대포 투사체도 같은 시트에서 나왔다.
             ("Art/Monsters/BossSlime/", 100f), ("Art/Effects/SlimeWaterBall/", 100f),
             // 튜토리얼 숲의 정령(Tutorial_Monster_Move): 뿔~발 약 476px가 약 1.8유닛(플레이어보다 조금 크게)이 되게 한다.
             ("Art/Monsters/ForestSpirit/", 265f),
             // 푸른 바다의 심해 정령: 프레임 키 609px(뿔~꼬리)가 약 2유닛(콜로서스와 비슷한 덩치)이 되게 한다.
             ("Art/Monsters/SeaSpirit/", 300f),
-            // 잊혀진 폐허 보스 황금 모래룡: 모래 아랫단~뿔 끝 약 390px가 약 2.6유닛(보스 슬라임보다 크고 알리아스와 비슷한 덩치)이 되게 한다.
+            // 2026-12-01 지역별 새 일반 몹(4x2 시트를 잘라 시트마다 같은 상자로 맞춤 — 걷기·공격 모두 몸 크기가 같게 그려져 같은 값).
+            // 걷기 첫 프레임 몸 높이 기준: 가시덩굴 늑대 224px → 약 1.25유닛, 이끼뿔 멧돼지 242px → 약 1.45유닛,
+            // 황금 사막 전갈 292px(꼬리 포함) → 약 1.9유닛, 산호 갑각 게 271px(산호 포함) → 약 1.6유닛.
+            ("Art/Monsters/Wolf/", 179f), ("Art/Monsters/Boar/", 167f),
+            ("Art/Monsters/Scorpion/", 154f), ("Art/Monsters/Crab/", 169f),
+            // 잊혀진 폐허 보스 고대의 황금룡: 모래 아랫단~뿔 끝 약 390px가 약 2.6유닛(슬라임킹보다 크고 알리아스와 비슷한 덩치)이 되게 한다.
             ("Art/Monsters/SandDragon/", 150f),
             // 모래룡 꼬리 대지 폭발: 다 솟은 꼬리(약 650px)가 약 3.2유닛(모래룡 머리보다 조금 높게)이 되게 한다.
             ("Art/Effects/SandTailBurst/", 200f),
@@ -198,9 +203,13 @@ namespace Aethoria.EditorTools
             ("Art/Effects/AliasChainBind/", 175f), ("Art/Effects/AliasRitualSlash/", 280f),
             // 아쿠아 흡입 모션(물의 여왕 흡인 소환 애니메이션 시트, 443px 칸): 칸 키가 대기 모션 칸(564px, 240)과 같은 실제 키가 되게 한다.
             // 흡입 깔때기(얼음빛 물 소용돌이)와 가두는 소용돌이(푸른 소용돌이 물마법)는 AquaAI가 원하는 크기로 다시 맞춘다.
-            ("Art/Monsters/Aqua/Pull/", 190f),
-            // 아쿠아 사망 모션(물거품으로 사라지는 물의 여왕, 443px 칸): 흡입 시트와 같은 칸이라 같은 값으로 대기와 키를 맞춘다.
-            ("Art/Monsters/Aqua/Death/", 190f),
+            // 2026-12-01 새 아쿠아 그림: 시트마다 그려진 크기가 달라서, 1번 장(서 있는 모습)의 키가 모두 약 2.33유닛이 되게 시트별로 맞췄다
+            // (대기 501px · 찌르기 449 · 변신 467 · 흡입 425 · 사망 421). 대기 칸 키(506px)는 예전과 같은 2.35유닛 — AquaAI.CenterOffset이 이 값을 쓴다.
+            // 드릴은 서 있는 장이 없어, 변신 마지막 장의 드릴 길이(352px → 1.76유닛)와 같은 길이가 되게 했다(404px).
+            ("Art/Monsters/Aqua/Idle/", 215f), ("Art/Monsters/Aqua/Thrust/", 193f),
+            ("Art/Monsters/Aqua/DrillTransform/", 200f), ("Art/Monsters/Aqua/Drill/", 230f),
+            ("Art/Monsters/Aqua/Pull/", 182f),
+            ("Art/Monsters/Aqua/Death/", 181f),
             // 알리아스 점프 내려찍기의 어둠의 마력 기둥(6프레임): 다 솟은 기둥 키 약 700px가 약 3.5유닛(알리아스보다 조금 크게)이 되게 한다.
             ("Art/Effects/AliasDarkPillar/", 200f),
             // 알리아스 검 꽂기(보랏빛 기사의 검 꽂기 연속 동작): 서 있는 1프레임 키 455px가 대기와 같은 키가 되게 한다.
