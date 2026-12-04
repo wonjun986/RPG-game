@@ -49,6 +49,8 @@ namespace Aethoria.Monsters
         // 어느 몬스터든 죽으면 발생한다. 퀘스트처럼 스테이지와 상관없이 처치 수를 세야 하는 쪽에서 구독한다.
         public static event Action<Monster> AnyDied;
         public event Action<Monster, float> OnDamaged;
+        // 무적(Invulnerable)일 때 맞은 공격이 튕겨 나갔을 때. 보스가 "막혔다"는 표시를 띄우는 데 쓴다.
+        public event Action<Monster> OnBlockedHit;
 
         private void Awake()
         {
@@ -61,7 +63,13 @@ namespace Aethoria.Monsters
         }
 
         // 발밑 그림자(리듬 배틀 상대로 쓰일 때는 GroundShadow가 스스로 숨는다).
-        private void Start() => Aethoria.Fx.GroundShadow.Attach(gameObject, 0.9f);
+        private void Start()
+        {
+            Aethoria.Fx.GroundShadow.Attach(gameObject, 0.9f);
+            // 물가 맵에서는 발밑 젖은 바닥에 모습이 비친다.
+            if (Aethoria.Fx.PlayerMotionFx.CurrentSurface == Aethoria.Fx.Surface.Wet && TryGetComponent(out SpriteRenderer body))
+                Aethoria.Fx.WaterReflection.Attach(gameObject, body, GetComponent<Collider2D>());
+        }
 
         public void AssignData(MonsterData newData)
         {
@@ -77,6 +85,7 @@ namespace Aethoria.Monsters
         // 치명타면 데미지 숫자를 주황색으로 크게 띄운다.
         public void TakeDamage(float finalDamage, bool isCritical = false, bool isSkill = false)
         {
+            if (!IsDead && Invulnerable && finalDamage > 0f) OnBlockedHit?.Invoke(this);
             if (IsDead || Invulnerable || finalDamage <= 0f) return;
 
             bool survive = SurviveLethalHit || (SkillFinishOnly && !isSkill);
@@ -103,6 +112,17 @@ namespace Aethoria.Monsters
                 }
                 Aethoria.Fx.HitFeedback.OnMonsterHit(this, isCritical, isSkill, true);
             }
+        }
+
+        // 연출이 마무리 일격을 맡을 때(루나벨 결착의 붉은 일섬): 피해 숫자·타격감 없이 그 자리에서 쓰러뜨린다.
+        // 보상(경험치/드랍/퀘스트)은 TakeDamage로 쓰러질 때와 똑같이 OnDied/AnyDied로 처리된다.
+        public void Kill()
+        {
+            if (IsDead) return;
+            currentHp = 0f;
+            OnDied?.Invoke(this);
+            if (!IsMinigameOpponent && CountsAsKill) AnyDied?.Invoke(this);
+            if (DestroyOnDeath) Destroy(gameObject);
         }
 
         // 연습장 허수아비처럼 절대 쓰러지지 않아야 하는 대상이 맞을 때마다 체력을 되돌린다.

@@ -69,7 +69,7 @@ namespace Aethoria.Data
             },
         };
 
-        // 어둠의 숲: 기사단의 검은 흉갑(비밀의 장소) + 강철 각반 + 철장화(일반 상자). 공격력 위주.
+        // 어둠의 숲: 기사단 흉갑·각반·철장화(알리아스 30% 드랍). 공격력 위주.
         public static readonly ItemSet ForestKnight = new ItemSet
         {
             id = "forest_knight",
@@ -81,7 +81,7 @@ namespace Aethoria.Data
             },
         };
 
-        // 잊혀진 폐허: 왕조의 황금 낫(비밀의 장소) + 금사 비단 치마(정예 상자) + 태양 문장 목걸이(일반 상자). 스킬 위주.
+        // 잊혀진 폐허: 왕조의 황금 낫·금사 비단 치마(황금룡 30% 드랍) + 태양 문장 목걸이(릴리 장신구 교환). 스킬 위주.
         public static readonly ItemSet DesertDynasty = new ItemSet
         {
             id = "desert_dynasty",

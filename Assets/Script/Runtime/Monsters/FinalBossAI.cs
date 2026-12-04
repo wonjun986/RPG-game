@@ -398,13 +398,14 @@ namespace Aethoria.Monsters
         private void Awake()
         {
             monster = GetComponent<Monster>();
+            monster.OnBlockedHit += HandleBlockedHit;
             monster.SurviveLethalHit = true;
             // 쓰러지는 순간 맵에 남은 피의 회오리/가시 같은 패턴 이펙트를 걷어 낸다(패배 연출 중에 맞지 않게).
             monster.OnDied += _ =>
             {
                 foreach (var effect in patternEffects) if (effect != null) Destroy(effect);
                 patternEffects.Clear();
-                SfxPlayer.TryPlay(SfxPlayer.LunabelDefeat);
+                if (!DefeatSoundPlayed) SfxPlayer.TryPlay(SfxPlayer.LunabelDefeat);
                 if (target != null) target.ClearBleed(); // 이기고 나서 출혈로 쓰러지지 않게
             };
             body = GetComponent<Rigidbody2D>();
@@ -464,8 +465,35 @@ namespace Aethoria.Monsters
         public void HoldForIntro() => isHoldingForIntro = true;
         public void EndIntro() => isHoldingForIntro = false;
 
+        // 2페이즈에서 공중에 떠 오래 머무는 구간(변신·개막 구체, 거대한 구체 패턴) 동안은 무적이다(2026-12-03).
+        // 이때 점프 공격·스킬로 마음껏 때릴 수 있어 2페이즈가 너무 쉬웠다. 맞으면 핏빛 막이 튕겨 낸다.
+        private bool AirborneInvulnerable => !monster.IsDead && !monster.IsMinigameOpponent && (isTransforming || inGiantOrb);
+        private float lastBlockFxAt = -1f;
+
+        private void HandleBlockedHit(Monster _)
+        {
+            if (Time.time - lastBlockFxAt < 0.12f) return;
+            lastBlockFxAt = Time.time;
+            Vector3 center = spriteRenderer != null ? spriteRenderer.bounds.center : transform.position;
+            Aethoria.Fx.FxUtil.Burst(center, new Aethoria.Fx.FxUtil.BurstSpec
+            {
+                count = 1, lifeMin = 0.3f, lifeMax = 0.35f, speedMin = 0f, speedMax = 0.05f,
+                sizeMin = 2.2f, sizeMax = 2.4f, sizeEnd = 3f, radius = 0.01f,
+                colorA = new Color(1f, 0.3f, 0.35f, 0.7f), colorB = new Color(1f, 0.45f, 0.4f, 0.6f),
+                texture = Aethoria.Fx.FxUtil.Ring, sortingOrder = 45,
+            });
+            Aethoria.Fx.FxUtil.Burst(center, new Aethoria.Fx.FxUtil.BurstSpec
+            {
+                count = 8, lifeMin = 0.2f, lifeMax = 0.4f, speedMin = 2f, speedMax = 5f,
+                sizeMin = 0.08f, sizeMax = 0.18f, sizeEnd = 0.05f, drag = 3f, radius = 0.6f,
+                colorA = new Color(1f, 0.6f, 0.55f, 1f), colorB = new Color(0.9f, 0.15f, 0.2f, 1f),
+                texture = Aethoria.Fx.FxUtil.Sparkle, sortingOrder = 46,
+            });
+        }
+
         private void Update()
         {
+            if (monster.Invulnerable != AirborneInvulnerable) monster.Invulnerable = AirborneInvulnerable;
             if (monster.IsMinigameOpponent || monster.IsDead || target == null || target.IsDead) return;
 
             Vector2 offset = target.transform.position - transform.position;
@@ -497,7 +525,7 @@ namespace Aethoria.Monsters
             if (contactTimer <= 0f && Mathf.Abs(offset.x) <= contactRange && offset.y <= 2f && offset.y >= -0.5f)
             {
                 contactTimer = contactInterval;
-                target.TakeDamage(CombatMath.PhysicalDamage(monster.Attack * contactDamageMultiplier, target.Stats.defense), transform.position);
+                target.TakeDamage(CombatMath.IncomingDamage(monster.Attack * contactDamageMultiplier, target.Stats.defense), transform.position);
             }
 
             if (!isCasting && ShouldUseSpecialMove && attackAnimator != null)
@@ -840,7 +868,7 @@ namespace Aethoria.Monsters
                 {
                     nextHit += laserHitInterval;
                     if (LaserTouchesPlayer(origin, end))
-                        target.TakeDamage(CombatMath.PhysicalDamage(monster.Attack * laserDamageMultiplier, target.Stats.defense), end, hitReaction: false);
+                        target.TakeDamage(CombatMath.IncomingDamage(monster.Attack * laserDamageMultiplier, target.Stats.defense), end, hitReaction: false);
                 }
                 yield return null;
             }
@@ -1300,7 +1328,7 @@ namespace Aethoria.Monsters
             Vector2 feet = target.transform.position;
             if (Mathf.Abs(feet.x - bottomCenter.x) > width * 0.5f) return false;
             if (feet.y > bottomCenter.y + height || feet.y + 1.5f < bottomCenter.y) return false;
-            target.TakeDamage(CombatMath.PhysicalDamage(monster.Attack * damageMultiplier, target.Stats.defense), bottomCenter, hitReaction);
+            target.TakeDamage(CombatMath.IncomingDamage(monster.Attack * damageMultiplier, target.Stats.defense), bottomCenter, hitReaction);
             return true;
         }
 
@@ -1368,6 +1396,7 @@ namespace Aethoria.Monsters
                 yield return PlayTransformSequence(transformFrames, airborne);
                 yield return new WaitForSeconds(transformHold);
             }
+            RestoreTransformPose();
 
             // 2페이즈 대기 모션이 없으면 변신 마지막 프레임(뿔과 날개가 돋은 모습)으로 서 있는다.
             Sprite[] phaseTwoIdle = LoadSorted(PhaseTwoIdlePath);
@@ -1397,6 +1426,30 @@ namespace Aethoria.Monsters
         // 각성(변신)과 2페이즈 개막(구체 모으기·던지기·응시) 동안 켜 둔다: 시전 중이어도 플레이어 쪽으로 얼굴을 돌린다.
         // 차원문을 타는 동안(PlayPortalClip이 그림 방향을 잠깐 뒤집는다)에는 끈다.
         private bool trackFacing;
+
+        // 변신 그림(18장)은 각성 뒤 모습이 2페이즈 시트들(필살기·모으기·대기)보다 얼굴·몸통이 약 1.13배 크게 그려졌고,
+        // 발이 바닥에 붙어 있어(다른 2페이즈 그림은 약 0.27유닛 떠 있다) 모으기로 넘어갈 때 몸이 줄며 위로 튀었다(2026-12-05).
+        // 고치가 몸을 감싼 동안(각성 장면) 몰래 0.88배로 줄이며 띄워 두고, 변신이 끝나 2페이즈 그림으로 바꿀 때 되돌린다.
+        private const float TransformEndScale = 0.88f;
+        private const float TransformEndLift = 0.25f;
+        private float transformLift;
+
+        private void SetTransformPose(float k, bool airborne)
+        {
+            float scale = Mathf.Lerp(1f, TransformEndScale, k);
+            transform.localScale = new Vector3(scale, scale, 1f);
+            float lift = airborne ? TransformEndLift * k : 0f;
+            transform.position += Vector3.up * (lift - transformLift);
+            transformLift = lift;
+        }
+
+        private void RestoreTransformPose()
+        {
+            if (transformLift == 0f && transform.localScale == Vector3.one) return;
+            transform.position -= Vector3.up * transformLift;
+            transformLift = 0f;
+            transform.localScale = Vector3.one;
+        }
 
         private IEnumerator PlayTransformSequence(Sprite[] frames, bool airborne)
         {
@@ -1439,6 +1492,7 @@ namespace Aethoria.Monsters
                     index = i; frac = 1f;
                 }
                 float position = index + frac;
+                if (frames.Length == 18) SetTransformPose(Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(6f, 11f, position)), airborne);
                 FacePlayer();
                 blend.flipX = spriteRenderer.flipX;
                 spriteRenderer.sprite = frames[index];
@@ -2078,8 +2132,25 @@ namespace Aethoria.Monsters
             if (PhaseTwoStarted && !monster.IsDead) character.ApplyBleed(bleedRatioPerSecond, bleedDuration);
         }
 
+        // 체력 1에서 결착 연출(LunabelDeathCutscene)이 시작될 때: 아직 쓰러지지 않았지만, 맵에 남은 패턴 이펙트와
+        // 출혈을 걷어 내 연출 도중에 네크로시아가 맞지 않게 한다(쓰러질 때 OnDied가 하는 정리와 같다).
+        // 결착 연출이 붉은 일섬 순간에 쓰러지는 소리를 먼저 냈으면 true(실제로 쓰러질 때 다시 내지 않는다).
+        public bool DefeatSoundPlayed { get; set; }
+
+        public void ClearForFinale()
+        {
+            StopAllCoroutines();
+            foreach (var effect in patternEffects) if (effect != null) Destroy(effect);
+            patternEffects.Clear();
+            if (specialOrb != null) Destroy(specialOrb);
+            if (pullActive) StopOpeningPull();
+            if (openingFocus != null) EndOpeningCamera();
+            if (target != null) target.ClearBleed();
+        }
+
         private void OnDestroy()
         {
+            if (monster != null) monster.OnBlockedHit -= HandleBlockedHit;
             if (target != null)
             {
                 target.OnDamaged -= HandleTargetDamaged;

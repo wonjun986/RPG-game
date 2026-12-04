@@ -52,7 +52,7 @@ namespace Aethoria.Monsters
             if (hitTimer <= 0f && target != null && !target.IsDead && TouchesBody(target.transform.position))
             {
                 hitTimer = hitInterval;
-                target.TakeDamage(CombatMath.PhysicalDamage(damageAttack, target.Stats.defense), transform.position, hitReaction: false);
+                target.TakeDamage(CombatMath.IncomingDamage(damageAttack, target.Stats.defense), transform.position, hitReaction: false);
             }
 
             if (remainingDistance <= 0f) Destroy(gameObject);

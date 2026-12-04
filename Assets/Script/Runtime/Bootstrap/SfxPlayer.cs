@@ -62,6 +62,7 @@ namespace Aethoria.Bootstrap
         public const string LunabelLaserFire = "Audio/Sfx/lunabel_laser_fire";   // 피의 광선 발사
         public const string LunabelScytheSwing = "Audio/Sfx/lunabel_scythe_swing"; // 진홍 낫 휘두르기
         public const string LunabelScytheImpact = "Audio/Sfx/lunabel_scythe_impact"; // 낫이 땅을 찍는 순간
+        public const string HillTremor = "Audio/Sfx/hill_tremor";   // 절망의 언덕 추격 중 땅울림(합성한 낮은 굉음 + 돌 부스러기 소리)
         public const string LunabelTeleport = "Audio/Sfx/lunabel_teleport";     // 차원문 순간이동
         public const string LunabelTransform = "Audio/Sfx/lunabel_transform";   // 2페이즈 변신
         public const string LunabelOrbCharge = "Audio/Sfx/lunabel_orb_charge";   // 거대 구체 모으기

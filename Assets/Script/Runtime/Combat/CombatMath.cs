@@ -20,6 +20,24 @@ namespace Aethoria.Combat
             return Mathf.Round(Mathf.Max(0f, attackerAttack - defenderDefense) * 0.7f + 5f);
         }
 
+        // ── 몬스터 → 플레이어 (2026-12-02) ──
+        // 방어력을 공격력에서 빼던 방식은 방어력이 조금만 올라도 고정값 5만 남아 보스가 약해지고, 반대로 방어력이
+        // 쓸모없어지는 문제가 있었다. 플레이어가 받는 피해는 공격력으로 원래 피해를 만든 뒤 방어력 비율로 줄인다.
+        //   원래 피해 = 공격력 x 0.7 + 5,  받는 피해 = 원래 피해 x DefenseFactor(방어력)
+        // DefenseFactor = 100 / (100 + 방어력 x 2.5): 방어력 20이면 67%, 40이면 50%, 80이면 33%만 받는다(0이 되지 않는다).
+        public const float DefenseWeight = 2.5f;
+        public static float DefenseFactor(float defense) => 100f / (100f + Mathf.Max(0f, defense) * DefenseWeight);
+
+        public static float IncomingBase(float attackerAttack, float defenderDefense)
+        {
+            return Mathf.Max(1f, (Mathf.Max(0f, attackerAttack) * 0.7f + 5f) * DefenseFactor(defenderDefense));
+        }
+
+        public static float IncomingDamage(float attackerAttack, float defenderDefense)
+        {
+            return Finish(IncomingBase(attackerAttack, defenderDefense));
+        }
+
         // 배수를 다 곱한 데미지에 랜덤(-1~+1)을 더하고 반올림한다. 최소 1.
         public static float Finish(float damage)
         {

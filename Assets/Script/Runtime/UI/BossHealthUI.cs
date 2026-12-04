@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 using UnityEngine.UI;
 using Aethoria.Monsters;
@@ -53,9 +54,15 @@ namespace Aethoria.UI
             titleCard.Show(bossName);
         }
 
+        // 쓰러뜨리면 바로 지우지 않고, 0이 된 체력이 붉게 깜빡이다 사라진다(루나벨 결착과 같은 마무리, 2026-12-05).
         private void HandleBossDied(Monster _)
         {
-            Hide();
+            if (boss != null) boss.OnDied -= HandleBossDied;
+            if (!panel.activeSelf) { Hide(); return; }
+            fill.fillAmount = 0f;
+            hpLabel.text = $"0 / {Mathf.CeilToInt(boss.MaxHp)}";
+            fill.color = BaseFillColor;
+            StartCoroutine(BlinkOut(1.0f, refresh: false));
         }
 
         // 보스를 잡지 못한 채 스테이지를 나가도(포탈로 이전/다음 스테이지 이동) 체력바가 화면에
@@ -67,16 +74,53 @@ namespace Aethoria.UI
             panel.SetActive(false);
         }
 
+        // 마지막 일격(루나벨 결착 진입): 체력 숫자가 붉게 깜빡이다가 체력바가 깜빡이며 사라진다. 실제 시간으로 잰다.
+        public void BlinkOutAndHide(float duration = 1.2f)
+        {
+            if (boss == null || !panel.activeSelf) { Hide(); return; }
+            StartCoroutine(BlinkOut(duration));
+        }
+
+        private bool blinking;
+
+        private IEnumerator BlinkOut(float duration, bool refresh = true)
+        {
+            var target = boss;
+            blinking = !refresh; // 쓰러진 뒤에는 막대를 다시 계산하지 않는다(본체가 지워져도 0으로 둔다)
+            Color labelColor = hpLabel.color;
+            for (float t = 0f; t < duration; t += Time.unscaledDeltaTime)
+            {
+                if (boss != target) break; // 그새 다른 보스에 묶였거나 숨겨졌다
+                bool on = Mathf.Repeat(t, 0.18f) < 0.11f;
+                hpLabel.color = on ? new Color(1f, 0.25f, 0.3f) : labelColor;
+                if (t > duration - 0.35f) panel.SetActive(on);
+                yield return null;
+            }
+            hpLabel.color = labelColor;
+            blinking = false;
+            if (boss == target) Hide();
+        }
+
         private void Update()
         {
-            if (boss == null) return;
+            if (boss == null || blinking) return;
             RefreshBar();
         }
+
+        private static readonly Color BaseFillColor = new Color(0.8f, 0.1f, 0.15f);
+        private const float LowHpRatio = 0.15f;
 
         private void RefreshBar()
         {
             float ratio = boss.MaxHp > 0f ? Mathf.Clamp01(boss.CurrentHp / boss.MaxHp) : 0f;
             fill.fillAmount = ratio;
+            // 빈사(15% 이하): 막대가 심장 뛰듯 밝게 맥동한다.
+            if (ratio > 0f && ratio <= LowHpRatio)
+            {
+                float beat = Mathf.Pow(Mathf.Abs(Mathf.Sin(Time.unscaledTime * 4.2f)), 6f);
+                fill.color = Color.Lerp(BaseFillColor, new Color(1f, 0.6f, 0.55f), beat);
+            }
+            else fill.color = BaseFillColor;
             hpLabel.text = $"{Mathf.CeilToInt(boss.CurrentHp)} / {Mathf.CeilToInt(boss.MaxHp)}";
             // 지나간 눈금은 흐려진다.
             foreach (var (tick, fraction) in ticks)

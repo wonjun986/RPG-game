@@ -119,6 +119,16 @@ namespace Aethoria.Bootstrap
             // 은빛 문틀이 어두운 밤 마을 배경에서 혼자 떠 보여서, 배경 조명 색으로 눌러 주고 발밑 그림자와 보랏빛 번짐을 깐다.
             exitPortal.BlendIntoScene(new Color(0.72f, 0.66f, 0.85f), new Color(0.62f, 0.32f, 1f, 0.45f), -PortalHeightAboveFloor);
 
+            // 진행도에 따른 축하 장식(VillageMood): 가로등·깃발 기둥 꼭대기를 잇는 깃발 줄. 건물(-5) 앞, 캐릭터 뒤.
+            //  첫 줄: 왼쪽 가로등(-14.2) → 대장간 앞 가로등(4.45), 둘째 줄: 그 가로등 → 오른쪽 깃발 기둥(12.9).
+            VillageCelebration.Spawn(stageRoot.transform, new[]
+            {
+                new VillageCelebration.Span { X0 = -14.2f, Y0 = yMin + 3.35f, X1 = 4.45f, Y1 = yMin + 3.35f, Sag = 0.9f },
+                new VillageCelebration.Span { X0 = 4.45f, Y0 = yMin + 3.35f, X1 = 12.9f, Y1 = yMin + 3.3f, Sag = 0.55f },
+            }, xMin, xMax, yMin, -4, night: true);
+            VillageMood.AnnounceOnEnter();
+            VillageChatter.Begin(stageRoot.transform, player.transform);   // NPC 잡담 말풍선
+
             SaveGame();
             Debug.Log("Aethoria: 마을 진입");
         }
@@ -221,6 +231,7 @@ namespace Aethoria.Bootstrap
             noaGO.transform.SetParent(parent);
             noaGO.transform.position = new Vector3(NoaX, floorY, 0f);
             var noa = noaGO.AddComponent<NoaNpc>();
+            NpcChatter.Attach(noaGO.transform, "noa");
             noa.Initialize(player.transform, npcDialogueUI, questManager, dailyQuestManager, saveScreen, inventoryUI, shopUI);
             // 새 게임에서 처음 말을 걸면 상점 대화 전에 스토리 대사가 먼저 나온다. 다 보면 기록하고 저장한다.
             if (noaFirstMeetingPending)
@@ -267,6 +278,7 @@ namespace Aethoria.Bootstrap
             isisGO.transform.SetParent(parent);
             isisGO.transform.position = new Vector3(IsisX, floorY - IsisSink, 0f);
             var isis = isisGO.AddComponent<IsisNpc>();
+            NpcChatter.Attach(isisGO.transform, "isis");
             isis.Initialize(player.transform, npcDialogueUI, inventoryUI, skillLearnUI);
             // 새 게임에서 처음 말을 걸면 연습장 입장 질문 전에 스토리 대사가 먼저 나온다. 다 보면 기록하고 저장한다.
             if (isisFirstMeetingPending)
@@ -313,6 +325,7 @@ namespace Aethoria.Bootstrap
             ellyGO.transform.SetParent(parent);
             ellyGO.transform.position = new Vector3(EllyX, floorY - EllySink, 0f);
             ellyGO.AddComponent<EllyNpc>().Initialize(player.transform, npcDialogueUI, inventoryUI, enhanceUI);
+            NpcChatter.Attach(ellyGO.transform, "elly");
         }
 
         // 연습장: 왼쪽 끝 포탈로 마을(이시스 앞)로 돌아간다. 허수아비는 절대 쓰러지지 않고, 머무는 동안 마나/체력이 계속 가득 찬다.

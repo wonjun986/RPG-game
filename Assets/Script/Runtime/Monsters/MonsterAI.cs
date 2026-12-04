@@ -9,6 +9,9 @@ namespace Aethoria.Monsters
     // 플레이어를 향해 다가가다가 사거리에 들어오면 일정 주기로 단발 공격만 한다.
     // 공격 모션이 있으면 휘두르는 동안 멈춰 서고, 칼이 실제로 닿는 프레임에 맞춰 피해를 준다.
     // 공격 모션이 없는 몬스터(슬라임, 심해 정령 등)는 몸으로 부딪혀 바로 피해를 준다.
+    // 처음에는 제자리 근처를 느릿느릿 서성이다가, 네크로시아가 가까이 오거나 공격하면 머리 위에 "!"를 띄우고
+    // 움찔 뛰어오른 뒤 쫓아온다. 아주 멀리 떨어진 채 한참 지나면 "?"를 띄우고 그 자리에서 다시 서성인다.
+    // 한 마리가 알아채면 근처 동료들도 잠깐 뒤에 줄줄이 "!"를 띄우며 따라 알아챈다(동료 경보 — 한 다리만 건넌다).
     [RequireComponent(typeof(Monster))]
     [RequireComponent(typeof(Rigidbody2D))]
     [RequireComponent(typeof(SpriteRenderer))]
@@ -39,6 +42,43 @@ namespace Aethoria.Monsters
         private float staggerUntil;
         private float knockbackVelocity;
 
+        // ---- 발견 ----
+        private const float NoticeRangeX = 7.5f;   // 이 가로 거리 안에 들어오면 알아챈다(화면 절반쯤)
+        private const float NoticeRangeY = 3.2f;   // 위아래로 이보다 멀면(다른 층) 못 알아챈다
+        private const float LoseRangeX = 15f;      // 쫓다가 이보다 멀어진 채
+        private const float LoseDelay = 3f;        // 이만큼 지나면 놓친다
+        private const float StartleDuration = 0.42f;
+        private const float WanderRadius = 3f;        // 처음 자리에서 좌우로 이만큼까지 서성인다
+        private const float WanderSpeedRatio = 0.5f;  // 쫓을 때 속도의 절반으로 느긋하게
+        private bool alerted;
+        private float startleUntil;
+        private float lostTimer;
+        private Vector2 home;
+        private float wanderTargetX;
+        private float wanderPauseUntil;
+        private float wanderLastX, wanderStuckTime;
+        private Aethoria.Fx.AlertMark mark;
+        private float allyAlertAt = -1f;            // 동료 경보로 알아챌 시각(없으면 -1)
+        private const float AllyAlertRangeX = 5.5f;
+        private const float AllyAlertRangeY = 2.5f;
+
+        private static readonly System.Collections.Generic.List<MonsterAI> All = new System.Collections.Generic.List<MonsterAI>();
+        public bool IsAlerted => alerted;
+
+        // pos 근처(가로 range 안)에 네크로시아를 쫓는 몬스터가 있으면 true(방치 연출이 전투 중엔 켜지지 않게).
+        public static bool AnyAlertedNear(Vector2 pos, float range)
+        {
+            foreach (var ai in All)
+            {
+                if (ai == null || !ai.alerted || ai.monster == null || ai.monster.IsDead) continue;
+                if (Mathf.Abs(ai.transform.position.x - pos.x) <= range) return true;
+            }
+            return false;
+        }
+
+        private void OnEnable() => All.Add(this);
+        private void OnDisable() => All.Remove(this);
+
         private void Awake()
         {
             monster = GetComponent<Monster>();
@@ -59,6 +99,9 @@ namespace Aethoria.Monsters
             knockbackWeight = 1f / (1f + extraHalfWidth * 3f);
 
             monster.OnDamaged += HandleDamaged;
+            home = transform.position;
+            wanderTargetX = home.x;
+            wanderPauseUntil = Time.time + Random.Range(0.2f, 1.2f);
 
             ownCollider = box;
             if (target != null)
@@ -111,10 +154,13 @@ namespace Aethoria.Monsters
         private void OnDestroy()
         {
             if (monster != null) monster.OnDamaged -= HandleDamaged;
+            if (mark != null) Destroy(mark.gameObject);
         }
 
         private void HandleDamaged(Monster _, float __)
         {
+            // 알아채기 전에 맞으면 곧바로 알아챈다(움찔 뛰는 대신 맞아서 밀려나는 경직이 그 자리를 대신한다).
+            if (!alerted && !monster.IsDead && !monster.IsMinigameOpponent) Alert(startle: false);
             if (monster.IsDead || monster.IsMinigameOpponent || monster.IsImmobilized) return;
             float dir = target != null ? Mathf.Sign(transform.position.x - target.transform.position.x) : (spriteRenderer.flipX ? 1f : -1f);
             if (dir == 0f) dir = 1f;
@@ -152,6 +198,30 @@ namespace Aethoria.Monsters
             }
 
             float distance = target.transform.position.x - transform.position.x;
+            float height = target.transform.position.y - transform.position.y;
+
+            if (!alerted)
+            {
+                if (Mathf.Abs(distance) <= NoticeRangeX && Mathf.Abs(height) <= NoticeRangeY) Alert(startle: true);
+                else if (allyAlertAt > 0f && Time.time >= allyAlertAt) Alert(startle: true, fromAlly: true);
+                else { Wander(); return; }
+            }
+
+            // 알아챈 직후: 잠깐 멈춰 플레이어 쪽을 본다(움찔 뛰는 동안).
+            if (Time.time < startleUntil)
+            {
+                body.linearVelocity = new Vector2(0f, body.linearVelocity.y);
+                spriteRenderer.flipX = distance < 0f;
+                return;
+            }
+
+            // 너무 멀어진 채 한참 지나면 놓친다.
+            if (Mathf.Abs(distance) > LoseRangeX)
+            {
+                lostTimer += Time.fixedDeltaTime;
+                if (lostTimer >= LoseDelay) { LoseTrack(); return; }
+            }
+            else lostTimer = 0f;
 
             if (Mathf.Abs(distance) <= contactRange)
             {
@@ -166,6 +236,88 @@ namespace Aethoria.Monsters
                 bool blocked = IsLedgeAhead(direction);
                 body.linearVelocity = new Vector2(blocked ? 0f : direction * moveSpeed, body.linearVelocity.y);
                 spriteRenderer.flipX = direction < 0f;
+            }
+        }
+
+        private void Alert(bool startle, bool fromAlly = false)
+        {
+            alerted = true;
+            lostTimer = 0f;
+            allyAlertAt = -1f;
+            if (monster.IsMinigameOpponent) return;
+            if (!fromAlly) WarnAllies();
+            mark = Aethoria.Fx.AlertMark.Show(transform, true, mark);
+            Aethoria.Fx.ProceduralAudio.PlayCue(Aethoria.Fx.Cue.Alert, 0.8f);
+            if (!startle) return;
+            startleUntil = Time.time + StartleDuration;
+            // 땅에 서 있으면 깜짝 놀라 살짝 뛰어오른다.
+            if (Mathf.Abs(body.linearVelocity.y) < 0.1f) body.linearVelocity = new Vector2(0f, 3.2f);
+        }
+
+        // 근처에서 아직 모르는 동료들에게 알린다. 가까운 동료부터 조금씩 늦게 알아챈다.
+        private void WarnAllies()
+        {
+            Vector2 me = transform.position;
+            foreach (var ai in All)
+            {
+                if (ai == null || ai == this || ai.alerted || ai.allyAlertAt > 0f) continue;
+                if (ai.monster == null || ai.monster.IsDead || ai.monster.IsMinigameOpponent) continue;
+                Vector2 d = (Vector2)ai.transform.position - me;
+                if (Mathf.Abs(d.x) > AllyAlertRangeX || Mathf.Abs(d.y) > AllyAlertRangeY) continue;
+                ai.allyAlertAt = Time.time + 0.18f + Mathf.Abs(d.x) * 0.06f + Random.Range(0f, 0.15f);
+            }
+        }
+
+        private void LoseTrack()
+        {
+            alerted = false;
+            lostTimer = 0f;
+            home = transform.position;
+            wanderTargetX = home.x;
+            wanderPauseUntil = Time.time + 1.2f; // "?" 뜬 동안은 제자리에서 두리번
+            mark = Aethoria.Fx.AlertMark.Show(transform, false, mark);
+            Aethoria.Fx.ProceduralAudio.PlayCue(Aethoria.Fx.Cue.Lost, 0.6f);
+        }
+
+        // 알아채기 전: 처음 자리 근처를 천천히 왔다 갔다 하며 가끔 멈춰 선다.
+        private void Wander()
+        {
+            if (Time.time < wanderPauseUntil)
+            {
+                body.linearVelocity = new Vector2(0f, body.linearVelocity.y);
+                return;
+            }
+            float dx = wanderTargetX - transform.position.x;
+            if (Mathf.Abs(dx) < 0.1f)
+            {
+                wanderPauseUntil = Time.time + Random.Range(0.8f, 2.2f);
+                // 다음 목적지는 지금 자리에서 너무 가깝지 않은 곳으로(제자리에서 꿈틀대기만 하지 않게).
+                float next = home.x + Random.Range(-WanderRadius, WanderRadius);
+                if (Mathf.Abs(next - transform.position.x) < 1f) next = home.x + (transform.position.x > home.x ? -1f : 1f) * Random.Range(1.2f, WanderRadius);
+                wanderTargetX = next;
+                body.linearVelocity = new Vector2(0f, body.linearVelocity.y);
+                return;
+            }
+            float direction = Mathf.Sign(dx);
+            if (IsLedgeAhead(direction))
+            {
+                // 낭떠러지면 돌아선다.
+                wanderTargetX = transform.position.x - direction * 0.6f;
+                wanderPauseUntil = Time.time + Random.Range(0.6f, 1.4f);
+                body.linearVelocity = new Vector2(0f, body.linearVelocity.y);
+                return;
+            }
+            body.linearVelocity = new Vector2(direction * moveSpeed * WanderSpeedRatio, body.linearVelocity.y);
+            spriteRenderer.flipX = direction < 0f;
+            // 벽이나 다른 몬스터에 막혀 제자리걸음이면 포기하고 쉬었다가 다른 곳으로 간다.
+            float x = transform.position.x;
+            wanderStuckTime = Mathf.Abs(x - wanderLastX) < 0.004f ? wanderStuckTime + Time.fixedDeltaTime : 0f;
+            wanderLastX = x;
+            if (wanderStuckTime > 0.5f)
+            {
+                wanderStuckTime = 0f;
+                wanderTargetX = x - direction * 0.6f;
+                wanderPauseUntil = Time.time + Random.Range(0.8f, 1.6f);
             }
         }
 
@@ -229,7 +381,7 @@ namespace Aethoria.Monsters
 
         private void DealDamage()
         {
-            float damage = CombatMath.PhysicalDamage(monster.Attack, target.Stats.defense);
+            float damage = CombatMath.IncomingDamage(monster.Attack, target.Stats.defense);
             target.TakeDamage(damage, transform.position);
         }
     }

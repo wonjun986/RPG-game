@@ -81,8 +81,8 @@ namespace Aethoria.Monsters
         [SerializeField, Range(0f, 1f)] private float enrageHealthFraction = 0.5f;
         [SerializeField] private float enrageWaveDamageMultiplier = 0.9f; // 공격마다 양옆으로 함께 날아가는 검기
         [SerializeField] private float plantDuration = 1.2f;      // 땅에 검을 꽂고 무릎 꿇기(Plant 8프레임)
-        [SerializeField] private float finalePlantDuration = 1.0f; // 종막: 검을 치켜들었다 내리꽂기(FinalePlant 6프레임)
-        [SerializeField] private float finaleIdleCycle = 1.2f;     // 종막: 꽂은 뒤 무릎 꿇은 대기 한 바퀴(FinalePlantIdle 6프레임)
+        [SerializeField] private float finalePlantDuration = 1.2f; // 종막: 검을 치켜들었다 내리꽂기(FinalePlant 8프레임)
+        [SerializeField] private float finaleIdleCycle = 1.6f;     // 종막: 꽂은 뒤 무릎 꿇은 대기 한 바퀴(FinalePlantIdle 8프레임, 느린 숨)
         [SerializeField] private float raiseDuration = 0.8f;      // 검을 하늘로 치켜들기(SpecialRaise 4프레임)
         [SerializeField] private float raiseHold = 0.6f;          // 치켜든 채로 검게 물드는 순간 잠깐 멈춤
         // 분노하면 몸이 어둡게 가라앉는다. 예전엔 거의 검정(0.2, 0.17, 0.24)이라 갑옷·망토 디테일이 뭉개졌는데,
@@ -204,11 +204,11 @@ namespace Aethoria.Monsters
         private const string PlantHoldClip = "PlantHold";
         private const string RaiseClip = "Raise";
         public const string PlantPath = "Art/Monsters/BossKnight/Plant";
-        // 종막 전용 검 꽂기(Final Pattern 6프레임): 검을 머리 위로 치켜들었다가 땅에 내리꽂고 보랏빛 불길 속에 무릎 꿇는다.
+        // 종막 전용 검 꽂기(2026-12-03 새 8프레임): 검을 머리 위로 치켜들었다가 땅에 내리꽂고 보랏빛 불길 속에 무릎 꿇는다.
         private const string FinalePlantClip = "FinalePlant";
         private const string FinalePlantHoldClip = "FinalePlantHold";
         public const string FinalePlantPath = "Art/Monsters/BossKnight/FinalePlant";
-        // 검을 꽂은 뒤 의식이 끝날 때까지 무릎 꿇은 채 보랏빛 불길이 일렁이는 대기(6프레임 반복).
+        // 검을 꽂은 뒤 의식이 끝날 때까지 무릎 꿇은 채 보랏빛 불길이 일렁이는 대기(8프레임 반복).
         public const string FinalePlantIdlePath = "Art/Monsters/BossKnight/FinalePlantIdle";
         public const string EyeSilkPath = "Art/Effects/AliasEyeSilk";
         public const string EyeGlowPath = "Art/Effects/AliasEyeGlow";
@@ -1058,7 +1058,7 @@ namespace Aethoria.Monsters
                 var character = hit.GetComponent<Character>();
                 if (character == null || character.IsDead || !damaged.Add(character)) continue;
 
-                float damage = CombatMath.Finish(CombatMath.BaseDamage(monster.Attack, character.Stats.defense) * multiplier);
+                float damage = CombatMath.Finish(CombatMath.IncomingBase(monster.Attack, character.Stats.defense) * multiplier);
                 character.TakeDamage(damage, origin);
             }
         }

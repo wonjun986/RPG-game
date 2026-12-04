@@ -125,16 +125,11 @@ namespace Aethoria.Stages
                     inventory.AddItem(ItemDatabase.EnhanceStone, entry.EnhanceStones);
                     LootFx.SpawnItem(top, floorY, ItemDatabase.EnhanceStone, entry.EnhanceStones);
                 }
-                if (entry.Potions > 0)
+                var fragment = TreasureChests.FragmentOf(entry.Region);
+                if (entry.Fragments > 0 && fragment != null)
                 {
-                    inventory.AddItem(ItemDatabase.Potion, entry.Potions);
-                    LootFx.SpawnItem(top, floorY, ItemDatabase.Potion, entry.Potions);
-                }
-                var equipment = ItemDatabase.Find(entry.ItemId);
-                if (equipment != null)
-                {
-                    inventory.AddItem(equipment);
-                    LootFx.SpawnItem(top, floorY, equipment);
+                    inventory.AddItem(fragment, entry.Fragments);
+                    LootFx.SpawnItem(top, floorY, fragment, entry.Fragments);
                 }
             }
 
@@ -144,7 +139,8 @@ namespace Aethoria.Stages
 
             string region = TreasureChests.RegionName(entry.Region);
             ShowFloatingText(entry.Secret ? "비밀의 보물을 찾았다!" : "보물상자를 찾았다!",
-                $"{region} 보물 {TreasureChests.OpenedCount(entry.Region)}/{TreasureChests.Total(entry.Region)}  ·  +{entry.Gold:N0}G");
+                $"{region} 보물 {TreasureChests.OpenedCount(entry.Region)}/{TreasureChests.Total(entry.Region)}  ·  +{entry.Gold:N0}G"
+                + (entry.Fragments > 0 ? $"  ·  {region} 파편 +{entry.Fragments}" : ""));
 
             GameBootstrap.SaveGame();
         }

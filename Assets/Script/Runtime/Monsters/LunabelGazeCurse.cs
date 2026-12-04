@@ -287,13 +287,17 @@ namespace Aethoria.Monsters
             rect.offsetMax = Vector2.zero;
         }
 
+        // 체력 1에서 결착 연출이 시작되면 켠다: 쓰러진 것처럼 주시를 거두고 더는 응시하지 않는다.
+        public bool Finished { get; set; }
+
         private void Update()
         {
             if (gazing || boss == null) return;
 
-            if (monster.IsDead && !eyesClosed) CloseWatchingEyes();
-            if (monster.IsDead && player != null && player.ItemsLocked) player.ItemLockedUntil = 0f; // 이기면 주시가 풀린다
-            bool fighting = boss.PhaseTwoStarted && !boss.IsTransforming && !monster.IsDead && player != null && !player.IsDead;
+            bool over = monster.IsDead || Finished;
+            if (over && !eyesClosed) CloseWatchingEyes();
+            if (over && player != null && player.ItemsLocked) player.ItemLockedUntil = 0f; // 이기면 주시가 풀린다
+            bool fighting = boss.PhaseTwoStarted && !boss.IsTransforming && !over && player != null && !player.IsDead;
             timerRoot.SetActive(false); // 제한 시간은 없앴다(응시는 정해진 두 때에만 온다)
             if (debuffText != null && player != null)
                 debuffText.text = !player.ItemsLocked ? string.Empty

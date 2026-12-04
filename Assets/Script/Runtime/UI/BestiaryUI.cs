@@ -442,7 +442,9 @@ namespace Aethoria.UI
             float thumbTop = TravelY0 + (MaxScroll > 0 ? (travel - thumbLength) * scroll / MaxScroll : 0f);
             SetRect(scrollThumb, ThumbX0, thumbTop, ThumbX1, thumbTop + thumbLength);
 
-            progressText.text = $"발견 {Bestiary.DiscoveredCount} / {entries.Length}";
+            // 도감 아래에 보물상자·장신구 파편 진행도도 같이 적는다(릴리의 장신구 교환과 이어지게).
+            progressText.text = $"발견 {Bestiary.DiscoveredCount}/{entries.Length}  ·  상자 {TreasureChests.OpenedTotal}/{TreasureChests.TotalChests}  ·  파편 {TreasureChests.OpenedFragments}/{TreasureChests.TotalFragments}";
+            progressText.horizontalOverflow = HorizontalWrapMode.Overflow;
 
             var current = entries[selected];
             bool discovered = Bestiary.IsDiscovered(current);

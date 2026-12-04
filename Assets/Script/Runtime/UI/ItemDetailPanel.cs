@@ -96,6 +96,7 @@ namespace Aethoria.UI
             }
 
             gradeText = CreateText("Grade", 428f, 55f, 820f, 95f, 32f, GradeColor, TextAnchor.MiddleLeft);
+            gradeText.horizontalOverflow = HorizontalWrapMode.Overflow;   // 방어력이 붙으면 칸보다 길어질 수 있다
             titleText = CreateText("Title", 375f, 95f, 960f, 172f, 60f, TitleColor, TextAnchor.MiddleLeft);
             titleText.fontStyle = FontStyle.Bold;
             // 이름이 길면(예: 공허의 자색 크리스털 갑주) 한 줄에 들어가도록 글자를 줄인다.
@@ -140,7 +141,9 @@ namespace Aethoria.UI
 
             SetCompact(!item.IsEquipment && compactTexture != null);
 
-            gradeText.text = item.GradeLabel;
+            // 배경 그림의 능력치 칸은 4줄(공격력/치명타 확률/스킬/치명타 피해)뿐이라, 방어구의 방어력은 등급 줄 옆에 붙인다.
+            float defense = item.BaseStatsAt(enhanceLevel).defense + item.bonusStats.defense;
+            gradeText.text = defense > 0f ? $"{item.GradeLabel}   <color=#9FD8FF>방어력 +{defense:0.#}</color>" : item.GradeLabel;
             titleText.text = item.DisplayName(enhanceLevel);
             flavorText.text = item.flavorText;
 

@@ -18,8 +18,11 @@ namespace Aethoria.Stages
     //   3) 서서히 사라지고,
     //   4) onFinished(마을 노아 앞으로 돌아가기)를 부른다.
     // 보상(경험치/골드/드랍/퀘스트)은 쓰러진 순간 Monster.OnDied/AnyDied로 이미 처리된다.
+    // 2026-12-04: 1) 앞에 둘이 맞붙다가 붉은 일섬으로 끝내는 결착 연출(LunabelDeathCutscene.Duel.cs)이 먼저 나온다.
+    // 2026-12-04(2): 결착이 있으면 2페이즈 체력이 0이 아니라 1이 되는 순간 시작한다(그동안 쓰러질 피해를 받아도 1로 버틴다).
+    //   레이저 → 대시 회피 → 연속 점프 공격 → 루나벨 반격 → 낫 합 → 붉은 일섬, 그리고 붉은 일섬이 베는 순간 실제로 쓰러진다(Monster.Kill → 보상).
     [RequireComponent(typeof(Monster))]
-    public class LunabelDeathCutscene : MonoBehaviour
+    public partial class LunabelDeathCutscene : MonoBehaviour
     {
         public const string DefeatPath = "Art/Monsters/FinalBoss/Phase1/Defeat";
         private const float DelayAfterBattle = 0.4f;
@@ -30,6 +33,7 @@ namespace Aethoria.Stages
         public static int DefeatHoldIndex(int frameCount) => Mathf.Clamp(DefeatHoldFrame - 1, 0, Mathf.Max(0, frameCount - 1));
         public const float FadeOutDuration = 1.5f;
         private const float DelayBeforeReturn = 0.8f;
+        private const float RewardBeat = 1.8f; // 드랍이 튀어 올랐다가 빨려 들어오는 시간(LootFx 자석 0.9초 + 날아오는 시간)
         // 네크로시아 앞 이만큼(유닛) 떨어진 자리에 루나벨을 세운다. 맵 끝에 걸리면 반대쪽에 세운다.
         private const float StandDistance = 2.2f;
         private const float MapEdgeMargin = 1f;
@@ -55,6 +59,7 @@ namespace Aethoria.Stages
         };
 
         private Monster monster;
+        private FinalBossAI bossAI;
         private Character player;
         private CharacterMovement2D playerMovement;
         private NpcDialogueUI dialogueUI;
@@ -74,6 +79,43 @@ namespace Aethoria.Stages
             monster = GetComponent<Monster>();
             monster.DestroyOnDeath = false;
             monster.OnDied += HandleDied;
+            monster.OnDamaged += HandleDamaged;
+            bossAI = GetComponent<FinalBossAI>();
+        }
+
+        // 결착이 있는 판에서는 2페이즈 동안 쓰러질 피해를 받아도 체력 1로 버틴다(변신하는 순간 EnterPhaseTwo가 꺼 두므로 다시 켠다).
+        private void Update()
+        {
+            if (running || monster == null || bossAI == null || !bossAI.PhaseTwoStarted) return;
+            monster.SurviveLethalHit = CanDuel;
+        }
+
+        // 2페이즈 체력이 1이 되면 결착을 시작한다.
+        private void HandleDamaged(Monster _, float __)
+        {
+            if (running || monster.IsDead || bossAI == null || !bossAI.PhaseTwoStarted || bossAI.IsTransforming) return;
+            if (!CanDuel || monster.CurrentHp > 1f) return;
+            running = true;
+            bossAI.ClearForFinale();
+            var gaze = GetComponent<LunabelGazeCurse>();
+            if (gaze != null) gaze.Finished = true;
+            Object.FindFirstObjectByType<BossHealthUI>()?.BlinkOutAndHide();
+            // 마지막 일격의 슬로모션은 지금 바로 건다(이 타격의 히트스톱은 timeScale이 1이 아니면 걸리지 않는다).
+            if (Time.timeScale > 0f) Time.timeScale = EntrySlowScale;
+            entryFromLastHit = true;
+            Freeze();
+            if (lunaIdleFrames.Length > 0) spriteRenderer.sprite = lunaIdleFrames[0];
+            StartCoroutine(Run());
+        }
+
+        // 루나벨이 다 사라진 뒤에 실제로 쓰러뜨린다. 보상·처치 기록과 드랍·레벨업 연출이 여기서 나가서,
+        // 붉은 일섬이나 마지막 대화 위에 아이템 빛기둥·레벨업 슬로우가 겹치지 않는다. 방금 쓰러뜨렸으면 true.
+        private bool KillForReal()
+        {
+            if (monster == null || monster.IsDead) return false;
+            monster.SurviveLethalHit = false;
+            monster.Kill();
+            return true;
         }
 
         private void Awake()
@@ -81,6 +123,7 @@ namespace Aethoria.Stages
             spriteRenderer = GetComponent<SpriteRenderer>();
             defeatFrames = Resources.LoadAll<Sprite>(DefeatPath);
             System.Array.Sort(defeatFrames, (a, b) => string.CompareOrdinal(a.name, b.name));
+            LoadDuelFrames();
         }
 
         private void HandleDied(Monster _)
@@ -88,7 +131,12 @@ namespace Aethoria.Stages
             if (running) return;
             running = true;
             Freeze();
-            PlaceInFrontOfPlayer();
+            // 결착 연출이 있으면 자리는 결착이 정한다(2페이즈 모습 그대로 맞붙는다).
+            if (CanDuel)
+            {
+                if (lunaIdleFrames.Length > 0) spriteRenderer.sprite = lunaIdleFrames[0];
+            }
+            else PlaceInFrontOfPlayer();
             StartCoroutine(Run());
         }
 
@@ -112,6 +160,9 @@ namespace Aethoria.Stages
                 body.bodyType = RigidbodyType2D.Kinematic;
             }
             foreach (var col in GetComponents<Collider2D>()) col.enabled = false;
+            // 순간이동 도중에 쓰러졌으면 숨겨진 몸과 차원문용 크기를 되돌린다.
+            transform.localScale = Vector3.one;
+            spriteRenderer.enabled = true;
             spriteRenderer.color = Color.white;
             if (defeatFrames.Length > 0) spriteRenderer.sprite = defeatFrames[0];
             HideHealthBar();
@@ -140,7 +191,12 @@ namespace Aethoria.Stages
         private IEnumerator Run()
         {
             if (playerMovement != null) playerMovement.SetCutsceneLocked(true);
-            yield return new WaitForSeconds(DelayAfterBattle);
+            if (CanDuel)
+            {
+                if (entryFromLastHit) yield return FinaleEntry();
+                yield return RunDuelSkippable();
+            }
+            else yield return new WaitForSeconds(DelayAfterBattle);
 
             // 1) 무릎이 꺾여 바닥을 짚은 모습(DefeatHoldFrame)까지 재생하고 거기서 멈춘다.
             int hold = DefeatHoldIndex(defeatFrames.Length);
@@ -177,6 +233,9 @@ namespace Aethoria.Stages
                 yield return null;
             }
             spriteRenderer.color = new Color(1f, 1f, 1f, 0f);
+
+            // 사라진 자리에서 보상이 튀어나와 네크로시아에게 빨려 들어오는 걸 보고 나서 엔딩으로 간다.
+            if (KillForReal()) yield return new WaitForSeconds(RewardBeat);
             yield return new WaitForSeconds(DelayBeforeReturn);
 
             // 4) 마을로 돌아간다. 스테이지가 통째로 다시 지어지며 이 오브젝트도 함께 지워진다.
@@ -205,14 +264,21 @@ namespace Aethoria.Stages
             if (finished) return;
             finished = true;
             if (playerMovement != null) playerMovement.SetCutsceneLocked(false);
+            BgmPlayer.FadeTo(1f, 0.3f);
+            if (entryFromLastHit && Time.timeScale > 0f && Time.timeScale < 1f) Time.timeScale = 1f;
         }
 
         // 연출 도중 스테이지가 다시 지어지면 루나벨과 함께 지워지므로, 막아 둔 것들을 풀고 나간다.
         private void OnDestroy()
         {
-            if (monster != null) monster.OnDied -= HandleDied;
+            if (monster != null)
+            {
+                monster.OnDied -= HandleDied;
+                monster.OnDamaged -= HandleDamaged;
+            }
             if (!running || finished) return;
             dialogueUI?.Hide();
+            CleanupDuel();
             Finish();
         }
     }

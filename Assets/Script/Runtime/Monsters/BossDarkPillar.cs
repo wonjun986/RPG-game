@@ -76,7 +76,7 @@ namespace Aethoria.Monsters
             if (!overlapX || !overlapY) return;
 
             hit = true;
-            target.TakeDamage(CombatMath.PhysicalDamage(damageAttack, target.Stats.defense), bottom);
+            target.TakeDamage(CombatMath.IncomingDamage(damageAttack, target.Stats.defense), bottom);
         }
     }
 }

@@ -130,15 +130,23 @@ namespace Aethoria.Stages
             UpdateInteraction();
         }
 
+        private bool greetNear;
+
         private void UpdateProximity()
         {
             if (player == null) return;
 
-            bool nowInRange = ((Vector2)player.position - (Vector2)transform.position).sqrMagnitude <= interactRadius * interactRadius;
+            bool near = ((Vector2)player.position - (Vector2)transform.position).sqrMagnitude <= interactRadius * interactRadius;
+            // 인사 동작은 엔딩 연출 중에도 한다(말을 거는 것만 막는다).
+            if (near != greetNear)
+            {
+                greetNear = near;
+                if (near) idleAnimation?.RequestGreet();
+            }
+            bool nowInRange = near && !Aethoria.Bootstrap.GameBootstrap.NpcInteractionBlocked; // 엔딩 연출 중에는 말을 걸 수 없다
             if (nowInRange == inRange) return;
 
             inRange = nowInRange;
-            if (inRange) idleAnimation?.RequestGreet();
             if (promptText != null) promptText.gameObject.SetActive(inRange && !talking);
         }
 
@@ -192,7 +200,7 @@ namespace Aethoria.Stages
             state = TalkState.Choice;
             if (promptText != null) promptText.gameObject.SetActive(false);
             if (playerMovement != null) playerMovement.SetInputLocked(true);
-            dialogueUI?.Show(TalkFrame, ChoiceLine, TalkTextLeft, SpeakerName);
+            dialogueUI?.Show(TalkFrame, VillageMood.WithChoice("elly", ChoiceLine), TalkTextLeft, SpeakerName);
         }
 
         private void ShowNextLine()

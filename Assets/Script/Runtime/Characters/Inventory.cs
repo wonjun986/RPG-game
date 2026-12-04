@@ -24,12 +24,29 @@ namespace Aethoria.Characters
 
         public int GetCount(string itemId) => counts.TryGetValue(itemId, out var count) ? count : 0;
 
-        public void AddItem(ItemData item, int count = 1)
-        {
-            if (item == null || count <= 0) return;
+        // 포션(소모품)은 종류마다 이만큼까지만 들고 다닐 수 있다(2026-12-02). 넘치는 몫은 받지 않는다.
+        public const int MaxConsumableCarry = 5;
 
-            counts[item.id] = GetCount(item.id) + count;
-            OnItemAdded?.Invoke(item, count);
+        // 이 아이템을 앞으로 몇 개 더 받을 수 있는지(소모품만 제한, 나머지는 사실상 무제한).
+        public int RoomFor(ItemData item)
+        {
+            if (item == null) return 0;
+            return item.IsConsumable ? Mathf.Max(0, MaxConsumableCarry - GetCount(item.id)) : int.MaxValue;
+        }
+
+        // 실제로 받은 개수를 돌려준다(소모품이 상한에 걸리면 count보다 적거나 0).
+        public int AddItem(ItemData item, int count = 1)
+        {
+            if (item == null || count <= 0) return 0;
+
+            int added = Mathf.Min(count, RoomFor(item));
+            if (added < count)
+                Aethoria.UI.ChoicePopup.Toast($"{item.itemName}은(는) 최대 {MaxConsumableCarry}개까지 들 수 있습니다.");
+            if (added <= 0) return 0;
+
+            counts[item.id] = GetCount(item.id) + added;
+            OnItemAdded?.Invoke(item, added);
+            return added;
         }
 
         // 강화 재료 소모 등. 보유량이 모자라면 아무것도 하지 않고 false를 반환한다.
@@ -97,7 +114,10 @@ namespace Aethoria.Characters
 
             foreach (var entry in entries)
             {
-                if (entry.count > 0) counts[entry.itemId] = entry.count;
+                if (entry.count <= 0) continue;
+                // 상한이 생기기 전 세이브에 포션이 더 많이 있어도 상한까지만 남긴다.
+                var item = ItemDatabase.Find(entry.itemId);
+                counts[entry.itemId] = item != null && item.IsConsumable ? Mathf.Min(entry.count, MaxConsumableCarry) : entry.count;
             }
         }
 

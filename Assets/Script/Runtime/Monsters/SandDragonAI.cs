@@ -88,7 +88,7 @@ namespace Aethoria.Monsters
         [SerializeField] private float highHoldTime = 2.5f;      // 높은 곳에 이만큼 계속 머물면 포효한다(점프 한 번으로는 안 나온다)
         [SerializeField] private float roarCooldown = 12f;
         [SerializeField] private float roarDuration = 1.3f;      // 포효 6프레임 전체 길이
-        [SerializeField, Range(0f, 1f)] private float roarImpactTiming = 0.45f; // 입을 크게 벌리는 순간
+        [SerializeField, Range(0f, 1f)] private float roarImpactTiming = 0.5f; // 입을 크게 벌리는 순간
         [SerializeField] private float roarHold = 0.5f;          // 포효 뒤 잠깐 멈춰 있는 시간
         [SerializeField] private float whirlFrontOffset = 3.5f;  // 몸 중심에서 첫 회오리가 솟는 곳(몸 바로 앞)까지 거리
         [SerializeField] private float whirlBeyondPlayer = 4f;   // 플레이어 너머 이만큼 떨어진 곳에서 두 번째 회오리가 솟는다
@@ -142,21 +142,21 @@ namespace Aethoria.Monsters
         private const string ChargeFireClip = "ChargeFire";
         public const string ChargePath = "Art/Monsters/SandDragon/Charge";
         public const string BeamPath = "Art/Effects/SandDragonBeam";
-        // 충전 프레임(150px = 1칸, 피벗 아래 가운데)에서 입에 문 구슬은 피벗보다 이만큼 앞/위에 있다(원화 px 133, 237).
+        // 충전 프레임(150px = 1칸, 피벗 아래 가운데)에서 입에 문 구슬은 피벗보다 이만큼 앞/위에 있다(원화 px 101, 252).
         // 모래룡 오브젝트를 키워 두므로(GameBootstrap.SandDragonScale) 쓸 때 오브젝트 배율을 곱한다.
-        private static readonly Vector2 ChargeOrbOffset = new Vector2(133f / 150f, 237f / 150f);
-        // 빔 칸 그림(512x512, 240px = 1칸, 피벗 아래 가운데)의 출발점(오른쪽 위 별)과 충돌점(왼쪽 아래) — 칸 왼쪽 위 기준 px.
-        private static readonly Vector2 BeamOriginPx = new Vector2(475f, 24f);
-        private static readonly Vector2 BeamEndPx = new Vector2(21f, 451f);
-        private const float BeamCellPx = 512f;
+        private static readonly Vector2 ChargeOrbOffset = new Vector2(101f / 150f, 252f / 150f);
+        // 빔 칸 그림(1145x270 가로 빔, 240px = 1칸, 피벗 아래 가운데)의 출발점(왼쪽 구슬)과 충돌점(오른쪽 폭발 중심) — 칸 왼쪽 위 기준 px.
+        private static readonly Vector2 BeamOriginPx = new Vector2(79f, 156f);
+        private static readonly Vector2 BeamEndPx = new Vector2(1080f, 156f);
+        private static readonly Vector2 BeamCellPx = new Vector2(1145f, 270f);
         private const float BeamPixelsPerUnit = 240f;
         private const float BeamFrameInterval = 0.06f;
         // 빔 그림(beam_01~06)마다 실제로 그려진 범위. 줄기 방향으로 출발점(0)~충돌점(1) 중 어디부터 어디까지,
         // 줄기에서 수직으로 몇 px까지 퍼져 있는지(흩날리는 모래 조각까지, 칸 가장자리에 걸친 이웃 그림 조각은 빼고 잰 값).
         private static readonly Vector3[] BeamFrameShapes =
         {
-            new Vector3(0.04f, 0.84f, 79f), new Vector3(0.05f, 0.96f, 78f), new Vector3(0.05f, 0.99f, 81f),
-            new Vector3(0.00f, 0.96f, 112f), new Vector3(0.00f, 0.96f, 140f), new Vector3(0.02f, 1.00f, 95f),
+            new Vector3(0.00f, 1.04f, 17f), new Vector3(0.00f, 1.05f, 29f), new Vector3(0.00f, 1.06f, 65f),
+            new Vector3(0.00f, 1.06f, 100f), new Vector3(0.00f, 1.06f, 105f), new Vector3(0.00f, 1.06f, 101f),
         };
         // 등장 연출(SandDragonIntroCutscene) 동안에는 움직이지도, 닿아도 전투를 열지도 않는다(연출이 직접 연다).
         private bool heldForIntro;
@@ -240,7 +240,7 @@ namespace Aethoria.Monsters
             if (bodyCollider.Distance(targetCollider).distance > 0.05f) return;
 
             contactTimer = contactInterval;
-            float damage = CombatMath.Finish(CombatMath.BaseDamage(monster.Attack, target.Stats.defense) * contactDamageMultiplier);
+            float damage = CombatMath.Finish(CombatMath.IncomingBase(monster.Attack, target.Stats.defense) * contactDamageMultiplier);
             target.TakeDamage(damage, transform.position);
         }
 
@@ -376,7 +376,7 @@ namespace Aethoria.Monsters
                 Vector2 offset = (Vector2)target.transform.position - impact;
                 if (offset.magnitude <= slamRadius)
                 {
-                    float damage = CombatMath.Finish(CombatMath.BaseDamage(monster.Attack, target.Stats.defense) * slamDamageMultiplier);
+                    float damage = CombatMath.Finish(CombatMath.IncomingBase(monster.Attack, target.Stats.defense) * slamDamageMultiplier);
                     target.TakeDamage(damage, impact);
                 }
             }
@@ -496,7 +496,7 @@ namespace Aethoria.Monsters
             foreach (var hit in Physics2D.OverlapBoxAll(center, new Vector2(tailHitWidth, height), 0f))
             {
                 if (hit.GetComponent<Character>() != target) continue;
-                float damage = CombatMath.Finish(CombatMath.BaseDamage(monster.Attack, target.Stats.defense) * tailStrikeDamageMultiplier);
+                float damage = CombatMath.Finish(CombatMath.IncomingBase(monster.Attack, target.Stats.defense) * tailStrikeDamageMultiplier);
                 target.TakeDamage(damage, bottomCenter);
                 return;
             }
@@ -614,7 +614,7 @@ namespace Aethoria.Monsters
                     nextHit += beamHitInterval;
                     if (target != null && !target.IsDead && BeamTouches(origin, impact, frame))
                     {
-                        float damage = CombatMath.Finish(CombatMath.BaseDamage(monster.Attack, target.Stats.defense) * beamHitDamageMultiplier);
+                        float damage = CombatMath.Finish(CombatMath.IncomingBase(monster.Attack, target.Stats.defense) * beamHitDamageMultiplier);
                         target.TakeDamage(damage, impact, hitReaction: false);
                     }
                 }
@@ -662,7 +662,7 @@ namespace Aethoria.Monsters
             float artAngle = Mathf.Atan2(artDir.y, artDir.x) * Mathf.Rad2Deg;
             var rotation = Quaternion.Euler(0f, 0f, -artAngle);
             // 피벗(아래 가운데)에서 그림 속 출발점까지의 거리. 출발점이 부모 원점에 오게 자식을 옮긴다.
-            Vector2 originFromPivot = new Vector2(BeamOriginPx.x - BeamCellPx * 0.5f, BeamCellPx - BeamOriginPx.y) / BeamPixelsPerUnit;
+            Vector2 originFromPivot = new Vector2(BeamOriginPx.x - BeamCellPx.x * 0.5f, BeamCellPx.y - BeamOriginPx.y) / BeamPixelsPerUnit;
             art.transform.localRotation = rotation;
             art.transform.localPosition = -(rotation * originFromPivot);
             return renderer;
@@ -673,7 +673,9 @@ namespace Aethoria.Monsters
             Vector2 want = impact - origin;
             beamObject.transform.position = origin;
             beamObject.transform.rotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(want.y, want.x) * Mathf.Rad2Deg);
-            beamObject.transform.localScale = new Vector3(want.magnitude / BeamArtDirection().magnitude, beamThickness, 1f);
+            // 그림은 오른쪽으로 쏘는 빔이라, 왼쪽으로 돌리면 위아래가 뒤집혀 폭발이 땅속으로 튄다. 그럴 땐 세로로 한 번 더 뒤집는다.
+            float flip = want.x < 0f ? -1f : 1f;
+            beamObject.transform.localScale = new Vector3(want.magnitude / BeamArtDirection().magnitude, beamThickness * flip, 1f);
         }
 
         private static Vector2 BeamArtDirection() =>

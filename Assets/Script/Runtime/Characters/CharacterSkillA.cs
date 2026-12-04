@@ -21,7 +21,8 @@ namespace Aethoria.Characters
         [SerializeField] private float rechargeCooldown = 2f;
         // 충전과 별개로, 한 번 쓴 뒤 다시 쓰기까지 최소 간격(충전이 남아 있어도 연타로 겹쳐 쓰지 못하게).
         [SerializeField] private float useInterval = 0.5f;
-        [SerializeField] private float damageMultiplier = 0.9f; // 원형에서 일자로 좁아진 만큼 한 방을 키웠다
+        // 기본 공격 한 타(1.0, 마무리 1.5)보다 확실히 세게(2026-12-04: 0.9는 기본 공격보다 약했다). 3충전 연속 = 약 5.4배.
+        [SerializeField] private float damageMultiplier = 1.8f;
         [SerializeField] private float reachForward = 3.9f;     // 몸 앞으로 닿는 거리 = 참격 그림 앞 끝(가장 크게 퍼진 장 기준)
         [SerializeField] private float reachBack = 0.6f;        // 뒤에서 앞으로 휘두르므로 등 뒤도 살짝 벤다
         [SerializeField] private float hitHeight = 2.2f;

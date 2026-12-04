@@ -11,6 +11,7 @@ namespace Aethoria.Data
         public float critChance;   // 치명타 확률(%)
         public float skillDamage;  // 스킬 피해 증가(%)
         public float critDamage;   // 치명타 피해량 증가(%)
+        public float defense;      // 방어력(고정값, 방어구에만 붙는다)
 
         // 모든 능력치에 같은 배율을 곱한다(강화 단계 보정용). 소수 첫째 자리까지만 남긴다.
         public ItemStats Scaled(float multiplier)
@@ -21,6 +22,7 @@ namespace Aethoria.Data
                 critChance = Round1(critChance * multiplier),
                 skillDamage = Round1(skillDamage * multiplier),
                 critDamage = Round1(critDamage * multiplier),
+                defense = Round1(defense * multiplier),
             };
         }
 
@@ -34,6 +36,7 @@ namespace Aethoria.Data
                 critChance = a.critChance + b.critChance,
                 skillDamage = a.skillDamage + b.skillDamage,
                 critDamage = a.critDamage + b.critDamage,
+                defense = a.defense + b.defense,
             };
         }
     }

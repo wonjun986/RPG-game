@@ -51,6 +51,15 @@ namespace Aethoria.Bootstrap
 
             SpawnLily(stageRoot.transform, yMin);
 
+            // 진행도에 따른 축하 장식(VillageMood): 양쪽 가로등(-9, 14) 사이에 깃발 줄. 2단계부터 한 줄 더(조금 위로).
+            VillageCelebration.Spawn(stageRoot.transform, new[]
+            {
+                new VillageCelebration.Span { X0 = -9f, Y0 = yMin + 3.5f, X1 = 14f, Y1 = yMin + 3.5f, Sag = 1.1f },
+                new VillageCelebration.Span { X0 = -9f, Y0 = yMin + 3.75f, X1 = 14f, Y1 = yMin + 3.75f, Sag = 0.7f },
+            }, xMin, xMax, yMin, -5, night: false);
+            VillageMood.AnnounceOnEnter();
+            VillageChatter.Begin(stageRoot.transform, player.transform);   // NPC 잡담 말풍선
+
             Debug.Log("Aethoria: 엔스룸 마을 진입");
         }
 
@@ -160,6 +169,7 @@ namespace Aethoria.Bootstrap
             lilyGO.transform.SetParent(parent);
             lilyGO.transform.position = new Vector3(LilyX, floorY, 0f);
             lilyGO.AddComponent<LilyNpc>().Initialize(player.transform, npcDialogueUI, bestiaryUI);
+            NpcChatter.Attach(lilyGO.transform, "lily");
         }
 
         // 절망의 언덕: 붉은 달 아래 무너진 언덕을 달려 올라 끝의 결전장에서 최종보스 루나벨과 싸운다(150칸).

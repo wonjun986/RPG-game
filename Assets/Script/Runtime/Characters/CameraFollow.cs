@@ -110,6 +110,8 @@ namespace Aethoria.Characters
             lens.FarClipPlane = cam.farClipPlane;
             vcam.Lens = lens;
             zoomTarget = -1f;
+            punchApplied = 0f;   // 렌즈를 기본 크기로 새로 잡았으니 줌 펀치도 처음부터
+            punchTime = -1f;
             shakeTime = 0f;
             shaker.Offset = Vector2.zero;
 
@@ -122,6 +124,7 @@ namespace Aethoria.Characters
             confiner.InvalidateBoundingShapeCache();
 
             ApplyDamping();
+            lookAhead = lookAheadVelocity = 0f; // 새 스테이지는 가운데에서 시작
             UpdateAnchor();
             followBody.FollowOffset = new Vector3(0f, 0f, transform.position.z - anchor.position.z);
 
@@ -194,6 +197,32 @@ namespace Aethoria.Characters
         public void ClearViewOverride() => overrideY = null;
         private float? overrideY;
 
+        // ---- 앞을 내다보기(2026-12-05) ----
+        // 주인공을 따라갈 때 달리는 쪽으로 화면을 조금 앞당겨 앞에서 오는 몹·패턴이 일찍 보이게 한다. 멈추면 바라보는 쪽으로
+        // 조금만 남긴다. 연출 잠금 중이거나 다른 대상을 비추는 동안(SetTarget)에는 천천히 가운데로 돌아온다.
+        private const float LookAheadRun = 1.3f;
+        private const float LookAheadIdle = 0.4f;
+        private const float LookAheadSmooth = 0.55f;
+        private float lookAhead, lookAheadVelocity;
+        private Transform lookAheadOwner;
+        private CharacterMovement2D lookAheadMovement;
+        private Rigidbody2D lookAheadBody;
+
+        private float LookAheadTarget()
+        {
+            if (target == null) return 0f;
+            if (lookAheadOwner != target)
+            {
+                lookAheadOwner = target;
+                lookAheadMovement = target.GetComponent<CharacterMovement2D>();
+                lookAheadBody = target.GetComponent<Rigidbody2D>();
+            }
+            if (lookAheadMovement == null || lookAheadMovement.IsCutsceneLocked) return 0f;
+            float vx = lookAheadBody != null ? lookAheadBody.linearVelocity.x : 0f;
+            if (Mathf.Abs(vx) > 0.5f) return Mathf.Sign(vx) * LookAheadRun;
+            return lookAheadMovement.FacingDirection.x * LookAheadIdle;
+        }
+
         private void ApplyDamping()
         {
             if (followBody == null) return;
@@ -201,7 +230,10 @@ namespace Aethoria.Characters
             followBody.TrackerSettings.PositionDamping = new Vector3(d, d, 0f);
         }
 
-        private float CurrentOrthoSize => vcam != null ? vcam.Lens.OrthographicSize : cam.orthographicSize;
+        public float CurrentOrthoSize => vcam != null ? vcam.Lens.OrthographicSize : cam.orthographicSize;
+        public float BaseOrthoSize => baseOrthoSize;
+        // 지금 확대/축소가 걸려 있는 목표 크기(없으면 -1). 방치 연출이 다른 연출의 줌을 건드리지 않았는지 볼 때 쓴다.
+        public float ZoomTargetSize => zoomTarget;
 
         private float DesiredY()
         {
@@ -215,12 +247,47 @@ namespace Aethoria.Characters
         private void UpdateAnchor()
         {
             if (anchor == null || target == null) return;
-            anchor.position = new Vector3(target.position.x, DesiredY(), 0f);
+            anchor.position = new Vector3(target.position.x + lookAhead, DesiredY(), 0f);
+        }
+
+        // ---- 줌 펀치(치명타) ----
+        // 아주 짧게 화면을 살짝 당겼다가 돌려놓는다. 다른 줌(ZoomTo)과 섞이지 않게, 매 프레임 지난번에 뺀 만큼을
+        // 먼저 되돌린 뒤 줌을 처리하고 다시 뺀다. 히트스톱으로 시간이 거의 멈춰도 돌아오도록 실제 시간으로 잰다.
+        private float punchAmount, punchTime = -1f, punchDuration, punchApplied;
+
+        public void Punch(float ratio, float duration)
+        {
+            // 화면 흔들림을 끈 설정이면 줌 펀치도 하지 않는다(멀미 방지).
+            if (!Aethoria.Save.GameSettings.ScreenShake || baseOrthoSize <= 0f) return;
+            punchAmount = Mathf.Max(punchTime >= 0f ? punchAmount : 0f, baseOrthoSize * ratio);
+            punchDuration = Mathf.Max(0.05f, duration);
+            punchTime = 0f;
+        }
+
+        private void SetPunch(float amount)
+        {
+            if (Mathf.Approximately(amount, punchApplied)) return;
+            var lens = vcam.Lens;
+            lens.OrthographicSize += punchApplied - amount;
+            vcam.Lens = lens;
+            punchApplied = amount;
+            confiner.InvalidateLensCache();
         }
 
         private void LateUpdate()
         {
             if (target == null || vcam == null) return;
+
+            float punch = 0f;
+            if (punchTime >= 0f)
+            {
+                punchTime += Time.unscaledDeltaTime;
+                float t = punchTime / punchDuration;
+                // 처음 25%에 확 당겨지고 나머지 동안 부드럽게 돌아온다.
+                punch = t >= 1f ? 0f : punchAmount * (t < 0.25f ? t / 0.25f : 1f - Mathf.SmoothStep(0f, 1f, (t - 0.25f) / 0.75f));
+                if (t >= 1f) punchTime = -1f;
+            }
+            SetPunch(0f);
 
             if (zoomTarget > 0f && !Mathf.Approximately(vcam.Lens.OrthographicSize, zoomTarget))
             {
@@ -230,6 +297,8 @@ namespace Aethoria.Characters
                 confiner.InvalidateLensCache();
             }
 
+            SetPunch(punch);
+            lookAhead = Mathf.SmoothDamp(lookAhead, LookAheadTarget(), ref lookAheadVelocity, LookAheadSmooth, Mathf.Infinity, Time.unscaledDeltaTime);
             UpdateAnchor();
 
             if (shakeTime > 0f)

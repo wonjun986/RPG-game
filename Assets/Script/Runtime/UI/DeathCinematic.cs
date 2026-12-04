@@ -49,6 +49,28 @@ namespace Aethoria.UI
         private RectTransform logoRect;
         private Text prompt;
 
+        // 쓰러졌을 때의 선택지(2026-12-03): ←→로 고르고 Z/Enter로 정한다. SetChoices를 부른 경우에만 쓴다.
+        private static readonly Color OptionDim = new Color(0.52f, 0.47f, 0.52f, 1f);
+        private static readonly Color OptionBright = new Color(1f, 0.93f, 0.86f, 1f);
+        private const float ChoiceY = -170f;
+        private const float ChoiceSpacing = 190f;
+        private RectTransform choiceRoot;
+        private CanvasGroup choiceGroup;
+        private OptionView[] options;
+        private Text choiceDesc;
+        private string[] choiceDescs;
+        private int choice;
+
+        private class OptionView
+        {
+            public RectTransform Root;
+            public Image Bar, LineTop, LineBottom;
+            public RectTransform DiamondL, DiamondR;
+            public Image DiamondLImage, DiamondRImage;
+            public Text Label;
+            public float Weight;
+        }
+
         public bool IsShowing => gameObject.activeSelf;
         // Play(allowAlternate: true)에서 Z/Enter 대신 X를 눌러 끝냈는지(쓰러졌을 때: Z = 재도전, X = 마을로).
         public bool AlternateChosen { get; private set; }
@@ -120,6 +142,223 @@ namespace Aethoria.UI
             prompt.text = promptText;
         }
 
+        // 쓰러졌을 때 쓰는 두 갈래 선택지를 만든다. 부르면 Play(allowAlternate: true)가 깜빡이는 안내 문구 대신 이 선택지를 띄운다.
+        public void SetChoices(string firstLabel, string firstDesc, string secondLabel, string secondDesc)
+        {
+            var rect = (RectTransform)transform;
+            choiceDescs = new[] { firstDesc, secondDesc };
+            logoRect.anchoredPosition = new Vector2(0f, 75f);
+
+            var go = new GameObject("Choices", typeof(RectTransform), typeof(CanvasGroup));
+            choiceRoot = (RectTransform)go.transform;
+            choiceRoot.SetParent(rect, false);
+            choiceRoot.anchorMin = choiceRoot.anchorMax = new Vector2(0.5f, 0.5f);
+            choiceRoot.sizeDelta = new Vector2(900f, 260f);
+            choiceGroup = go.GetComponent<CanvasGroup>();
+            choiceGroup.blocksRaycasts = false;
+
+            var barSprite = MakeBarSprite();
+            var lineSprite = MakeLineSprite();
+            options = new[]
+            {
+                BuildOption(barSprite, lineSprite, firstLabel, -ChoiceSpacing),
+                BuildOption(barSprite, lineSprite, secondLabel, ChoiceSpacing),
+            };
+
+            choiceDesc = MakeChoiceText("Desc", new Vector2(0f, ChoiceY - 58f), 19, FontStyle.Normal, new Color(0.78f, 0.7f, 0.72f, 1f));
+            MakeChoiceText("Hint", new Vector2(0f, ChoiceY - 118f), 16, FontStyle.Normal, new Color(0.55f, 0.5f, 0.55f, 0.9f))
+                .text = "←  →  선택        Z  결정        X  마을로";
+            choiceRoot.gameObject.SetActive(false);
+        }
+
+        private OptionView BuildOption(Sprite barSprite, Sprite lineSprite, string label, float x)
+        {
+            var view = new OptionView();
+            var go = new GameObject("Option_" + label, typeof(RectTransform));
+            view.Root = (RectTransform)go.transform;
+            view.Root.SetParent(choiceRoot, false);
+            view.Root.anchorMin = view.Root.anchorMax = new Vector2(0.5f, 0.5f);
+            view.Root.anchoredPosition = new Vector2(x, ChoiceY);
+            view.Root.sizeDelta = new Vector2(330f, 58f);
+
+            view.Bar = CreateFullImage(view.Root, "Bar");
+            view.Bar.sprite = barSprite;
+            view.LineTop = MakeLine(view.Root, lineSprite, 1f);
+            view.LineBottom = MakeLine(view.Root, lineSprite, 0f);
+
+            view.DiamondL = MakeDiamond(view.Root, out view.DiamondLImage);
+            view.DiamondR = MakeDiamond(view.Root, out view.DiamondRImage);
+
+            var textGO = new GameObject("Label", typeof(RectTransform), typeof(Text), typeof(Shadow));
+            var textRect = (RectTransform)textGO.transform;
+            textRect.SetParent(view.Root, false);
+            StretchFull(textRect);
+            view.Label = textGO.GetComponent<Text>();
+            view.Label.font = prompt.font;
+            view.Label.fontSize = 30;
+            view.Label.fontStyle = FontStyle.Bold;
+            view.Label.alignment = TextAnchor.MiddleCenter;
+            view.Label.raycastTarget = false;
+            view.Label.text = label;
+            var shadow = textGO.GetComponent<Shadow>();
+            shadow.effectColor = new Color(0f, 0f, 0f, 0.8f);
+            shadow.effectDistance = new Vector2(2f, -2f);
+            return view;
+        }
+
+        private static Image MakeLine(RectTransform parent, Sprite sprite, float anchorY)
+        {
+            var go = new GameObject("Line", typeof(RectTransform), typeof(Image));
+            var rect = (RectTransform)go.transform;
+            rect.SetParent(parent, false);
+            rect.anchorMin = new Vector2(0f, anchorY);
+            rect.anchorMax = new Vector2(1f, anchorY);
+            rect.pivot = new Vector2(0.5f, anchorY);
+            rect.sizeDelta = new Vector2(0f, 2f);
+            var image = go.GetComponent<Image>();
+            image.sprite = sprite;
+            image.raycastTarget = false;
+            return image;
+        }
+
+        private static RectTransform MakeDiamond(RectTransform parent, out Image image)
+        {
+            var go = new GameObject("Diamond", typeof(RectTransform), typeof(Image));
+            var rect = (RectTransform)go.transform;
+            rect.SetParent(parent, false);
+            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
+            rect.sizeDelta = new Vector2(11f, 11f);
+            rect.localRotation = Quaternion.Euler(0f, 0f, 45f);
+            image = go.GetComponent<Image>();
+            image.raycastTarget = false;
+            return rect;
+        }
+
+        private Text MakeChoiceText(string name, Vector2 position, int size, FontStyle style, Color color)
+        {
+            var go = new GameObject(name, typeof(RectTransform), typeof(Text));
+            var rect = (RectTransform)go.transform;
+            rect.SetParent(choiceRoot, false);
+            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
+            rect.anchoredPosition = position;
+            rect.sizeDelta = new Vector2(900f, 34f);
+            var text = go.GetComponent<Text>();
+            text.font = prompt.font;
+            text.fontSize = size;
+            text.fontStyle = style;
+            text.alignment = TextAnchor.MiddleCenter;
+            text.color = color;
+            text.raycastTarget = false;
+            return text;
+        }
+
+        // 가운데가 진하고 양 끝·위아래로 갈수록 투명해지는 핏빛 띠(고른 선택지 뒤에 깔린다).
+        private static Sprite MakeBarSprite()
+        {
+            const int w = 256, h = 32;
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            var px = new Color32[w * h];
+            for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                float u = Mathf.Abs((x + 0.5f) / w * 2f - 1f), v = Mathf.Abs((y + 0.5f) / h * 2f - 1f);
+                float a = (1f - Mathf.SmoothStep(0.35f, 1f, u)) * (1f - Mathf.SmoothStep(0.55f, 1f, v));
+                px[y * w + x] = new Color32(120, 6, 14, (byte)(a * 255f));
+            }
+            tex.SetPixels32(px);
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f));
+        }
+
+        // 가운데가 밝고 양 끝으로 사라지는 가는 금빛-붉은 선.
+        private static Sprite MakeLineSprite()
+        {
+            const int w = 256, h = 2;
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            var px = new Color32[w * h];
+            for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                float u = Mathf.Abs((x + 0.5f) / w * 2f - 1f);
+                float a = 1f - Mathf.SmoothStep(0.15f, 1f, u);
+                px[y * w + x] = new Color32(255, 150, 110, (byte)(a * 255f));
+            }
+            tex.SetPixels32(px);
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f));
+        }
+
+        // 선택지를 띄우고 고를 때까지 기다린다. 끝나면 choice에 고른 번호(0 = 첫째, 1 = 둘째)가 남는다.
+        private IEnumerator ChooseRoutine()
+        {
+            choice = 0;
+            foreach (var o in options) o.Weight = 0f;
+            choiceDesc.text = choiceDescs[0];
+            choiceRoot.gameObject.SetActive(true);
+            choiceRoot.anchoredPosition = new Vector2(0f, -14f);
+            choiceGroup.alpha = 0f;
+
+            float clock = 0f;
+            float fadeIn = 0f;
+            float descAlpha = 1f;
+            bool decided = false;
+            float decidedAt = 0f;
+            while (true)
+            {
+                float dt = Time.unscaledDeltaTime;
+                clock += dt;
+                fadeIn = Mathf.Min(1f, fadeIn + dt / 0.45f);
+                float eased = 1f - (1f - fadeIn) * (1f - fadeIn);
+                choiceGroup.alpha = eased;
+                choiceRoot.anchoredPosition = new Vector2(0f, Mathf.Lerp(-14f, 0f, eased));
+
+                var keyboard = Keyboard.current;
+                if (!decided && keyboard != null && fadeIn > 0.3f)
+                {
+                    int before = choice;
+                    if (keyboard.leftArrowKey.wasPressedThisFrame || keyboard.aKey.wasPressedThisFrame) choice = 0;
+                    if (keyboard.rightArrowKey.wasPressedThisFrame || keyboard.dKey.wasPressedThisFrame) choice = 1;
+                    if (keyboard.xKey.wasPressedThisFrame) { choice = 1; decided = true; }
+                    else if (ConfirmPressed()) decided = true;
+                    if (choice != before) { choiceDesc.text = choiceDescs[choice]; descAlpha = 0f; }
+                    if (decided) decidedAt = clock;
+                }
+                descAlpha = Mathf.Min(1f, descAlpha + dt * 5f);
+                var dc = choiceDesc.color;
+                choiceDesc.color = new Color(dc.r, dc.g, dc.b, descAlpha);
+
+                // 정한 직후: 고른 쪽이 확 밝아진다.
+                float flash = decided ? Mathf.Clamp01(1f - (clock - decidedAt) / 0.35f) : 0f;
+                for (int i = 0; i < options.Length; i++)
+                {
+                    var o = options[i];
+                    bool selected = i == choice;
+                    o.Weight = Mathf.MoveTowards(o.Weight, selected ? 1f : 0f, dt * 7f);
+                    float w = o.Weight * o.Weight * (3f - 2f * o.Weight);
+                    float pulse = 0.82f + 0.12f * Mathf.Sin(clock * 3f);
+                    float boost = selected ? flash : 0f;
+                    o.Bar.color = new Color(1f, 1f, 1f, Mathf.Clamp01(w * pulse + boost * 0.4f));
+                    o.Bar.rectTransform.localScale = new Vector3(1f + 0.08f * boost, 1f, 1f);
+                    var lineColor = new Color(1f, 1f, 1f, w * (0.75f + 0.25f * boost));
+                    o.LineTop.color = lineColor;
+                    o.LineBottom.color = lineColor;
+                    o.Label.color = Color.Lerp(OptionDim, OptionBright, Mathf.Max(w, boost));
+                    o.Label.rectTransform.localScale = Vector3.one * (1f + 0.08f * w + 0.06f * boost);
+                    float sway = Mathf.Sin(clock * 4f) * 4f;
+                    float dx = 92f + 12f * (1f - w) + sway;
+                    o.DiamondL.anchoredPosition = new Vector2(-dx, 0f);
+                    o.DiamondR.anchoredPosition = new Vector2(dx, 0f);
+                    var diamond = new Color(1f, 0.6f, 0.45f, w);
+                    o.DiamondLImage.color = diamond;
+                    o.DiamondRImage.color = diamond;
+                }
+
+                if (decided && clock - decidedAt >= 0.45f) break;
+                yield return null;
+            }
+            AlternateChosen = choice == 1;
+        }
+
         // 연출 화면을 처음 상태(아무것도 안 보이는 투명 화면)로 되돌려 맨 앞에 띄운다.
         public void Show()
         {
@@ -133,6 +372,7 @@ namespace Aethoria.UI
             logo.enabled = false;
             logo.color = WithAlpha(Color.white, 0f);
             prompt.enabled = false;
+            if (choiceRoot != null) choiceRoot.gameObject.SetActive(false);
 
             transform.SetAsLastSibling();
             gameObject.SetActive(true);
@@ -183,7 +423,14 @@ namespace Aethoria.UI
             });
             yield return new WaitForSecondsRealtime(PromptDelay);
 
-            // 4) Z/Enter를 누를 때까지 안내 문구를 깜빡인다.
+            // 4) 쓰러졌을 때는 재도전/마을로 선택지를 띄운다(SetChoices를 부른 경우).
+            if (allowAlternate && options != null)
+            {
+                yield return ChooseRoutine();
+                yield break;
+            }
+
+            // 그 밖에는 Z/Enter를 누를 때까지 안내 문구를 깜빡인다.
             prompt.enabled = true;
             float blink = 0f;
             while (!ConfirmPressed())

@@ -292,7 +292,7 @@ namespace Aethoria.Bootstrap
 
             go.AddComponent<BossIntroCutscene>().Initialize(bossAI, player, npcDialogueUI, skippable: bossIntroSeen,
                 onShown: () => bossIntroSeen = true);
-            monster.OnDied += _ => TryDropDevilNecklace();
+            monster.OnDied += _ => TryDropDevilNecklace(monster);
         }
 
         // 절망의 언덕의 최종보스 루나벨. 걷지 않고 언덕 오른쪽 끝에 서서 플레이어를 바라보며, 중거리에서는 손을 뻗어
@@ -382,7 +382,7 @@ namespace Aethoria.Bootstrap
             data.level = 6;
             // 몸통 접촉 약 11, 물대포(x1.5) 약 15.
             data.maxHp = 800f;
-            data.attack = 10f;
+            data.attack = 27f;   // 2026-12-02: 비율 방어식(CombatMath.IncomingBase) 기준, 그 레벨·등급 장비로 한 대에 체력의 ~11%
             data.defense = 4f;
             data.expReward = 300;
             data.goldReward = 200;
@@ -396,7 +396,7 @@ namespace Aethoria.Bootstrap
             data.level = 11;
             // 대지 강타(x1.3) 약 19. 3장 순서(알리아스 다음)라 알리아스보다 조금 단단하다.
             data.maxHp = 2000f;
-            data.attack = 15f;
+            data.attack = 43f;   // 2026-12-02: 비율 방어식(CombatMath.IncomingBase) 기준, 그 레벨·등급 장비로 한 대에 체력의 ~11%
             data.defense = 6f;
             data.expReward = 700;
             data.goldReward = 450;
@@ -410,7 +410,7 @@ namespace Aethoria.Bootstrap
             data.level = 13;
             // 드릴(x1.2) 약 22, 번개 약 18. 모래룡 다음 바다의 주인이라 한 단계 단단하다.
             data.maxHp = 2400f;
-            data.attack = 17f;
+            data.attack = 53f;   // 2026-12-02: 비율 방어식(CombatMath.IncomingBase) 기준, 그 레벨·등급 장비로 한 대에 체력의 ~11%
             data.defense = 7f;
             data.expReward = 900;
             data.goldReward = 600;
@@ -466,7 +466,7 @@ namespace Aethoria.Bootstrap
             data.level = 10;
             // 돌진/휩쓸기 3연타 한 대 약 15, 점프 내려찍기(x1.6) 약 24.
             data.maxHp = 1800f;
-            data.attack = 15f;
+            data.attack = 39f;   // 2026-12-02: 비율 방어식(CombatMath.IncomingBase) 기준, 그 레벨·등급 장비로 한 대에 체력의 ~11%
             data.defense = 5f;
             data.expReward = 600;
             data.goldReward = 400;
@@ -480,7 +480,7 @@ namespace Aethoria.Bootstrap
             data.level = 15;
             // 몸통 접촉 약 18, 피의 손(x1.4) 약 23. 1페이즈 체력을 다 깎으면 변신해 체력을 모두 채운다(FinalBossAI).
             data.maxHp = 2600f;
-            data.attack = 20f;
+            data.attack = 71f;   // 2026-12-02: 비율 방어식(CombatMath.IncomingBase) 기준, 그 레벨·등급 장비로 한 대에 체력의 ~11%
             data.defense = 7f;
             data.expReward = 1000;
             data.goldReward = 700;
@@ -604,15 +604,8 @@ namespace Aethoria.Bootstrap
                 return;
             }
 
-            var movement = player.GetComponent<CharacterMovement2D>();
-            if (movement != null) movement.SetCutsceneLocked(true);
-            endingCreditsUI.Play(() =>
-            {
-                endingSeen = true;
-                if (movement != null) movement.SetCutsceneLocked(false);
-                ReturnToVillage(spawnAtNoa: true);
-                SaveGame();
-            });
+            // 언덕의 새벽 → 일러스트 → 마을 귀환 → 일러스트 → 이리아의 성소 → 일러스트 → 크레딧(EndingDirector).
+            StartEnding();
         }
 
         // 강화석 드랍: 일반 몬스터는 25% 확률로 1개, 보스(알리아스/슬라임킹/모래룡/아쿠아/루나벨)는 항상 3개.
@@ -623,10 +616,14 @@ namespace Aethoria.Bootstrap
         private static void HandleMonsterDiedForDrops(Monster monster)
         {
             if (player == null || player.IsDead || monster == null) return;
-            if (bossRushActive) return; // 보스 러시(타임어택)는 보상 없음 — 강화석·보스 장비도 주지 않는다
 
             bool isBoss = monster.GetComponent<BossAI>() != null || monster.GetComponent<BossSlimeAI>() != null || monster.GetComponent<SandDragonAI>() != null
                 || monster.GetComponent<AquaAI>() != null || monster.GetComponent<FinalBossAI>() != null;
+            // 보스 처치 마무리 연출(슬로모션·번쩍임·빛 폭발)은 보스 러시에서도 낸다.
+            // 루나벨은 체력이 0이 된 순간이 아니라 결착 연출의 붉은 일섬이 베는 순간 낸다(LunabelDeathCutscene). 결착이 없는 보스 러시에서는 바로.
+            bool duelOwnsKillFx = monster.GetComponent<LunabelDeathCutscene>() != null && !bossRushActive;
+            if (isBoss && !duelOwnsKillFx) Aethoria.Fx.BossKillFx.Play(monster.transform.position);
+            if (bossRushActive) return; // 보스 러시(타임어택)는 보상 없음 — 강화석·보스 장비도 주지 않는다
             // 떨어진 아이템 연출(튀어 오름·등급 빛기둥·자석). 보상은 원래대로 바로 가방에 들어간다.
             var monsterCollider = monster.GetComponent<Collider2D>();
             float floorY = monsterCollider != null ? monsterCollider.bounds.min.y : monster.transform.position.y;
@@ -644,24 +641,50 @@ namespace Aethoria.Bootstrap
             }
         }
 
-        // 보스 전용 장비: 슬라임킹/고대의 황금룡/아쿠아는 30% 확률, 루나벨은 처음 잡을 때 확정으로 준다.
-        // 이미 가진 장비는 다시 주지 않는다(장비는 여러 개 가져도 쓸모가 없다). 알리아스의 악마의 목걸이는 TryDropDevilNecklace.
-        // 표시용 목록(Bestiary.cs)도 함께 맞춰 둔다.
+        // 보스 장비: 잡을 때마다 30% 확률로, 그 보스의 장비 목록 중 아직 없는 것 하나를 준다.
+        // 2026-12-02: 보물상자에 있던 지역 세트 장비를 그 지역 보스 목록으로 옮겼다(상자에는 장신구 파편만 남김).
+        //   알리아스: 숲의 기사단 세트 / 고대의 황금룡: 사막의 왕조 세트 / 아쿠아: 심해의 조류 세트.
+        // 루나벨은 처음 잡을 때 낫을 확정으로 준다. 알리아스의 악마의 목걸이는 따로(TryDropDevilNecklace).
+        // 이미 가진 장비는 다시 주지 않는다. 표시용 목록(Bestiary.cs)도 함께 맞춰 둔다.
         private const float BossEquipmentDropChance = 0.3f;
+
+        private static ItemData[] BossEquipmentPool(Monster monster)
+        {
+            if (monster.GetComponent<BossSlimeAI>() != null) return new[] { ItemDatabase.SlimeKingRing };
+            if (monster.GetComponent<BossAI>() != null) return new[] { ItemDatabase.KnightCuirass, ItemDatabase.KnightGreaves, ItemDatabase.KnightSabatons };
+            if (monster.GetComponent<SandDragonAI>() != null) return new[] { ItemDatabase.GoldenScaleBoots, ItemDatabase.DynastySilkSkirt, ItemDatabase.DynastyScythe };
+            if (monster.GetComponent<AquaAI>() != null) return new[] { ItemDatabase.AbyssQueenRing, ItemDatabase.CoralScaleArmor, ItemDatabase.TideSkirt };
+            return null;
+        }
 
         private static void TryDropBossEquipment(Monster monster)
         {
+            var inventory = player.GetComponent<Inventory>();
             ItemData item = null;
             float chance = BossEquipmentDropChance;
-            if (monster.GetComponent<BossSlimeAI>() != null) item = ItemDatabase.SlimeKingRing;
-            else if (monster.GetComponent<SandDragonAI>() != null) item = ItemDatabase.GoldenScaleBoots;
-            else if (monster.GetComponent<AquaAI>() != null) item = ItemDatabase.AbyssQueenRing;
-            else if (monster.GetComponent<FinalBossAI>() != null) { item = PickLunabelDrop(ref chance); }
+            if (monster.GetComponent<FinalBossAI>() != null) item = PickLunabelDrop(ref chance);
+            else
+            {
+                var pool = BossEquipmentPool(monster);
+                if (pool == null) return;
+                var missing = new List<ItemData>();
+                foreach (var piece in pool) if (inventory.GetCount(piece.id) == 0) missing.Add(piece);
+                if (missing.Count > 0) item = missing[Random.Range(0, missing.Count)];
+            }
             if (item == null) return;
 
-            var inventory = player.GetComponent<Inventory>();
             if (inventory.GetCount(item.id) > 0 || Random.value >= chance) return;
             inventory.AddItem(item);
+            SpawnRareDropAt(monster, item);
+        }
+
+        // 확률로 떨어진 장비는 보스 자리에서 강조 연출과 함께 튀어나온다(LootFx.SpawnRareDrop).
+        private static void SpawnRareDropAt(Monster monster, ItemData item)
+        {
+            if (monster == null) return;
+            var col = monster.GetComponent<Collider2D>();
+            float floorY = col != null ? col.bounds.min.y : monster.transform.position.y;
+            Aethoria.Fx.LootFx.SpawnRareDrop((Vector2)monster.transform.position + Vector2.up * 0.8f, floorY, item);
         }
 
         // 루나벨: 처음 잡으면 진홍의 달 낫을 확정으로 주고, 그 뒤로는 진홍의 달 세트의 남은 조각(드레스·펜던트) 중 하나를 30% 확률로 준다.
@@ -682,13 +705,14 @@ namespace Aethoria.Bootstrap
         // 보스 기사를 잡으면 30% 확률로 악마의 목걸이(장식)를 준다.
         private const float DevilNecklaceDropChance = 0.3f;
 
-        private static void TryDropDevilNecklace()
+        private static void TryDropDevilNecklace(Monster monster)
         {
             if (bossRushActive) return; // 보스 러시(타임어택)는 보상 없음
             if (Random.value >= DevilNecklaceDropChance) return;
             if (player == null) return;
 
             player.GetComponent<Inventory>().AddItem(ItemDatabase.DevilNecklace);
+            SpawnRareDropAt(monster, ItemDatabase.DevilNecklace);
         }
     }
 }

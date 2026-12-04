@@ -171,9 +171,78 @@ namespace Aethoria.Stages
             if (movement != null) movement.SetCutsceneLocked(false);
             running = true;
             attackLoop = StartCoroutine(AttackLoop());
+            StartCoroutine(TremorLoop());
 
             yield return WaitLine(1.4f);
             if (!finished) dialogueUI?.Hide();
+        }
+
+        // ── 땅울림: 루나벨에게 가까워질수록 땅이 더 자주, 더 세게 흔들린다 ──
+        // 진행도(맵 왼쪽 0 → 결전장 입구 1)에 따라 간격이 TremorIntervalFar→Near로 줄고 흔들림·소리가 커진다.
+        // 한 번 울릴 때마다 화면 위에서 돌 부스러기가 떨어지고, 발밑 몇 군데서 먼지가 피어오른다(피해 없음, 연출만).
+        private const float TremorFirstDelay = 2.5f;
+        private const float TremorIntervalFar = 8.5f, TremorIntervalNear = 3.8f;
+        private static readonly Color RockColorA = new Color(0.32f, 0.2f, 0.2f, 1f);
+        private static readonly Color RockColorB = new Color(0.18f, 0.1f, 0.11f, 1f);
+        private static readonly Color DustColorA = new Color(0.55f, 0.36f, 0.34f, 0.55f);
+        private static readonly Color DustColorB = new Color(0.36f, 0.2f, 0.22f, 0.45f);
+
+        private IEnumerator TremorLoop()
+        {
+            yield return new WaitForSeconds(TremorFirstDelay);
+            while (running && !finished && !IsPlayerGone())
+            {
+                float k = Progress();
+                Tremor(k);
+                float wait = Mathf.Lerp(TremorIntervalFar, TremorIntervalNear, k) + UnityEngine.Random.Range(-0.8f, 0.8f);
+                yield return new WaitForSeconds(wait);
+            }
+        }
+
+        private float Progress()
+        {
+            if (player == null || goalX <= mapLeft) return 0f;
+            return Mathf.Clamp01((player.transform.position.x - mapLeft) / (goalX - mapLeft));
+        }
+
+        private void Tremor(float k)
+        {
+            var cam = Camera.main;
+            if (cam == null) return;
+            cam.GetComponent<CameraFollow>()?.Shake(Mathf.Lerp(0.7f, 1.3f, k), Mathf.Lerp(0.07f, 0.2f, k));
+            SfxPlayer.TryPlay(SfxPlayer.HillTremor, Mathf.Lerp(0.45f, 0.95f, k));
+
+            float halfW = cam.orthographicSize * cam.aspect;
+            float camX = cam.transform.position.x;
+            float top = cam.transform.position.y + cam.orthographicSize + 0.4f;
+
+            // 돌 부스러기: 화면 위 여러 자리에서 우수수 떨어진다.
+            int clumps = Mathf.RoundToInt(Mathf.Lerp(4f, 8f, k));
+            for (int i = 0; i < clumps; i++)
+            {
+                float x = camX + UnityEngine.Random.Range(-halfW, halfW);
+                FxUtil.Burst(new Vector3(x, top, 0f), new FxUtil.BurstSpec
+                {
+                    count = UnityEngine.Random.Range(3, 7), lifeMin = 1.4f, lifeMax = 2.2f, speedMin = 0.3f, speedMax = 1.6f,
+                    sizeMin = 0.07f, sizeMax = 0.2f, sizeEnd = 0.9f, gravity = 0.9f,
+                    arcStart = 240f, arc = 60f, radius = 0.5f,
+                    colorA = RockColorA, colorB = RockColorB, texture = FxUtil.Gem, sortingOrder = 6,
+                });
+            }
+
+            // 발밑 먼지: 바닥 몇 군데서 낮게 피어오른다.
+            int puffs = Mathf.RoundToInt(Mathf.Lerp(3f, 6f, k));
+            for (int i = 0; i < puffs; i++)
+            {
+                float x = camX + UnityEngine.Random.Range(-halfW * 0.95f, halfW * 0.95f);
+                FxUtil.Burst(new Vector3(x, floorY + 0.05f, 0f), new FxUtil.BurstSpec
+                {
+                    count = 8, lifeMin = 0.7f, lifeMax = 1.3f, speedMin = 0.4f, speedMax = 1.4f,
+                    sizeMin = 0.35f, sizeMax = 0.8f, sizeEnd = 2.4f, gravity = -0.03f, drag = 1.5f,
+                    arcStart = 20f, arc = 140f, radius = 0.6f,
+                    colorA = DustColorA, colorB = DustColorB, texture = FxUtil.SoftCircle, sortingOrder = 3,
+                });
+            }
         }
 
         private IEnumerator WaitLine(float hold)

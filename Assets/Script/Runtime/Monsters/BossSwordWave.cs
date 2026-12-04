@@ -109,7 +109,7 @@ namespace Aethoria.Monsters
                     Mathf.Clamp(bladeCenter.y, feet.y, feet.y + BodyHeight));
                 if ((closest - bladeCenter).sqrMagnitude <= radius * radius)
                 {
-                    target.TakeDamage(CombatMath.PhysicalDamage(damageAttack, target.Stats.defense), bladeCenter);
+                    target.TakeDamage(CombatMath.IncomingDamage(damageAttack, target.Stats.defense), bladeCenter);
                     fadeOut = 0f;
                 }
                 return;
@@ -119,7 +119,7 @@ namespace Aethoria.Monsters
             bool overlapY = feet.y <= transform.position.y + hitSize.y && feet.y + BodyHeight >= transform.position.y;
             if (overlapX && overlapY)
             {
-                target.TakeDamage(CombatMath.PhysicalDamage(damageAttack, target.Stats.defense), transform.position);
+                target.TakeDamage(CombatMath.IncomingDamage(damageAttack, target.Stats.defense), transform.position);
                 fadeOut = 0f;
             }
         }

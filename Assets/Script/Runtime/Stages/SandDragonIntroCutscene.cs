@@ -18,7 +18,7 @@ namespace Aethoria.Stages
     public class SandDragonIntroCutscene : MonoBehaviour
     {
         // 모래룡과 이만큼 가까워지면 연출이 시작된다.
-        private const float TriggerDistance = 10f;
+        public const float TriggerDistance = 10f;
         // 보스 맵에 들어와서는 폐허 곡이 이어지다가, 모래룡이 땅을 뚫고 솟아오르는 순간 보스 곡으로 바뀐다
         // (Sound/Game Bgm/3_보스/고대의 황금룡 (잊혀진 폐허)/Map_Bgm.mp4, 3분 58초).
         public const string BossBgmPath = "Audio/Bgm/sand_dragon_boss";
@@ -37,13 +37,13 @@ namespace Aethoria.Stages
         private const float EmergeDuration = 1.6f;
         private const float EmergeShakeMagnitude = 0.12f;
 
-        // 포효(Roar 6프레임). 입을 크게 벌리는 4번째 프레임쯤(RoarImpactTiming)에 충격파가 터진다.
+        // 포효(Roar 8프레임). 입을 크게 벌리는 5번째 프레임쯤(RoarImpactTiming)에 충격파가 터진다.
         // 전투 중 포효(SandDragonAI.RoarRoutine)도 같은 그림을 쓰고, 입을 벌리는 순간 BattleRoarImpact로 효과만 받아 띄운다.
         private const string RoarPath = SandDragonAI.RoarPath;
         private const float BattleRoarShakeDuration = 1.0f;
         private const float BattleRoarShakeMagnitude = 0.3f;
         private const float RoarDuration = 1.3f;
-        private const float RoarImpactTiming = 0.45f;
+        private const float RoarImpactTiming = 0.5f;
         private const float RoarHold = 1.4f;             // 충격 뒤 흔들림이 가라앉을 때까지
         private const float RoarShakeDuration = 1.6f;
         private const float RoarShakeMagnitude = 0.55f;   // 땅울림(0.06)의 약 9배 — 화면이 크게 요동친다
@@ -100,6 +100,7 @@ namespace Aethoria.Stages
         private System.Action onShown;
         private bool skippable;
         private bool started;
+        public bool Started => started;   // 진입로 땅울림(ApproachTremor)이 멈출 때를 안다
         private bool revealed;
         private bool finished;
 
@@ -457,11 +458,11 @@ namespace Aethoria.Stages
             cameraFollow.ZoomTo(DragonCloseUpSize, 0.5f);
         }
 
-        // 모래룡 입 위치(원화가 오른쪽을 보므로, 뒤집혀 있으면 왼쪽). 머리는 피벗에서 약 3유닛 옆, 4유닛 위에 있다.
+        // 모래룡 입 위치(원화가 오른쪽을 보므로, 뒤집혀 있으면 왼쪽). 입은 피벗에서 약 1.3유닛 옆, 5.3유닛 위에 있다(포효 5번째 프레임).
         private Vector3 MouthPosition()
         {
             float facing = dragonRenderer != null && dragonRenderer.flipX ? -1f : 1f;
-            return dragon.transform.position + new Vector3(facing * 3f, 4f, 0f);
+            return dragon.transform.position + new Vector3(facing * 1.3f, 5.3f, 0f);
         }
 
         // 입에서 모래빛 충격파 고리를 연달아 퍼뜨리고 화면을 모래빛으로 번쩍인다(ShockwaveBurst).

@@ -141,6 +141,7 @@ namespace Aethoria.Bootstrap
         private static bool lunabelGazeTalkSeen;
         // 엔딩(EndingCreditsUI)을 한 번이라도 봤는지(건너뛴 것도 포함). 보스 러시 해금 조건으로 쓴다.
         private static bool endingSeen;
+        public static bool EndingSeen => endingSeen;
         // 노아와의 첫 만남 대사가 아직 남았는지(새 게임에서만 true, 한 번 보면 false로 저장된다).
         private static bool noaFirstMeetingPending;
         private static bool isisFirstMeetingPending;
@@ -190,6 +191,7 @@ namespace Aethoria.Bootstrap
             // 릴리의 몬스터 도감: 어떤 몬스터든 쓰러지면 이름별 처치 수를 센다(새 게임이면 빈 도감에서 시작).
             Bestiary.Restore(save?.bestiaryKills);
             TreasureChests.Restore(save?.openedChests);
+            AccessoryExchange.Restore(null, true, null);   // 새 게임이면 받은 장신구 없음(세이브가 있으면 아래에서 다시 읽는다)
             WorldFlags.Restore(save?.worldFlags);
             Monster.AnyDied -= RecordBestiaryKill;
             Monster.AnyDied += RecordBestiaryKill;
@@ -206,6 +208,8 @@ namespace Aethoria.Bootstrap
             {
                 player.RestoreProgress(save.level, save.exp, save.gold);
                 inventory.RestoreItems(save.items);
+                AccessoryExchange.Restore(save.accessoryClaimed, save.accessoryClaimedSaved, inventory);
+                AccessoryExchange.Reconcile(inventory);   // 연 상자 기록에 맞춰 지역 파편 개수를 다시 맞춘다
                 inventory.RestoreEquipped(save.equipped);
                 inventory.RestoreEnhanceLevels(save.enhanceLevels);
                 player.RestoreTalents(save.blessingTalents);
@@ -317,6 +321,8 @@ namespace Aethoria.Bootstrap
                 learnedSkills = player.GetComponent<SkillBook>().ToSaveEntries(),
                 skillBookSaved = true,
                 openedChests = TreasureChests.ToSave(),
+                accessoryClaimed = AccessoryExchange.ToSave(),
+                accessoryClaimedSaved = true,
                 worldFlags = WorldFlags.ToSave(),
             });
             saveToast?.Show();
@@ -531,7 +537,10 @@ namespace Aethoria.Bootstrap
             ("천상의 신전", TempleStage),
             ("이리아의 성소", SanctuaryStage),
             ("절망의 언덕 (루나벨)", HillStage),
+            ("절망의 언덕 보스전 (루나벨 바로)", AdminHillArenaTarget),
         };
+        // 순간이동 목록에서 "언덕 추격을 건너뛰고 결전장 입구(루나벨 등장 연출부터)"를 뜻하는 표시.
+        private const int AdminHillArenaTarget = -1000;
 
         public static int AdminWarpCount => AdminWarpTargets.Length;
         public static string AdminWarpName(int index) => AdminWarpTargets[index].Name;
@@ -547,7 +556,14 @@ namespace Aethoria.Bootstrap
             player.Heal(player.MaxHp);
             player.RestoreMana(player.MaxMana);
             currentStage = AdminWarpTargets[index].Stage;
-            if (currentStage == HillStage) hillEscapeCleared = false;
+            if (currentStage == AdminHillArenaTarget)
+            {
+                // 추격을 통과한 것으로 치고 결전장 입구에서 언덕을 짓는다(제단을 타고 오른 뒤와 같다).
+                currentStage = HillStage;
+                hillEscapeCleared = true;
+                hillStartAtArena = true;
+            }
+            else if (currentStage == HillStage) hillEscapeCleared = false;
             BuildStage(enteringForward: true);
             return true;
         }
@@ -684,7 +700,9 @@ namespace Aethoria.Bootstrap
             questTrackerUI?.SetSuppressed(currentStage == TutorialStage);
             // 알리아스 보스 맵에 들어오면 보스전 곡을 처음부터 튼다. 3분 넘게 싸워 곡이 끝나면 도입부를 건너뛰고 15초부터 되풀이한다.
             // 마을은 마을 곡을 끝까지 듣고 처음부터 되풀이한다(마을 안에서 맵을 다시 지어도 끊지 않고 이어서 튼다).
-            if (currentStage == BossStage) BgmPlayer.Play(AliasBossBgmPath, AliasBossBgmLoopStart);
+            // 엔딩 연출(EndingDirector)이 장면을 옮겨 다니는 동안에는 엔딩 곡을 끊지 않는다.
+            if (endingSceneActive) { }
+            else if (currentStage == BossStage) BgmPlayer.Play(AliasBossBgmPath, AliasBossBgmLoopStart);
             else if (currentStage == VillageStage) BgmPlayer.Play(VillageBgmPath, VillageBgmSilence, restartIfPlaying: false, startSeconds: VillageBgmSilence);
             // 폐허는 세 맵 내내 곡을 끊지 않고 이어서 튼다. 마지막 맵에서는 모래룡이 솟아오르는 순간 등장 연출
             // (SandDragonIntroCutscene)이 보스 곡으로 바꾼다.
@@ -715,6 +733,9 @@ namespace Aethoria.Bootstrap
             // 맵 분위기: 떠다니는 입자·배경 앰비언스·발소리 재질.
             Aethoria.Fx.AmbientFx.Apply(AmbientPresetForStage());
             ApplyPlayerSceneTint(AmbientPresetForStage());
+            // 숲·평야: 바닥에 앉아 있다가 다가가면 날아오르는 작은 새 떼(보스 맵·비밀의 장소 제외).
+            if (currentStage != BossStage && currentStage != SecretStage && player != null)
+                Aethoria.Stages.FieldBirds.Attach(stageRoot.transform, player.transform, AmbientPresetForStage());
             // 던전 첫 맵에 앞으로 걸어 들어왔으면(마을/월드맵에서 출발) 스테이지 클리어 창에 보여줄 획득 기록을 새로 시작한다.
             // 방 사이를 넘어갈 때는(어둠의 숲·평야·폐허·바다 방) 기록을 새로 시작하지 않는다.
             if (enteringForward && !forestRoomTransition && !regionRoomTransition && (currentStage == 1 || currentStage == PlainsStage1 || currentStage == RuinsStage1 || currentStage == BlueSeaStage1 || currentStage == HillStage)) stageClearUI.BeginRun();

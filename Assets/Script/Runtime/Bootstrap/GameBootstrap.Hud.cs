@@ -28,6 +28,8 @@ namespace Aethoria.Bootstrap
             canvasGO.AddComponent<PlayerHUD>().Initialize(player);
             // HUD 프레임 오른쪽 회복 포션 칸([F] · 개수 · 쿨타임).
             canvasGO.AddComponent<PotionSlotUI>().Initialize(player);
+            // 크게 맞으면 붉은 가장자리, 체력이 낮으면 심장 박동(HUD 아래에 깐다).
+            DamageVignetteUI.Create(canvasGO.transform, player);
             // 쓰러지면 게임오버 화면 대신 잠깐의 연출 후 마을로 돌아간다.
             canvasGO.AddComponent<DeathReturnUI>().Initialize(player);
 

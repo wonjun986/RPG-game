@@ -16,14 +16,20 @@ namespace Aethoria.UI
     // 연출(2026-11-30): 장면마다 그림이 아주 천천히 확대·이동하고(SceneMotion), 그림 위로 분위기 입자(영혼 불빛·핏빛 불씨·
     // 낙엽·먼지)가 떠다닌다. "사신의 낫이 꺾였다" 장은 번쩍임과 흔들림으로 강조한다(Impact). 마지막에는 검은 화면 문장 뒤에
     // 숲 바닥에서 보랏빛 눈을 뜨는 그림(intro_08)이 문장 없이 잠깐 떠오르고, 그대로 튜토리얼의 눈꺼풀 연출로 이어진다.
-    public class StoryIntroUI : MonoBehaviour
+    // 2026-12-04: 그림이 바뀔 때 검게 끊지 않고 겹쳐 넘어가고(가로 그림끼리), 핵심 세 장면에 컷인이 들어간다
+    // (결투: 루나벨 돌진과 사신의 일섬이 엇갈림 / 낫이 꺾임: 붉은 사선 / 각성: 눈을 뜨는 클로즈업). StoryIntroUI.CutIns.cs.
+    public partial class StoryIntroUI : MonoBehaviour
     {
         private readonly struct StoryPage
         {
             public readonly string Illustration;
             public readonly string Text;
             public readonly bool Impact; // 이 장이 시작될 때 화면이 번쩍이고 흔들린다
-            public StoryPage(string illustration, string text, bool impact = false) { Illustration = illustration; Text = text; Impact = impact; }
+            public readonly CutIn CutIn;  // 이 장이 시작될 때 도는 컷인(있으면 Impact 대신)
+            public StoryPage(string illustration, string text, bool impact = false, CutIn cutIn = CutIn.None)
+            {
+                Illustration = illustration; Text = text; Impact = impact; CutIn = cutIn;
+            }
         }
 
         private enum Mote { None, Souls, Silver, Embers, Clash, Blood, Leaves, Dust }
@@ -75,9 +81,9 @@ namespace Aethoria.UI
             new StoryPage(MoonSongScene, "같은 하늘 아래, 달의 노래를 지키는 이가 있었다.\n그 이름은 루나벨."),
             new StoryPage(MoonSongScene, "그러나 언제부터였을까.\n그 노래에서 피 냄새가 나기 시작한 것은."),
             new StoryPage(RedMoonScene, "그리고 그 밤, 하늘에 붉은 달이 떴다.\n짐승들은 미쳐 날뛰었고, 언덕으로 향한 기사들은\n누구 하나 돌아오지 못했다."),
-            new StoryPage(DuelScene, "마지막으로 언덕에 오른 것은 사신이었다.\n밤을 지켜 온 낫과, 달을 삼킨 피가 맞부딪쳤다."),
+            new StoryPage(DuelScene, "마지막으로 언덕에 오른 것은 사신이었다.\n밤을 지켜 온 낫과, 달을 삼킨 피가 맞부딪쳤다.", cutIn: CutIn.Duel),
             new StoryPage(DefeatScene, "피의 여왕은 웃으며, 사신의 피를 한 방울씩 삼켰다."),
-            new StoryPage(DefeatScene, "그리고 처음으로... 사신의 낫이 꺾였다.", impact: true),
+            new StoryPage(DefeatScene, "그리고 처음으로... 사신의 낫이 꺾였다.", cutIn: CutIn.Break),
             new StoryPage(FallScene, "힘도, 이름도, 영광도 빼앗긴 사신은\n언덕 아래 어둠의 숲으로 떨어졌다."),
             new StoryPage(FallScene, "숲은 아무 말 없이, 그녀를 깊이 덮어 감추었다."),
             new StoryPage(YearsScene, "오랜 세월이 흘렀다.\n사신을 섬기던 신전은 폐허가 되었고, 사람들은 그 이름조차 잊었다."),
@@ -85,7 +91,7 @@ namespace Aethoria.UI
             // 각성 장은 원래 스토리처럼 검은 화면에 문장만 띄운다.
             new StoryPage(null, "어둠의 숲 깊은 곳.\n잊혀진 사신이, 다시 눈을 뜬다."),
             // 그다음 문장 없이, 보랏빛 눈을 뜨는 그림을 잠깐 띄우고 숲 튜토리얼(눈꺼풀이 열리는 연출)로 넘어간다. 그림이 없으면 건너뛴다.
-            new StoryPage(AwakenScene, "", impact: true),
+            new StoryPage(AwakenScene, "", cutIn: CutIn.Eye),
         };
 
         private const float SceneMotionSeconds = 16f;   // 한 장면의 확대·이동이 끝나는 시간(이후엔 멈춰 있다)
@@ -156,6 +162,7 @@ namespace Aethoria.UI
             illustrationArea.SetParent(rect, false);
             Stretch(illustrationArea);
 
+            BuildPreviousIllustration();
             var illustGO = new GameObject("Illustration", typeof(RectTransform), typeof(RawImage), typeof(AspectRatioFitter));
             var illustRect = (RectTransform)illustGO.transform;
             illustRect.SetParent(illustrationArea, false);
@@ -216,6 +223,8 @@ namespace Aethoria.UI
             flash.color = Color.clear;
             flash.raycastTarget = false;
 
+            BuildCutLayer(rect); // 맨 위(페이드보다도 위): 각성 컷인은 검은 화면 위에 뜬다
+
             panel.SetActive(false);
         }
 
@@ -261,6 +270,7 @@ namespace Aethoria.UI
             storyText.text = "";
             yield return new WaitForSecondsRealtime(FirstPageDelay);
 
+            bool crossIn = false; // 앞 장이 검게 끊지 않고 끝났다: 이번 장은 그림을 겹쳐서 넘긴다
             for (int i = 0; i < Pages.Length; i++)
             {
                 // 같은 그림이 이어지는 장은 화면을 다시 어둡게 하지 않고 문장만 바꾼다.
@@ -268,12 +278,28 @@ namespace Aethoria.UI
                 bool reveal = string.IsNullOrEmpty(Pages[i].Text);
                 // 문장 없는 장(각성 그림)은 그림이 없으면 건너뛴다.
                 if (reveal && (string.IsNullOrEmpty(Pages[i].Illustration) || Resources.Load<Texture2D>(Pages[i].Illustration) == null)) continue;
-                if (!sameScene) ShowIllustration(Pages[i].Illustration);
                 storyText.text = "";
+                bool cutSkipped = false;
+                if (!sameScene)
+                {
+                    if (crossIn) yield return CrossfadeTo(Pages[i].Illustration, () => cutSkipped = true);
+                    else ShowIllustration(Pages[i].Illustration);
+                }
+                if (cutSkipped) break;
                 SetBandVisible(!reveal);
-                if (!sameScene) yield return Fade(1f, 0f);
+                // 각성 컷인은 검은 화면 위에서 눈을 뜬 뒤 그림을 드러낸다.
+                if (Pages[i].CutIn == CutIn.Eye)
+                {
+                    yield return EyeCutIn(() => cutSkipped = true);
+                    if (cutSkipped) break;
+                }
+                else if (!sameScene && !crossIn) yield return Fade(1f, 0f);
+                crossIn = false;
                 if (SkipPressed()) break;
-                if (Pages[i].Impact) TriggerImpact(reveal ? new Color(0.72f, 0.45f, 1f) : new Color(1f, 0.85f, 0.85f));
+                if (Pages[i].CutIn == CutIn.Duel) yield return DuelCutIn(() => cutSkipped = true);
+                else if (Pages[i].CutIn == CutIn.Break) yield return BreakCutIn(() => cutSkipped = true);
+                else if (Pages[i].Impact) TriggerImpact(reveal ? new Color(0.72f, 0.45f, 1f) : new Color(1f, 0.85f, 0.85f));
+                if (cutSkipped) break;
 
                 if (reveal)
                 {
@@ -308,7 +334,11 @@ namespace Aethoria.UI
                 if (skipped) break;
 
                 bool nextSameScene = i + 1 < Pages.Length && Pages[i + 1].Illustration == Pages[i].Illustration;
-                if (!nextSameScene) yield return Fade(0f, 1f);
+                if (!nextSameScene)
+                {
+                    if (CanCrossfade(i, i + 1)) crossIn = true;
+                    else yield return Fade(0f, 1f);
+                }
             }
 
             Finish();
@@ -437,6 +467,7 @@ namespace Aethoria.UI
                 flash.color = new Color(flashColor.r, flashColor.g, flashColor.b, flashAlpha);
             }
             TickMotes(dt);
+            TickCutFlash(dt);
         }
 
         // 확대·이동(천천히 감속) + 잔잔한 떨림 + 강조 흔들림.
@@ -447,6 +478,11 @@ namespace Aethoria.UI
             float e = 1f - (1f - t) * (1f - t);
             float zoom = Mathf.Lerp(motion.ZoomFrom, motion.ZoomTo, e);
             if (zoom <= 0f) zoom = 1f;
+            if (Time.unscaledTime < punchUntil)
+            {
+                float pk = (punchUntil - Time.unscaledTime) / PunchSeconds;
+                zoom *= 1f + PunchAmount * pk * pk;
+            }
             illustrationRect.localScale = new Vector3(zoom, zoom, 1f);
 
             Vector2 size = illustrationRect.rect.size;
@@ -621,6 +657,9 @@ namespace Aethoria.UI
         {
             routine = null;
             ClearMotes();
+            ClearCutIns();
+            cutFlashAlpha = 0f;
+            if (cutFlash != null) cutFlash.color = Color.clear;
             flashAlpha = 0f;
             if (flash != null) flash.color = Color.clear;
             SetBandVisible(true);

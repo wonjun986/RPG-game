@@ -59,6 +59,13 @@ namespace Aethoria.Fx
 
             SpawnSparks(center, monster, isCritical || killed, dir);
 
+            // 치명타: 화면이 아주 짧게 살짝 당겨졌다 돌아온다(줌 펀치).
+            if (isCritical)
+            {
+                var cam = Camera.main != null ? Camera.main.GetComponent<CameraFollow>() : null;
+                if (cam != null) cam.Punch(0.035f, 0.18f);
+            }
+
             if (killed)
             {
                 // 본체는 이 프레임 끝에 지워지므로 흔들기/번쩍임 대신 화면을 살짝 흔든다.

@@ -25,6 +25,7 @@ namespace Aethoria.UI
             target = character;
             movement = character.GetComponent<CharacterMovement2D>();
             cinematic = DeathCinematic.Create(transform, "[Z] 재도전      [X] 마을로 돌아가기");
+            cinematic.SetChoices("재도전", "쓰러진 그 자리에서 다시 맞선다", "마을로", "엔스룸으로 돌아가 숨을 고른다");
             target.OnDied += HandlePlayerDied;
         }
 

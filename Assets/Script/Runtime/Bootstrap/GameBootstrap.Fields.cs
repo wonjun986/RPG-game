@@ -306,6 +306,10 @@ namespace Aethoria.Bootstrap
             if (isLastRuins)
             {
                 sandDragonIntro = SpawnSandDragon(stageRoot.transform, yMin, xMax);
+                // 진입로 분위기: 황금룡에게 다가갈수록 천장에서 모래가 흘러내리고 땅이 울린다(등장 연출이 시작되면 멈춤).
+                var dragonIntro = sandDragonIntro;
+                Aethoria.Fx.ApproachTremor.Attach(stageRoot.transform, player.transform, xMin, xMax - 4f - SandDragonIntroCutscene.TriggerDistance, yMin,
+                    () => dragonIntro == null || dragonIntro.Started, Aethoria.Fx.ApproachTremor.Sand);
             }
             else
             {
@@ -452,7 +456,11 @@ namespace Aethoria.Bootstrap
                 var floor = stageRoot.transform.Find("MapBounds/Wall_Bottom").GetComponent<Collider2D>();
                 var collapseGO = new GameObject("SeaCollapse");
                 collapseGO.transform.SetParent(stageRoot.transform);
-                collapseGO.AddComponent<SeaCollapseCutscene>().Initialize(player, floor, collapsePieces, BrokenSeaPieceColumns,
+                var collapse = collapseGO.AddComponent<SeaCollapseCutscene>();
+                // 진입로 분위기: 무너지는 돌길에 다가갈수록 물방울이 떨어지고 물거품이 오르며 바닥이 울린다(붕괴가 시작되면 멈춤).
+                Aethoria.Fx.ApproachTremor.Attach(stageRoot.transform, player.transform, xMin, BrokenSeaTriggerX, yMin,
+                    () => collapse == null || collapse.Started, Aethoria.Fx.ApproachTremor.Sea);
+                collapse.Initialize(player, floor, collapsePieces, BrokenSeaPieceColumns,
                     (BrokenSeaGapLeft + BrokenSeaGapRight) / 2f, BrokenSeaTriggerX, BrokenSeaBlockerX, yMin,
                     (BrokenSeaWaterRowPx - SeaGroundWalkPx) / 135f, EnterSeaChase);
             }

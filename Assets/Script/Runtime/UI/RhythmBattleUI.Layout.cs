@@ -204,7 +204,7 @@ namespace Aethoria.UI
             // 모래룡 황금 브레스. 빔 그림(512x512 칸, 오른쪽 위 출발점 → 왼쪽 아래 충돌점 대각선)의 출발점을 피벗으로 두고,
             // 모래룡 입(충전 구슬)에서 플레이어 가슴까지 닿게 회전/크기를 맞춘다(FireSandBeam).
             sandBeamImage = CreateMovableImage(contentRect, "SandDragonBeam", 1f);
-            sandBeamImage.rectTransform.pivot = new Vector2(SandBeamOriginPx.x / SandBeamCellPx, 1f - SandBeamOriginPx.y / SandBeamCellPx);
+            sandBeamImage.rectTransform.pivot = new Vector2(SandBeamOriginPx.x / SandBeamCellPx.x, 1f - SandBeamOriginPx.y / SandBeamCellPx.y);
             sandBeamImage.gameObject.SetActive(false);
             bloodOrbImage.gameObject.SetActive(false);
 

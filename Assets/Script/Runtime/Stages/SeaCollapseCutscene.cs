@@ -69,6 +69,7 @@ namespace Aethoria.Stages
         private readonly List<Transform> pieces = new List<Transform>();
         private readonly List<Particle> particles = new List<Particle>();
         private bool started;
+        public bool Started => started;   // 진입로 물울림(ApproachTremor)이 멈출 때를 안다
         private bool falling;
         private bool finished;
 

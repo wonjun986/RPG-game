@@ -331,7 +331,7 @@ namespace Aethoria.Stages
 
         // 대사가 끝났을 때(또는 연출이 중간에 끊겼을 때) 루나벨을 일으켜 세우고 조작과 카메라, 보스 AI를 원래대로 돌려준다.
         // 두 번 불려도 안전하다.
-        private void Finish()
+        private void Finish(bool aborted = false)
         {
             if (finished) return;
             finished = true;
@@ -339,6 +339,13 @@ namespace Aethoria.Stages
             StandUp();
             if (pillarFront != null) Destroy(pillarFront.gameObject);
             if (boss != null) boss.EndIntro();
+            // 결전 시작: 추격전에서 깎인 체력·마나를 가득 채워 준다(2026-12-02).
+            if (!aborted && player != null && !player.IsDead)
+            {
+                player.Heal(player.MaxHp);
+                player.RestoreMana(player.MaxMana);
+                ChoicePopup.Toast("붉은 달 아래, 몸에 힘이 차오른다. (체력·마나 회복)", true, 1.8f);
+            }
             if (playerMovement != null) playerMovement.SetCutsceneLocked(false);
             if (cameraFollow != null)
             {
@@ -352,7 +359,7 @@ namespace Aethoria.Stages
         {
             if (finished) return;
             dialogueUI?.Hide();
-            Finish();
+            Finish(aborted: true);   // 스테이지가 지워지는 중이라 회복·안내는 하지 않는다
         }
     }
 }

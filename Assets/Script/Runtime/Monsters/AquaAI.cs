@@ -35,6 +35,7 @@ namespace Aethoria.Monsters
         private const string ThrustPath = "Art/Monsters/Aqua/Thrust";
         private const string DrillTransformPath = "Art/Monsters/Aqua/DrillTransform";
         private const string DrillPath = "Art/Monsters/Aqua/Drill";
+        private const string DrillSwirlPath = "Art/Monsters/Aqua/DrillSwirl";   // 드릴 바깥을 감싸 같이 도는 물살(드릴 시트와 같은 캔버스·피벗, 프레임도 1:1)
         private const string BoltPath = "Art/Monsters/Aqua/Lightning";
         private const string LancePath = "Art/Effects/SlimeWaterBall";
         private const string PullPath = "Art/Monsters/Aqua/Pull";
@@ -203,6 +204,12 @@ namespace Aethoria.Monsters
         private Sprite[] thrustFrames;
         private Sprite[] drillTransformFrames;
         private Sprite[] drillLoopFrames;
+        private Sprite[] drillSwirlFrames;
+        private SpriteRenderer drillSwirl;
+        private const float DrillSwirlAlpha = 1f;
+        // 물살을 드릴보다 크게 띄운다. 그림 피벗(바닥 가운데)이 아니라 드릴 중심선(피벗 위 DrillSwirlAxisY)을 기준으로 키우도록 위치를 보정한다.
+        private const float DrillSwirlScale = 1.3f;
+        private const float DrillSwirlAxisY = (346f - 151.5f) / 230f;   // 캔버스 346px, 중심선 위에서 151.5px, PPU 230
         private Sprite[] boltFrames;
         private Sprite[] lanceFrames;
         private Sprite[] pullStartFrames;
@@ -279,6 +286,7 @@ namespace Aethoria.Monsters
             var drill = LoadSorted(DrillPath);
             drillLoopFrames = new Sprite[Mathf.Max(0, drill.Length - DrillLoopFirstFrame)];
             if (drillLoopFrames.Length > 0) Array.Copy(drill, DrillLoopFirstFrame, drillLoopFrames, 0, drillLoopFrames.Length);
+            drillSwirlFrames = LoadSorted(DrillSwirlPath);
             boltFrames = LoadSorted(BoltPath);
             lanceFrames = LoadSorted(LancePath);
             var pull = LoadSorted(PullPath);
@@ -691,10 +699,20 @@ namespace Aethoria.Monsters
         {
             if (!drilling || effectsRoot == null)
             {
+                if (drillSwirl != null) drillSwirl.enabled = false;
                 if (drillRings.Count > 0 && drillRings[0] != null && drillRings[0].enabled)
                     foreach (var r in drillRings) if (r != null) r.enabled = false;
                 return;
             }
+
+            drillFxTime += Time.deltaTime;
+            Vector2 axis = DrillAxis;
+            Vector2 lift = transform.rotation * (Vector3.up * DrillTipLift);
+            float angle = Mathf.Atan2(axis.y, axis.x) * Mathf.Rad2Deg;
+
+            // 그려진 물살 시트가 있으면 드릴 그림 위에 같은 프레임을 겹친다(자식이라 회전·좌우 반전을 그대로 따라간다).
+            // 없을 때만 예전 흰 고리 6개로 대신한다.
+            if (UpdateDrillSwirl()) { SprayDrillWake(axis, lift, angle); return; }
 
             while (drillRings.Count < DrillRingCount)
             {
@@ -703,12 +721,8 @@ namespace Aethoria.Monsters
                 drillRings.Add(ring);
             }
 
-            drillFxTime += Time.deltaTime;
-            Vector2 axis = DrillAxis;
-            Vector2 lift = transform.rotation * (Vector3.up * DrillTipLift);
             Vector2 tip = Center + lift + axis * DrillCoreFront;
             float length = DrillCoreFront + DrillCoreBack;
-            float angle = Mathf.Atan2(axis.y, axis.x) * Mathf.Rad2Deg;
 
             for (int i = 0; i < drillRings.Count; i++)
             {
@@ -727,6 +741,37 @@ namespace Aethoria.Monsters
                 ring.color = new Color(0.75f, 0.95f, 1f, alpha);
             }
 
+            SprayDrillWake(axis, lift, angle);
+        }
+
+        private bool UpdateDrillSwirl()
+        {
+            if (drillSwirlFrames == null || drillSwirlFrames.Length == 0) return false;
+            int index = Array.IndexOf(drillLoopFrames, spriteRenderer.sprite);
+            if (index < 0)
+            {
+                if (drillSwirl != null) drillSwirl.enabled = false;
+                return true;   // 드릴 루프가 아닌 프레임(변신 등)에서는 물살을 띄우지 않는다
+            }
+            if (drillSwirl == null)
+            {
+                var go = new GameObject("AquaDrillSwirl", typeof(SpriteRenderer));
+                go.transform.SetParent(transform, false);
+                drillSwirl = go.GetComponent<SpriteRenderer>();
+                drillSwirl.sortingLayerID = spriteRenderer.sortingLayerID;
+                drillSwirl.sortingOrder = spriteRenderer.sortingOrder + 1;
+                drillSwirl.color = new Color(1f, 1f, 1f, DrillSwirlAlpha);
+                go.transform.localScale = new Vector3(DrillSwirlScale, DrillSwirlScale, 1f);
+                go.transform.localPosition = new Vector3(0f, DrillSwirlAxisY * (1f - DrillSwirlScale), 0f);
+            }
+            drillSwirl.enabled = true;
+            drillSwirl.flipX = spriteRenderer.flipX;
+            drillSwirl.sprite = drillSwirlFrames[index % drillSwirlFrames.Length];
+            return true;
+        }
+
+        private void SprayDrillWake(Vector2 axis, Vector2 lift, float angle)
+        {
             drillSprayTimer -= Time.deltaTime;
             if (drillSprayTimer <= 0f)
             {
@@ -892,7 +937,7 @@ namespace Aethoria.Monsters
                     nextHit += hitInterval;
                     // 연타는 피격 무적에 막히지 않게 넉백 없이 넣는다.
                     if (!target.IsDead)
-                        target.TakeDamage(CombatMath.Finish(CombatMath.BaseDamage(monster.Attack, target.Stats.defense) * trapHitDamageMultiplier), trapCenter, hitReaction: false);
+                        target.TakeDamage(CombatMath.Finish(CombatMath.IncomingBase(monster.Attack, target.Stats.defense) * trapHitDamageMultiplier), trapCenter, hitReaction: false);
                 }
                 yield return null;
             }
@@ -1026,15 +1071,11 @@ namespace Aethoria.Monsters
             {
                 FacePlayer();
                 var columns = PickBoltColumns(count);
-                var warnings = new List<SpriteRenderer>();
-                foreach (float x in columns)
-                    warnings.Add(CreateWarning(new Vector2(x, floorY + boltTopAboveFloor / 2f), new Vector2(boltColumnWidth, boltTopAboveFloor), 0f));
-                for (float t = 0f; t < warnTime; t += Time.deltaTime)
-                {
-                    foreach (var w in warnings) PulseWarning(w, BoltWarnColor, t);
-                    yield return null;
-                }
-                foreach (var w in warnings) DestroyEffect(w);
+                // 다른 보스와 같은 붉은 위험 범위 + "!" 예고(DangerFx). 예전 옅은 푸른 띠는 바다 배경에 묻혀 안 보였다.
+                var warnings = new List<GameObject>();
+                foreach (float x in columns) warnings.Add(WarnBoltColumn(x, warnTime));
+                yield return new WaitForSeconds(warnTime);
+                foreach (var w in warnings) if (w != null) Destroy(w);
 
                 var bolts = new List<SpriteRenderer>();
                 foreach (float x in columns) bolts.Add(CreateBolt(x));
@@ -1076,13 +1117,9 @@ namespace Aethoria.Monsters
         private IEnumerator SingleStrike(float x, float warnTime)
         {
             var columns = new List<float> { x };
-            var warning = CreateWarning(new Vector2(x, floorY + boltTopAboveFloor / 2f), new Vector2(boltColumnWidth, boltTopAboveFloor), 0f);
-            for (float t = 0f; t < warnTime; t += Time.deltaTime)
-            {
-                PulseWarning(warning, BoltWarnColor, t * 1.6f);   // 짧은 경고라 더 빠르게 깜빡인다
-                yield return null;
-            }
-            DestroyEffect(warning);
+            var warning = WarnBoltColumn(x, warnTime);
+            yield return new WaitForSeconds(warnTime);
+            if (warning != null) Destroy(warning);
 
             var bolt = CreateBolt(x);
             Shake(0.15f, 0.15f);
@@ -1095,6 +1132,12 @@ namespace Aethoria.Monsters
                 yield return null;
             }
             DestroyEffect(bolt);
+        }
+
+        // 번개가 떨어질 기둥 전체(바닥~번개 구름)에 붉은 위험 범위와 "!"를 띄운다. 패턴이 끊기면 돌려준 오브젝트를 지운다.
+        private GameObject WarnBoltColumn(float x, float warnTime)
+        {
+            return Aethoria.Fx.DangerFx.Area(new Vector2(x, floorY + boltTopAboveFloor / 2f), new Vector2(boltColumnWidth, boltTopAboveFloor), warnTime);
         }
 
         private List<float> PickBoltColumns(int count)
@@ -1159,7 +1202,7 @@ namespace Aethoria.Monsters
         private void HitPlayer(float multiplier, Vector2 from)
         {
             if (target == null || target.IsDead) return;
-            float damage = CombatMath.Finish(CombatMath.BaseDamage(monster.Attack, target.Stats.defense) * multiplier);
+            float damage = CombatMath.Finish(CombatMath.IncomingBase(monster.Attack, target.Stats.defense) * multiplier);
             target.TakeDamage(damage, from);
         }
 

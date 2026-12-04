@@ -366,7 +366,69 @@ namespace Aethoria.UI
 
             Text countdown = remainingSeconds != null ? CreateCountdownText(parent, anchorMin, anchorMax) : null;
 
+            // 쿨타임이 끝나는 순간 슬롯 위에 잠깐 번쩍이는 흰 빛(평소엔 투명).
+            var flashGO = new GameObject(label + "_ReadyFlash", typeof(RectTransform), typeof(Image));
+            var flashRect = (RectTransform)flashGO.transform;
+            flashRect.SetParent(parent, false);
+            flashRect.anchorMin = anchorMin;
+            flashRect.anchorMax = anchorMax;
+            flashRect.offsetMin = new Vector2(1f, 1f);
+            flashRect.offsetMax = new Vector2(-1f, -1f);
+            var flash = flashGO.GetComponent<Image>();
+            flash.raycastTarget = false;
+            flash.color = new Color(1f, 0.95f, 1f, 0f);
+            readyStates[label] = new ReadyState { Flash = flash, Icon = iconRect, Timer = -1f };
+
             skillIcons.Add((overlay, null, cooldownRatio, countdown, remainingSeconds, iconImage, label));
+        }
+
+        // ---- 스킬 준비 완료 알림 ----
+        // 쿨타임이 다 차는 순간 아이콘이 한 번 하얗게 번쩍이며 톡 커졌다 돌아오고, 맑은 "칭" 소리가 난다.
+        // 짧은 쿨타임(3초 미만) 스킬은 자주 울려 시끄러우니 번쩍임만, 궁극기(R)는 더 크고 밝은 소리.
+        private const float ReadyFlashTime = 0.4f;
+        private const float ReadySoundMinCooldown = 3f;
+
+        private class ReadyState
+        {
+            public Image Flash;
+            public RectTransform Icon;
+            public float PrevRatio;
+            public float CooldownStart = -1f;
+            public float Timer;
+        }
+
+        private readonly Dictionary<string, ReadyState> readyStates = new();
+
+        private void TickReady(string key, float ratio)
+        {
+            if (!readyStates.TryGetValue(key, out var st)) return;
+            float now = Time.unscaledTime;
+            if (st.PrevRatio <= 0f && ratio > 0f) st.CooldownStart = now;
+            if (st.PrevRatio > 0f && ratio <= 0f)
+            {
+                st.Timer = 0f;
+                bool longCooldown = st.CooldownStart >= 0f && now - st.CooldownStart >= ReadySoundMinCooldown;
+                if (longCooldown) Aethoria.Fx.ProceduralAudio.PlayCue(key == "R" ? Aethoria.Fx.Cue.ReadyBig : Aethoria.Fx.Cue.Ready, key == "R" ? 0.9f : 0.6f);
+                st.CooldownStart = -1f;
+            }
+            st.PrevRatio = ratio;
+
+            if (st.Timer < 0f) return;
+            st.Timer += Time.unscaledDeltaTime;
+            float t = Mathf.Clamp01(st.Timer / ReadyFlashTime);
+            st.Flash.color = new Color(1f, 0.95f, 1f, 0.75f * (1f - t) * (1f - t));
+            // 처음 1/3 동안 1.18배까지 커졌다가 돌아온다.
+            float punch = t < 0.33f ? Mathf.Sin(t / 0.33f * Mathf.PI * 0.5f) : Mathf.Cos((t - 0.33f) / 0.67f * Mathf.PI * 0.5f);
+            float scale = 1f + 0.18f * punch;
+            st.Icon.localScale = new Vector3(scale, scale, 1f);
+            st.Flash.rectTransform.localScale = st.Icon.localScale;
+            if (t >= 1f)
+            {
+                st.Timer = -1f;
+                st.Icon.localScale = Vector3.one;
+                st.Flash.rectTransform.localScale = Vector3.one;
+                st.Flash.color = new Color(1f, 0.95f, 1f, 0f);
+            }
         }
 
         // 스킬 아이콘 원본(쓰레기통/Resources/Art/UI/SkillIcons에 보관)에서 테두리와 글자 배지를 빼고 안쪽 그림만 잘라 둔 것(Art/UI/SkillSlotArt)을 불러온다.
@@ -406,12 +468,14 @@ namespace Aethoria.UI
                 if (locked)
                 {
                     overlay.fillAmount = 1f;
+                    if (readyStates.TryGetValue(key, out var lockedState)) lockedState.PrevRatio = 0f; // 배우는 순간 번쩍이지 않게
                     if (countdown != null) countdown.text = $"Lv{SkillBook.RequiredLevel(key)}";
                     continue;
                 }
 
                 float ratio = cooldownRatio();
                 overlay.fillAmount = Mathf.Clamp01(ratio);
+                TickReady(key, ratio);
                 if (label != null) label.color = ratio > 0f ? new Color(1f, 1f, 1f, 0.5f) : Color.white;
 
                 if (countdown != null)

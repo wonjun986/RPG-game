@@ -123,7 +123,7 @@ namespace Aethoria.UI
             yield return new WaitForSecondsRealtime(BossSpecialWaveTravelTime);
             if (BattleEnded()) yield break;
 
-            float damage = CombatMath.PhysicalDamage(monster.Attack, player.Stats.defense) * damageMultiplier;
+            float damage = CombatMath.IncomingDamage(monster.Attack, player.Stats.defense) * damageMultiplier;
             player.TakeDamage(damage, monster.transform.position, hitReaction: false);
             TriggerPlayerHitAnim();
             ShowResult($"{hitMessage} -{damage:0}", MissColor);
@@ -281,12 +281,12 @@ namespace Aethoria.UI
         private const float SandDragonBeamDuration = 1.2f;
         private const int SandDragonBeamHits = 4;
         private const float SandDragonBeamDamageMultiplier = 6f;
-        // 빔 칸 그림(512x512)의 출발점(오른쪽 위 별)과 충돌점(왼쪽 아래) 픽셀 — 칸 왼쪽 위 기준.
-        private const float SandBeamCellPx = 512f;
-        private static readonly Vector2 SandBeamOriginPx = new Vector2(475f, 24f);
-        private static readonly Vector2 SandBeamEndPx = new Vector2(21f, 451f);
-        // 충전 프레임(758x409 캔버스)에서 구슬이 피벗(아래 가운데)보다 이만큼(원화 px) 오른쪽/위에 있다.
-        private static readonly Vector2 SandChargeOrbFromPivotPx = new Vector2(133f, 237f);
+        // 빔 칸 그림(1145x270 가로 빔)의 출발점(왼쪽 구슬)과 충돌점(오른쪽 폭발 중심) 픽셀 — 칸 왼쪽 위 기준.
+        private static readonly Vector2 SandBeamCellPx = new Vector2(1145f, 270f);
+        private static readonly Vector2 SandBeamOriginPx = new Vector2(79f, 156f);
+        private static readonly Vector2 SandBeamEndPx = new Vector2(1080f, 156f);
+        // 충전 프레임(470x509 캔버스)에서 구슬이 피벗(아래 가운데)보다 이만큼(원화 px) 오른쪽/위에 있다.
+        private static readonly Vector2 SandChargeOrbFromPivotPx = new Vector2(101f, 252f);
         // 빔이 닿는 곳: 플레이어 초상화 가슴께(배경 그림 px).
         private const float SandBeamTargetX = 430f;
         private const float SandBeamTargetY = 400f;
@@ -359,7 +359,7 @@ namespace Aethoria.UI
 
         private IEnumerator FireSandBeam(float missRatio)
         {
-            float hitDamage = CombatMath.PhysicalDamage(monster.Attack, player.Stats.defense)
+            float hitDamage = CombatMath.IncomingDamage(monster.Attack, player.Stats.defense)
                 * SandDragonBeamDamageMultiplier * missRatio / SandDragonBeamHits;
 
             // 출발점 = 모래룡 초상화 피벗(아래 가운데) + 구슬 위치. 초상화는 좌우로 뒤집혀 있어(왼쪽을 본다) x는 빼 준다.
@@ -380,8 +380,10 @@ namespace Aethoria.UI
 
             rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
             rect.anchoredPosition = origin;
-            rect.sizeDelta = new Vector2(SandBeamCellPx, SandBeamCellPx) * scale;
+            rect.sizeDelta = SandBeamCellPx * scale;
             rect.localRotation = Quaternion.Euler(0f, 0f, angle);
+            // 오른쪽으로 쏘는 그림을 왼쪽(플레이어 쪽)으로 돌리면 위아래가 뒤집히므로 세로로 되돌린다(폭발이 위로 솟게).
+            rect.localScale = new Vector3(1f, wantDir.x < 0f ? -1f : 1f, 1f);
             sandBeamImage.color = Color.white;
             sandBeamImage.gameObject.SetActive(true);
             rect.SetAsLastSibling();
@@ -414,6 +416,7 @@ namespace Aethoria.UI
             }
             sandBeamImage.gameObject.SetActive(false);
             rect.localRotation = Quaternion.identity;
+            rect.localScale = Vector3.one;
         }
 
         // ---- 고대의 황금룡: 꼬리 대지 폭발 ----
@@ -501,7 +504,7 @@ namespace Aethoria.UI
         private IEnumerator BloodPillar(int hits, float totalMultiplier, string attackName,
             Sprite[] riseFrames, Sprite[] loopFrames, float loopInterval)
         {
-            float hitDamage = CombatMath.PhysicalDamage(monster.Attack, player.Stats.defense) * totalMultiplier / hits;
+            float hitDamage = CombatMath.IncomingDamage(monster.Attack, player.Stats.defense) * totalMultiplier / hits;
             if (riseFrames.Length == 0 && loopFrames.Length == 0)
             {
                 // 이펙트가 없으면 피해만 한 번에 준다.

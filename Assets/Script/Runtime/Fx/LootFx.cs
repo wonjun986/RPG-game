@@ -46,6 +46,33 @@ namespace Aethoria.Fx
             }
         }
 
+        // 장비 드랍(보스 확률 드랍 등) 전용 강조 연출(2026-12-02): 평소 드랍 연출에 더해 등급 색 빛 폭발·고리·화면 흔들림과
+        // "★ 영웅 장비 획득!" 배너를 띄운다. 확률로 떨어지는 장비라 떨어진 순간이 확실히 눈에 띄게 한다.
+        public static void SpawnRareDrop(Vector2 from, float floorY, ItemData item)
+        {
+            if (item == null) return;
+            SpawnItem(from, floorY, item);
+            Color color = RarityColor(item.rarity);
+            FxUtil.Burst(from, new FxUtil.BurstSpec
+            {
+                count = 36, lifeMin = 0.5f, lifeMax = 1.1f, speedMin = 2.5f, speedMax = 7f,
+                sizeMin = 0.1f, sizeMax = 0.28f, sizeEnd = 0.1f, gravity = 0.5f, drag = 2f, radius = 0.3f,
+                colorA = Color.white, colorB = color, texture = FxUtil.Sparkle, sortingOrder = SortingOrder + 2,
+            });
+            FxUtil.Burst(from, new FxUtil.BurstSpec
+            {
+                count = 2, lifeMin = 0.5f, lifeMax = 0.7f, speedMin = 0f, speedMax = 0.05f,
+                sizeMin = 1.6f, sizeMax = 2.2f, sizeEnd = 2.6f, radius = 0.01f,
+                colorA = new Color(color.r, color.g, color.b, 0.9f), colorB = new Color(1f, 1f, 1f, 0.7f),
+                texture = FxUtil.Ring, sortingOrder = SortingOrder + 2,
+            });
+            var follow = Camera.main != null ? Camera.main.GetComponent<Aethoria.Characters.CameraFollow>() : null;
+            follow?.Shake(0.25f, 0.08f);
+            Aethoria.Bootstrap.SfxPlayer.TryPlay(Aethoria.Bootstrap.SfxPlayer.ItemPickup, 1f);
+            string hex = ColorUtility.ToHtmlStringRGB(color);
+            Aethoria.UI.ChoicePopup.Toast($"<color=#{hex}>★ {ItemData.RarityLabel(item.rarity)} 장비 획득!</color>  {item.itemName}", color, 2.4f);
+        }
+
         public static void SpawnGold(Vector2 from, float floorY, int amount)
         {
             if (amount <= 0) return;

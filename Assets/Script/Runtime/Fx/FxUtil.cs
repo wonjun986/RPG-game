@@ -9,8 +9,8 @@ namespace Aethoria.Fx
     {
         private static readonly Dictionary<Texture, Material> materials = new Dictionary<Texture, Material>();
         private static Material spriteMaterial;
-        private static Texture2D softCircle, sparkle, pillar, coin, gem, ring;
-        private static Sprite softCircleSprite, sparkleSprite, pillarSprite, coinSprite, gemSprite, ringSprite;
+        private static Texture2D softCircle, sparkle, pillar, coin, gem, ring, footprint, blade;
+        private static Sprite softCircleSprite, sparkleSprite, pillarSprite, coinSprite, gemSprite, ringSprite, footprintSprite;
 
         public static Material SpriteMaterial
         {
@@ -84,6 +84,25 @@ namespace Aethoria.Fx
             return new Color(1f, 1f, 1f, a);
         });
 
+        // 옆에서 본 발자국: 가로로 납작한 타원(앞쪽 발끝이 조금 더 깊다). 색은 SpriteRenderer 색으로 칠한다.
+        public static Texture2D Footprint => footprint != null ? footprint : footprint = MakeTexture(48, 16, (x, y) =>
+        {
+            float heel = Mathf.Sqrt((x + 0.35f) * (x + 0.35f) / 0.3f + y * y / 0.55f);
+            float toe = Mathf.Sqrt((x - 0.3f) * (x - 0.3f) / 0.4f + y * y / 0.8f);
+            float d = Mathf.Min(heel, toe);
+            float a = Mathf.Clamp01((1f - d) * 3f);
+            return new Color(1f, 1f, 1f, a);
+        });
+
+        // 풀잎 조각: 가운데가 두껍고 양 끝이 뾰족한 가는 잎.
+        public static Texture2D Blade => blade != null ? blade : blade = MakeTexture(16, 48, (x, y) =>
+        {
+            float width = 0.9f * (1f - y * y);
+            float a = Mathf.Clamp01((width - Mathf.Abs(x)) * 4f);
+            return new Color(1f, 1f, 1f, a);
+        });
+
+        public static Sprite FootprintSprite => footprintSprite != null ? footprintSprite : footprintSprite = ToSprite(Footprint, 160f);
         public static Sprite SoftCircleSprite => softCircleSprite != null ? softCircleSprite : softCircleSprite = ToSprite(SoftCircle, 64f);
         public static Sprite SparkleSprite => sparkleSprite != null ? sparkleSprite : sparkleSprite = ToSprite(Sparkle, 64f);
         public static Sprite PillarSprite => pillarSprite != null ? pillarSprite : pillarSprite = ToSprite(Pillar, 32f, new Vector2(0.5f, 0f));

@@ -35,7 +35,9 @@ namespace Aethoria.Data
         private static readonly BestiaryDrop[] BossDrops = { new BestiaryDrop("enhance_stone", "×3") };
         private static readonly BestiaryDrop[] AliasDrops =
         {
-            new BestiaryDrop("enhance_stone", "×3"), new BestiaryDrop("devil_necklace", "30%"),
+            // 칸이 4개뿐이라 강화석(×3)은 빼고 장비만 보여 준다.
+            new BestiaryDrop("devil_necklace", "30%"), new BestiaryDrop("knight_cuirass", "30%"),
+            new BestiaryDrop("knight_greaves", "30%"), new BestiaryDrop("knight_sabatons", "30%"),
         };
         private static readonly BestiaryDrop[] BossSlimeDrops =
         {
@@ -44,10 +46,12 @@ namespace Aethoria.Data
         private static readonly BestiaryDrop[] SandDragonDrops =
         {
             new BestiaryDrop("enhance_stone", "×3"), new BestiaryDrop("golden_scale_boots", "30%"),
+            new BestiaryDrop("dynasty_silk_skirt", "30%"), new BestiaryDrop("dynasty_scythe", "30%"),
         };
         private static readonly BestiaryDrop[] AquaDrops =
         {
             new BestiaryDrop("enhance_stone", "×3"), new BestiaryDrop("abyss_queen_ring", "30%"),
+            new BestiaryDrop("coral_scale_armor", "30%"), new BestiaryDrop("tide_skirt", "30%"),
         };
         private static readonly BestiaryDrop[] LunabelDrops =
         {

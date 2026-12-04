@@ -27,10 +27,20 @@ namespace Aethoria.Bootstrap
             NoteMinimapChest(id); // 던전 지도에 이 방의 상자로 표시
         }
 
-        // 숨겨진 포탈. 일반 포탈 그림을 작게 줄이고 보랏빛으로 물들여, 가까이 가야만 드러나게 한다.
+        // 지역마다 그 맵의 포탈 문틀(어둠의 숲 고목 아치, 평야 돌 아치, 폐허 유적 아치, 바다 수정 아치).
+        private static FramedPortalStyle RegionPortalStyle(string region) => region switch
+        {
+            TreasureChests.Forest => ForestPortalStyle,
+            TreasureChests.Plains => PlainsPortalStyle,
+            TreasureChests.Ruins => RuinsPortalStyle,
+            TreasureChests.Sea => SeaPortalStyle,
+            _ => null,
+        };
+
+        // 숨겨진 포탈. 그 지역 맵의 포탈 그림을 작게 줄여, 가까이 가야만 드러나게 한다.
         private static void SpawnHiddenPortal(Transform parent, string region, float x, float surfaceY)
         {
-            var portal = SpawnPortal(parent, x, surfaceY, backward: true);
+            var portal = SpawnPortal(parent, x, surfaceY, backward: true, framed: RegionPortalStyle(region));
             // 맵 끝 포탈처럼 안쪽으로 밀어 그릴 필요가 없다 — 발판 한가운데에 선다.
             var visual = portal.transform.Find("PortalVisual");
             if (visual != null) visual.localPosition = new Vector3(0f, visual.localPosition.y, 0f);
@@ -43,7 +53,7 @@ namespace Aethoria.Bootstrap
             int origin = currentStage;
             var returnPoint = new Vector2(x, surfaceY);
             portal.SetCustomTrigger(() => EnterSecretRoom(region, origin, returnPoint));
-            portal.gameObject.AddComponent<HiddenPortalReveal>().Initialize(player.transform, new Color(0.95f, 0.8f, 1f));
+            portal.gameObject.AddComponent<HiddenPortalReveal>().Initialize(player.transform, Color.white);
         }
 
         private static void EnterSecretRoom(string region, int originStage, Vector2 returnPoint)
@@ -101,7 +111,7 @@ namespace Aethoria.Bootstrap
             SpawnTreasureChest(stageRoot.transform, secretRegion + "_secret", chestX, yMin);
             SceneLighting.AddPointLight(stageRoot.transform, new Vector3(chestX, yMin + 1f, 0f), new Color(1f, 0.85f, 0.55f), 5f, 0.9f);
 
-            var backPortal = SpawnPortal(stageRoot.transform, xMin + 0.5f, yMin, backward: true);
+            var backPortal = SpawnPortal(stageRoot.transform, xMin + 0.5f, yMin, backward: true, framed: RegionPortalStyle(secretRegion));
             backPortal.SetCustomTrigger(LeaveSecretRoom);
 
             SpawnSecretRoomTitle(new Vector3(chestX, yMin + 4.2f, 0f));

@@ -346,7 +346,55 @@ namespace Aethoria.UI
                 FinishTyping();
                 return;
             }
-            dialogueText.text = RevealPrefix(pages[pageIndex], Mathf.FloorToInt(typedChars));
+            int shownNow = Mathf.FloorToInt(typedChars);
+            TypeBlip(shownNow);
+            dialogueText.text = RevealPrefix(pages[pageIndex], shownNow);
+        }
+
+        // ---- 타이핑 소리 ----
+        // 글자가 나올 때 작게 "톡톡" 소리를 낸다. 매 글자마다 내면 기관총처럼 들려서 두 글자에 한 번,
+        // 빈칸·문장부호에서는 쉬어서 말하는 박자처럼 들리게 한다. 말하는 사람(대화창 그림)마다 목소리 높이가 다르다.
+        private static readonly Dictionary<string, float> VoicePitch = new Dictionary<string, float>
+        {
+            { "UI/Talk/Noa_Talk", 1.25f },
+            { "UI/Talk/Lily_Talk", 1.4f },
+            { "UI/Talk/Elly_Talk", 0.95f },
+            { "UI/Talk/Isis_Talk", 0.9f },
+            { "UI/Talk/Iria_Talk", 1.15f },
+            { "UI/Talk/Aqua_Talk", 1.1f },
+            { "UI/Talk/Lunabel_Talk", 0.78f },
+            { "UI/Talk/BossKnight_Talk", 0.6f },
+            { "UI/Talk/Player_Talk", 0.85f },
+        };
+        private string pagePlain = "";
+        private int lastBlipChar;
+
+        private void TypeBlip(int shown)
+        {
+            if (shown <= lastBlipChar) return;
+            int index = shown - 1;
+            lastBlipChar = shown;
+            if (index < 0 || index >= pagePlain.Length || index % 2 != 0) return;
+            char c = pagePlain[index];
+            if (char.IsWhiteSpace(c) || char.IsPunctuation(c) || char.IsSymbol(c)) return;
+            float pitch = currentResourcePath != null && VoicePitch.TryGetValue(currentResourcePath, out var p) ? p : 1f;
+            Aethoria.Fx.ProceduralAudio.PlayBlip(pitch);
+        }
+
+        // 태그(<color> 등)를 뺀, 화면에 보이는 글자만 남긴 문자열(CountVisible과 같은 규칙).
+        private static string PlainText(string text)
+        {
+            var sb = new System.Text.StringBuilder(text.Length);
+            for (int i = 0; i < text.Length; i++)
+            {
+                if (text[i] == '<')
+                {
+                    int end = text.IndexOf('>', i);
+                    if (end > i) { i = end; continue; }
+                }
+                sb.Append(text[i]);
+            }
+            return sb.ToString();
         }
 
         private void StartPage(int index)
@@ -354,6 +402,8 @@ namespace Aethoria.UI
             pageIndex = index;
             typedChars = 0f;
             pageVisibleChars = CountVisible(pages[index]);
+            pagePlain = PlainText(pages[index]);
+            lastBlipChar = 0;
             typing = pageVisibleChars > 0;
             dialogueText.text = typing ? RevealPrefix(pages[index], 0) : pages[index];
         }

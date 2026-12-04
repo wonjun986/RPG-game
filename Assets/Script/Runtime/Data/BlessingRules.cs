@@ -17,7 +17,7 @@ namespace Aethoria.Data
         // 심판(공격)
         SharpScythe, ReaperEye, Executioner, FirstStrike, DeepWound, Execution,
         // 수호(생존)
-        IronSkin, Vitality, Bloodthirst, HolyPotion, Steadfast, Undying,
+        IronSkin, Vitality, Regeneration, HolyPotion, Steadfast, Undying,
         // 율동(리듬·스킬)
         Resonance, Pulse, Perfectionist, Tempo, SoulFlow, DeathMelody,
     }
@@ -55,7 +55,9 @@ namespace Aethoria.Data
         public const float ExecutionerHpRatio = 0.5f, ExecutionerBonus = 0.15f;
         public const float FirstStrikeBonus = 0.3f;
         public const float ExecutionHpRatio = 0.25f;
-        public const float BloodthirstRatio = 0.03f;
+        // 재생의 기도(2026-12-02, 피의 갈증 대체): 준 피해 비례 흡혈은 스킬 배율이 커서 사실상 무적이었다.
+        // 받은 피해가 없을 때만 최대 체력 비례로 천천히 차므로 보스 패턴을 맞으면서 버틸 수는 없다.
+        public const float RegenDelay = 5f, RegenPercentPerSecond = 0.015f;
         public const float HolyPotionBonus = 0.4f;
         public const float UndyingCooldown = 120f;
         public const float PerfectionistMultiplier = 1.4f;
@@ -74,8 +76,8 @@ namespace Aethoria.Data
             // ---- 수호
             N(TalentId.IronSkin, TalentBranch.Guard, 0, 0, 3, "강철 피부", 2f, "", "방어력 +{0}"),
             N(TalentId.Vitality, TalentBranch.Guard, 0, 1, 3, "생명의 가호", 5f, "%", "최대 체력 +{0}"),
-            N(TalentId.Bloodthirst, TalentBranch.Guard, 1, 0, 1, "피의 갈증", 0f, "", $"적에게 준 피해의 {BloodthirstRatio * 100f:0}%만큼 체력 회복", TalentId.HolyPotion),
-            N(TalentId.HolyPotion, TalentBranch.Guard, 1, 1, 1, "성수", 0f, "", $"포션 회복량 +{HolyPotionBonus * 100f:0}%", TalentId.Bloodthirst),
+            N(TalentId.Regeneration, TalentBranch.Guard, 1, 0, 1, "재생의 기도", 0f, "", $"{RegenDelay:0}초 동안 피해를 받지 않으면 매초 최대 체력의 {RegenPercentPerSecond * 100f:0.#}% 회복", TalentId.HolyPotion),
+            N(TalentId.HolyPotion, TalentBranch.Guard, 1, 1, 1, "성수", 0f, "", $"포션 회복량 +{HolyPotionBonus * 100f:0}%", TalentId.Regeneration),
             N(TalentId.Steadfast, TalentBranch.Guard, 2, -1, 3, "굳건함", 4f, "%", "받는 피해 -{0}"),
             N(TalentId.Undying, TalentBranch.Guard, 3, -1, 1, "불사의 가호", 0f, "", $"쓰러질 피해를 받으면 체력 1로 버틴다 ({UndyingCooldown:0}초에 한 번)"),
             // ---- 율동

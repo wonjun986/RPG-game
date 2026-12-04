@@ -116,6 +116,7 @@ namespace Aethoria.UI
                 menuOpen = true;
                 if (playerMovement != null) playerMovement.SetInputLocked(true);
                 Time.timeScale = 0f;
+                BgmPlayer.Paused = true;
             }
             TitleScreenUI.EnsureEventSystem();
             if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
@@ -136,6 +137,7 @@ namespace Aethoria.UI
             menuOpen = false;
             wasBlockedLastFrame = true; // 닫은 그 Esc로 바로 다시 열리지 않게
             Time.timeScale = savedTimeScale > 0f ? savedTimeScale : 1f;
+            BgmPlayer.Paused = false;
             if (playerMovement != null) playerMovement.SetInputLocked(false);
         }
 
@@ -174,6 +176,7 @@ namespace Aethoria.UI
         {
             root.SetActive(false);
             menuOpen = false;
+            BgmPlayer.Paused = false;
             GameBootstrap.SaveGame();
             GameBootstrap.ReturnToTitle(); // HUD(이 컴포넌트 포함)를 통째로 지우고 timeScale도 되돌린다
         }

@@ -77,7 +77,7 @@ namespace Aethoria.Monsters
                 if (character == null || character.IsDead) continue;
 
                 hitTimer = hitInterval;
-                float damage = CombatMath.Finish(CombatMath.BaseDamage(damageAttack, character.Stats.defense) * damageMultiplier);
+                float damage = CombatMath.Finish(CombatMath.IncomingBase(damageAttack, character.Stats.defense) * damageMultiplier);
                 character.TakeDamage(damage, transform.position, hitReaction);
                 return;
             }

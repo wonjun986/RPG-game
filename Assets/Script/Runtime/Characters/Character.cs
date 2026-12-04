@@ -36,6 +36,7 @@ namespace Aethoria.Characters
         private readonly int[] talentRanks = new int[BlessingRules.TalentCount];
         // 불사의 가호(수호 핵심 특성)를 다시 쓸 수 있는 시각(Time.unscaledTime).
         private float undyingReadyAt;
+        private float lastDamagedAt = -999f;   // 재생의 기도: 마지막으로 피해를 받은 시각(unscaled)
         private float currentHp;
         private float currentMana;
         private int currentExp;
@@ -121,7 +122,9 @@ namespace Aethoria.Characters
                 foreach (var entry in saved)
                 {
                     int colon = entry != null ? entry.IndexOf(':') : -1;
-                    if (colon <= 0 || !System.Enum.TryParse(entry.Substring(0, colon), out TalentId id)) continue;
+                    string key = colon > 0 ? entry.Substring(0, colon) : null;
+                    if (key == "Bloodthirst") key = nameof(TalentId.Regeneration);   // 예전 세이브의 피의 갈증 → 같은 자리의 재생의 기도
+                    if (key == null || !System.Enum.TryParse(key, out TalentId id)) continue;
                     if (!int.TryParse(entry.Substring(colon + 1), out int rank)) continue;
                     talentRanks[(int)id] = Mathf.Clamp(rank, 0, BlessingRules.Node(id).MaxRank);
                 }
@@ -160,14 +163,14 @@ namespace Aethoria.Characters
         public float TalentGaugeMultiplier => 1f + TalentValue(TalentId.Pulse) / 100f;
         public float TalentPotionMultiplier => HasTalent(TalentId.HolyPotion) ? 1f + BlessingRules.HolyPotionBonus : 1f;
 
-        // 레벨 능력치 + 장비 공격력 + 축복 특성 공격력/방어력. 스킬/공격 피해 계산은 모두 이 값을 쓴다.
+        // 레벨 능력치 + 장비 공격력/방어력 + 축복 특성 공격력/방어력. 스킬/공격 피해 계산은 모두 이 값을 쓴다.
         public StatBlock Stats
         {
             get
             {
                 var stats = currentStats;
                 stats.attack += equipmentStats.attack + TalentValue(TalentId.SharpScythe);
-                stats.defense += TalentValue(TalentId.IronSkin);
+                stats.defense += equipmentStats.defense + TalentValue(TalentId.IronSkin);
                 return stats;
             }
         }
@@ -220,6 +223,11 @@ namespace Aethoria.Characters
             }
 
             UpdateBleed();
+
+            // 축복 특성 재생의 기도: 한동안 피해를 받지 않으면 최대 체력 비례로 천천히 회복.
+            if (!IsDead && HasTalent(TalentId.Regeneration) && Time.timeScale > 0f
+                && Time.unscaledTime - lastDamagedAt >= BlessingRules.RegenDelay)
+                Heal(MaxHp * BlessingRules.RegenPercentPerSecond * Time.deltaTime);
 
             if (IsDead || manaRegenPerSecond <= 0f) return;
             RestoreMana(manaRegenPerSecond * (1f + TalentValue(TalentId.SoulFlow) / 100f) * Time.deltaTime);
@@ -328,8 +336,6 @@ namespace Aethoria.Characters
             damage = CombatMath.Finish(damage);
 
             target.TakeDamage(damage, isCritical, isSkill);
-            // 축복 특성 피의 갈증: 준 피해의 일부만큼 체력 회복.
-            if (HasTalent(TalentId.Bloodthirst) && !IsDead) Heal(damage * BlessingRules.BloodthirstRatio);
             return damage;
         }
 
@@ -373,6 +379,7 @@ namespace Aethoria.Characters
                 && finalDamage < MaxHp * 5f
                 && currentHp > 1f && Time.unscaledTime >= undyingReadyAt;
 
+            lastDamagedAt = Time.unscaledTime;
             currentHp = Mathf.Max(SurviveLethalHit || undying ? Mathf.Min(1f, currentHp) : 0f, currentHp - finalDamage);
             if (undying)
             {
@@ -471,6 +478,7 @@ namespace Aethoria.Characters
             if (isInvincible || GodMode) return;
 
             float damage = MaxHp * bleedRatioPerTick;
+            lastDamagedAt = Time.unscaledTime;   // 출혈 중에는 재생의 기도가 돌지 않는다
             currentHp = Mathf.Max(SurviveLethalHit ? Mathf.Min(1f, currentHp) : 0f, currentHp - damage);
             DamagePopup.Create(transform.position, damage, BleedPopupColor, 0.8f);
             if (currentHp <= 0f) OnDied?.Invoke(this);

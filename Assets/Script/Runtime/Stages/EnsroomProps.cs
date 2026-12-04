@@ -22,6 +22,9 @@ namespace Aethoria.Stages
 
         private enum State { Idle, Flying, Away, Landing }
 
+        // 날아오르는 순간(들판 새 떼가 짹짹 소리를 붙인다).
+        public event System.Action OnTakeOff;
+
         private SpriteRenderer spriteRenderer;
         private Sprite[] frames;
         private Transform player;
@@ -119,8 +122,11 @@ namespace Aethoria.Stages
             if (Time.time - lastFlapSoundTime > 0.35f)
             {
                 lastFlapSoundTime = Time.time;
-                Aethoria.Bootstrap.SfxPlayer.TryPlay(Aethoria.Bootstrap.SfxPlayer.PigeonFlap, 0.7f);
+                // 날갯짓 소리 파일이 없으면 코드로 합성한 퍼덕 소리를 낸다.
+                if (!Aethoria.Bootstrap.SfxPlayer.TryPlay(Aethoria.Bootstrap.SfxPlayer.PigeonFlap, 0.7f))
+                    ProceduralAudio.PlayCue(Cue.Flap, 0.8f);
             }
+            OnTakeOff?.Invoke();
             bool fleeRight = player == null || player.position.x < home.x;
             spriteRenderer.flipX = !fleeRight; // 그림은 오른쪽을 본다
             flyDirection = new Vector3(fleeRight ? 1f : -1f, Random.Range(0.75f, 1.1f), 0f).normalized;

@@ -44,7 +44,7 @@ namespace Aethoria.UI
 
         private static readonly (string label, string suffix)[] StatRows =
         {
-            ("공격력", ""), ("치명타 확률", "%"), ("치명타 피해", "%"), ("스킬 데미지 증가", "%"),
+            ("공격력", ""), ("치명타 확률", "%"), ("치명타 피해", "%"), ("스킬 데미지 증가", "%"), ("방어력", ""),
         };
 
         private Character player;
@@ -73,10 +73,10 @@ namespace Aethoria.UI
         private Text itemName;
         private Text itemGrade;
         private Text levelText;
-        private readonly Text[] statNow = new Text[4];
-        private readonly Text[] statNext = new Text[4];
-        private readonly Text[] statArrow = new Text[4];
-        private readonly Text[] statLabels = new Text[4];
+        private readonly Text[] statNow = new Text[StatRows.Length];
+        private readonly Text[] statNext = new Text[StatRows.Length];
+        private readonly Text[] statArrow = new Text[StatRows.Length];
+        private readonly Text[] statLabels = new Text[StatRows.Length];
         private Image gaugeFill;
         private Text gaugeText;
         private Text noteText;
@@ -169,7 +169,7 @@ namespace Aethoria.UI
                 itemName.color = DimColor;
                 itemGrade.text = "";
                 levelText.text = "";
-                for (int i = 0; i < 4; i++) SetStatRow(i, 0f, 0f, true);
+                for (int i = 0; i < StatRows.Length; i++) SetStatRow(i, 0f, 0f, true);
                 SetGauge(-1f);
                 stoneText.text = "-";
                 stoneText.color = DimColor;
@@ -199,6 +199,7 @@ namespace Aethoria.UI
             SetStatRow(1, now.critChance, next.critChance, maxed);
             SetStatRow(2, now.critDamage, next.critDamage, maxed);
             SetStatRow(3, now.skillDamage, next.skillDamage, maxed);
+            SetStatRow(4, now.defense, next.defense, maxed);
 
             if (maxed)
             {
@@ -566,26 +567,27 @@ namespace Aethoria.UI
             levelText = MakeText(panelRect, "Level", "", 19, TextColor, TextAnchor.MiddleCenter);
             Place(levelText.rectTransform, ColumnX, 256f, ColumnWidth, 26f);
 
-            // 능력치 4줄: 이름 · 현재 ▶ 다음
+            // 능력치 5줄: 이름 · 현재 ▶ 다음 (방어력 줄이 늘어 줄 간격을 31→25로 좁혀 게이지 위에 맞췄다)
             var rowSprite = UiArt.LoadOr("UI/Enhance/StatRow",
                 () => UiArt.RoundedPanel(new Color(0.1f, 0.06f, 0.14f, 0.9f), new Color(0.38f, 0.3f, 0.48f, 1f), 6, 1));
-            for (int i = 0; i < 4; i++)
+            const float rowH = 23f;
+            for (int i = 0; i < StatRows.Length; i++)
             {
-                float y = 290f + i * 31f;
+                float y = 290f + i * 25f;
                 var row = NewRect("StatRow" + i, panelRect);
-                Place(row, ColumnX, y, ColumnWidth, 28f);
+                Place(row, ColumnX, y, ColumnWidth, rowH);
                 var rowImage = row.gameObject.AddComponent<Image>();
                 rowImage.sprite = rowSprite;
                 rowImage.type = Image.Type.Sliced;
                 rowImage.raycastTarget = false;
                 statLabels[i] = MakeText(row, "Label", StatRows[i].label, 15, TextColor, TextAnchor.MiddleLeft);
-                Place(statLabels[i].rectTransform, 18f, 0f, 150f, 28f);
+                Place(statLabels[i].rectTransform, 18f, 0f, 150f, rowH);
                 statNow[i] = MakeText(row, "Now", "", 15, TextColor, TextAnchor.MiddleRight);
-                Place(statNow[i].rectTransform, 168f, 0f, 84f, 28f);
+                Place(statNow[i].rectTransform, 168f, 0f, 84f, rowH);
                 statArrow[i] = MakeText(row, "Arrow", "", 12, new Color(0.8f, 0.7f, 0.5f), TextAnchor.MiddleCenter);
-                Place(statArrow[i].rectTransform, 254f, 0f, 26f, 28f);
+                Place(statArrow[i].rectTransform, 254f, 0f, 26f, rowH);
                 statNext[i] = MakeText(row, "Next", "", 15, UpColor, TextAnchor.MiddleLeft);
-                Place(statNext[i].rectTransform, 282f, 0f, 96f, 28f);
+                Place(statNext[i].rectTransform, 282f, 0f, 96f, rowH);
             }
 
             // 성공 확률 게이지

@@ -12,6 +12,20 @@ namespace Aethoria.Bootstrap
         private AudioSource source;
         private float loopStart;
         private float lastTime;
+        // 연출용 볼륨 배율(설정 볼륨에 곱한다). 결착의 대치 장면처럼 음악을 잠깐 죽였다 살릴 때 FadeTo로 바꾼다.
+        private static float duck = 1f, duckTarget = 1f, duckSpeed = 1f;
+        // 일시정지 메뉴가 떠 있는 동안 음악을 낮춘다(2026-12-05). 연출의 FadeTo와 따로 곱하므로 서로 덮어쓰지 않는다.
+        public static bool Paused { get; set; }
+        private static float pauseMul = 1f;
+        private const float PausedLevel = 0.35f;
+
+        // 실제 시간 duration 동안 볼륨 배율을 target(0~1)으로 바꾼다. 새 곡을 틀면 1로 돌아간다.
+        public static void FadeTo(float target, float duration)
+        {
+            duckTarget = Mathf.Clamp01(target);
+            if (duration <= 0f) { duck = duckTarget; return; }
+            duckSpeed = Mathf.Max(0.01f, Mathf.Abs(duckTarget - duck) / duration);
+        }
 
         // restartIfPlaying=false면 같은 곡이 이미 나오고 있을 때 처음으로 되감지 않고 그대로 둔다.
         // startSeconds: 파일 맨 앞에 무음이 들어 있는 곡은 그만큼 건너뛰고 튼다.
@@ -40,6 +54,7 @@ namespace Aethoria.Bootstrap
             float start = Mathf.Clamp(startSeconds, 0f, clip.length - 1f);
             bgm.source.time = start;
             bgm.lastTime = start;
+            duck = duckTarget = 1f;
             bgm.source.Play();
         }
 
@@ -65,7 +80,9 @@ namespace Aethoria.Bootstrap
 
         private void Update()
         {
-            source.volume = Aethoria.Save.GameSettings.BgmVolume; // 설정의 배경음 볼륨(전체 볼륨은 AudioListener가 곱한다)
+            duck = Mathf.MoveTowards(duck, duckTarget, duckSpeed * Time.unscaledDeltaTime);
+            pauseMul = Mathf.MoveTowards(pauseMul, Paused ? PausedLevel : 1f, 4f * Time.unscaledDeltaTime);
+            source.volume = Aethoria.Save.GameSettings.BgmVolume * duck * pauseMul; // 설정의 배경음 볼륨(전체 볼륨은 AudioListener가 곱한다)
             var clip = source.clip;
             if (clip == null) return;
             if (source.isPlaying)

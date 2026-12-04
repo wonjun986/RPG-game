@@ -9,6 +9,8 @@ namespace Aethoria.Fx
     //  - 점프/착지/공중 점프: 발밑(또는 공중)에 먼지가 퍼진다.
     //  - 잔상: 대시 말고도 빠르게 움직이는 동안(넉백·스킬 이동 등) 반투명 잔상을 남긴다. 대시는 원래 잔상을 그대로 쓴다.
     //  - 발소리: 걷는 동안 맵 바닥 재질(Surface)에 맞는 발소리를 낸다.
+    //  - 발자국: 모래(폐허)·물가(바다)에서는 걸음마다 발자국이 남았다가 사라지고, 물가에서는 물결이 퍼진다.
+    //    숲·평야 풀밭에서는 걸음마다 풀잎이 살짝 차여 튀고, 착지하면 바스락 소리와 함께 풀잎이 흩어진다.
     // 크기 연출은 Visual 트랜스폼에 곱해서 얹는다. 애니메이터들이 매 프레임 Visual 크기를 정하므로(SkillFrameNormalizer),
     // 프레임 맨 처음에 원래 크기로 되돌리고 맨 마지막(LateUpdate)에 다시 곱한다.
     [DefaultExecutionOrder(-1000)]
@@ -38,6 +40,11 @@ namespace Aethoria.Fx
         private float airTime;
         private float minVerticalVelocity;
         private float stepTimer;
+        private int stepCount;
+
+        private const int MaxFootprints = 28;
+        private readonly Queue<GameObject> footprints = new Queue<GameObject>();
+        private Transform stageRoot;
 
         private Vector3 lastPosition;
         private float nextGhostTime;
@@ -53,6 +60,9 @@ namespace Aethoria.Fx
             lastFacing = movement != null ? movement.FacingDirection.x : 1f;
             lastPosition = transform.position;
             LootFx.Target = transform;
+            // 물가 반사·방치 연출(둘 다 알아서 켜지고 꺼진다).
+            if (visualRenderer != null) WaterReflection.Attach(gameObject, visualRenderer, bodyCollider);
+            if (GetComponent<PlayerIdleFx>() == null) gameObject.AddComponent<PlayerIdleFx>();
         }
 
         private void OnEnable()
@@ -66,6 +76,8 @@ namespace Aethoria.Fx
             RestoreScale();
             foreach (var g in ghosts) if (g.sr != null) Destroy(g.sr.gameObject);
             ghosts.Clear();
+            foreach (var f in footprints) if (f != null) Destroy(f);
+            footprints.Clear();
         }
 
         private Vector2 Feet => bodyCollider != null
@@ -105,6 +117,7 @@ namespace Aethoria.Fx
                 float impact = Mathf.Clamp01(-minVerticalVelocity / 18f);
                 Dust(Feet, 8 + Mathf.RoundToInt(impact * 8f), 1.6f + impact * 2f, 0.35f + impact * 0.25f, 180f);
                 squashTimer = impact > 0.35f ? 0f : squashTimer;
+                LandFx(impact);
             }
             if (grounded) { airTime = 0f; minVerticalVelocity = 0f; }
             wasGrounded = grounded;
@@ -117,6 +130,7 @@ namespace Aethoria.Fx
                 {
                     stepTimer = StepInterval;
                     ProceduralAudio.PlayFootstep(CurrentSurface);
+                    StepFx();
                 }
             }
             else
@@ -180,6 +194,106 @@ namespace Aethoria.Fx
             ring.gameObject.AddComponent<FadeScale>().Init(0.3f, new Vector3(0.4f, 0.15f, 1f), new Vector3(1.6f, 0.5f, 1f));
         }
 
+        private const int FootprintOrder = -4; // 그림자와 같은 층: 발판·바닥 위, 캐릭터 아래
+
+        private static bool OnGrassField =>
+            CurrentSurface == Surface.Grass
+            && (AmbientFx.CurrentPreset == AmbientPreset.Forest || AmbientFx.CurrentPreset == AmbientPreset.Plains);
+
+        // 걸음마다: 모래·물가는 발자국(+물결), 풀밭은 풀잎 몇 가닥.
+        private void StepFx()
+        {
+            stepCount++;
+            float facing = Mathf.Sign(lastFacing == 0f ? 1f : lastFacing);
+            Vector2 feet = Feet;
+            if (CurrentSurface == Surface.Sand || CurrentSurface == Surface.Wet)
+            {
+                // 왼발·오른발을 번갈아 조금 앞뒤로(옆에서 보면 겹쳐 보이지 않게).
+                bool left = (stepCount & 1) == 0;
+                var at = feet + new Vector2(facing * (left ? 0.07f : -0.05f), left ? 0.012f : -0.008f);
+                SpawnFootprint(at, facing);
+                if (CurrentSurface == Surface.Wet) Ripple(at, 0.5f);
+            }
+            else if (OnGrassField)
+            {
+                GrassKick(feet, facing, 2 + (stepCount % 2), 1f);
+            }
+        }
+
+        private void LandFx(float impact)
+        {
+            Vector2 feet = Feet;
+            if (CurrentSurface == Surface.Wet)
+            {
+                ProceduralAudio.PlayCue(Cue.Splash, 0.6f + impact * 0.6f);
+                Ripple(feet, 0.8f + impact * 0.6f);
+                FxUtil.Burst(feet + new Vector2(0f, 0.05f), new FxUtil.BurstSpec
+                {
+                    count = 8 + Mathf.RoundToInt(impact * 10f), lifeMin = 0.3f, lifeMax = 0.55f,
+                    speedMin = 2f, speedMax = 3.5f + impact * 2.5f, sizeMin = 0.05f, sizeMax = 0.1f, sizeEnd = 0.6f,
+                    gravity = 1.2f, arcStart = 35f, arc = 110f, radius = 0.12f,
+                    colorA = new Color(0.8f, 0.93f, 1f, 0.9f), colorB = new Color(1f, 1f, 1f, 0.75f),
+                    texture = FxUtil.SoftCircle, sortingOrder = Order + 1,
+                });
+                SpawnFootprint(feet + new Vector2(-0.06f, 0f), 1f);
+                SpawnFootprint(feet + new Vector2(0.06f, 0.01f), 1f);
+            }
+            else if (CurrentSurface == Surface.Sand)
+            {
+                SpawnFootprint(feet + new Vector2(-0.07f, 0f), 1f);
+                SpawnFootprint(feet + new Vector2(0.07f, 0.01f), 1f);
+            }
+            else if (OnGrassField)
+            {
+                ProceduralAudio.PlayCue(Cue.Rustle, 0.5f + impact * 0.5f);
+                GrassKick(feet, 1f, 5 + Mathf.RoundToInt(impact * 6f), 1.3f + impact);
+            }
+        }
+
+        private void SpawnFootprint(Vector2 at, float facing)
+        {
+            bool wet = CurrentSurface == Surface.Wet;
+            var color = wet ? new Color(0.22f, 0.33f, 0.45f, 0.42f) : new Color(0.42f, 0.3f, 0.17f, 0.5f);
+            // 맵(StageRoot)에 붙여 두어 방을 옮기면 맵과 함께 사라지게 한다.
+            if (stageRoot == null) { var root = GameObject.Find("StageRoot"); stageRoot = root != null ? root.transform : null; }
+            var sr = FxUtil.MakeSprite("Footprint", FxUtil.FootprintSprite, at, color, FootprintOrder, stageRoot);
+            sr.transform.position = at;
+            sr.flipX = facing < 0f;
+            var print = sr.gameObject.AddComponent<FootprintFade>();
+            // 물가 발자국은 물이 금방 메워서 빨리 사라진다.
+            print.Init(wet ? 1.4f : 3f, wet ? 1.2f : 1.8f);
+            footprints.Enqueue(sr.gameObject);
+            while (footprints.Count > MaxFootprints)
+            {
+                var old = footprints.Dequeue();
+                if (old != null) Destroy(old);
+            }
+            // 이미 사라진 것들은 앞에서부터 걷어 낸다.
+            while (footprints.Count > 0 && footprints.Peek() == null) footprints.Dequeue();
+        }
+
+        // 납작한 고리가 옆으로 퍼지는 물결(옆에서 본 수면).
+        private void Ripple(Vector2 at, float size)
+        {
+            var ring = FxUtil.MakeSprite("Ripple", FxUtil.RingSprite, at + new Vector2(0f, 0.02f), new Color(0.82f, 0.95f, 1f, 0.6f), FootprintOrder + 1);
+            ring.gameObject.AddComponent<FadeScale>().Init(0.55f, new Vector3(0.25f * size, 0.06f * size, 1f), new Vector3(1.1f * size, 0.22f * size, 1f));
+        }
+
+        // 발에 차인 풀잎이 걸어가는 반대쪽 위로 살짝 튀었다가 떨어진다.
+        private void GrassKick(Vector2 at, float facing, int count, float strength)
+        {
+            bool night = AmbientFx.CurrentPreset == AmbientPreset.Forest;
+            var a = night ? new Color(0.32f, 0.52f, 0.38f, 0.95f) : new Color(0.45f, 0.75f, 0.3f, 0.95f);
+            var b = night ? new Color(0.48f, 0.64f, 0.36f, 0.9f) : new Color(0.72f, 0.86f, 0.36f, 0.9f);
+            FxUtil.Burst(at + new Vector2(-facing * 0.1f, 0.06f), new FxUtil.BurstSpec
+            {
+                count = count, lifeMin = 0.45f, lifeMax = 0.8f, speedMin = 0.9f * strength, speedMax = 1.8f * strength,
+                sizeMin = 0.07f, sizeMax = 0.12f, sizeEnd = 0.7f, gravity = 0.45f, drag = 1.5f,
+                arcStart = facing > 0f ? 95f : 25f, arc = 60f, radius = 0.08f,
+                colorA = a, colorB = b, texture = FxUtil.Blade, sortingOrder = Order + 1,
+            });
+        }
+
         private void Dust(Vector2 at, int count, float speed, float size, float arc)
         {
             FxUtil.Burst(at + new Vector2(0f, 0.05f), new FxUtil.BurstSpec
@@ -237,6 +351,33 @@ namespace Aethoria.Fx
                 c.a *= 1f - age / GhostLife;
                 sr.color = c;
             }
+        }
+    }
+
+    // 발자국: 잠깐 그대로 남았다가 서서히 옅어지며 사라진다.
+    public class FootprintFade : MonoBehaviour
+    {
+        private float hold, fade, age;
+        private SpriteRenderer sr;
+        private Color baseColor;
+
+        public void Init(float holdSeconds, float fadeSeconds)
+        {
+            hold = holdSeconds;
+            fade = Mathf.Max(0.05f, fadeSeconds);
+            sr = GetComponent<SpriteRenderer>();
+            baseColor = sr.color;
+        }
+
+        private void Update()
+        {
+            age += Time.deltaTime;
+            if (age < hold) return;
+            float t = (age - hold) / fade;
+            if (t >= 1f) { Destroy(gameObject); return; }
+            var c = baseColor;
+            c.a *= 1f - t;
+            sr.color = c;
         }
     }
 

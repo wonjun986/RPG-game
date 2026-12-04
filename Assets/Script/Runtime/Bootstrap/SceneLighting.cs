@@ -95,6 +95,10 @@ namespace Aethoria.Bootstrap
 
         public void ResetAmbient() => SetAmbient(Color.white, DefaultAmbient);
 
+        // 지금 기본 빛의 색/밝기(연출이 잠깐 바꿨다가 서서히 옮겨 갈 때 출발점으로 쓴다).
+        public Color AmbientColor => globalLight != null ? globalLight.color : Color.white;
+        public float AmbientIntensity => globalLight != null ? globalLight.intensity : DefaultAmbient;
+
         // 오브젝트에 붙는 부드러운 원형 포인트 라이트. 부모가 사라지면 같이 사라진다.
         public static Light2D AddPointLight(Transform parent, Vector3 localPosition, Color color, float outerRadius, float intensity)
         {

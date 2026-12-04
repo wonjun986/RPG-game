@@ -497,6 +497,7 @@ namespace Aethoria.UI
             AppendStat(sb, "치명타 확률", mine.critChance, theirs.critChance, "%", sameItem);
             AppendStat(sb, "치명타 피해", mine.critDamage, theirs.critDamage, "%", sameItem);
             AppendStat(sb, "스킬 피해", mine.skillDamage, theirs.skillDamage, "%", sameItem);
+            AppendStat(sb, "방어력", mine.defense, theirs.defense, "", sameItem);
 
             if (sameItem) sb.Append("\n<color=#B8A8C8>지금 장착 중</color>");
             else if (equipped != null) sb.Append($"\n<color=#8A7A99>비교: {equipped.DisplayName(inventory.GetEnhanceLevel(equipped))}</color>");
@@ -607,9 +608,16 @@ namespace Aethoria.UI
                 return;
             }
 
+            int room = inventory.RoomFor(item);
+            if (room <= 0)
+            {
+                ChoicePopup.Toast($"{item.itemName}은(는) 최대 {Inventory.MaxConsumableCarry}개까지 들 수 있습니다.");
+                return;
+            }
+
             int maxQuantity = 1;
             if (item.IsConsumable)
-                maxQuantity = item.shopPrice > 0 ? Mathf.Clamp(player.Gold / item.shopPrice, 1, MaxBuyQuantity) : MaxBuyQuantity;
+                maxQuantity = Mathf.Min(room, item.shopPrice > 0 ? Mathf.Clamp(player.Gold / item.shopPrice, 1, MaxBuyQuantity) : MaxBuyQuantity);
 
             int index = selectedIndex;
             ChoicePopup.Show(new ChoicePopup.Request
@@ -635,7 +643,8 @@ namespace Aethoria.UI
                 return;
             }
 
-            for (int i = 0; i < count; i++) inventory.AddItem(item);
+            // 한 번에 count개를 넣어야 획득 토스트도 "+N 획득" 한 번만 뜬다.
+            inventory.AddItem(item, count);
             RefreshGold();
             if (index < currentItems.Count && currentItems[index] == item)
             {

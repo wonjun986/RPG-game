@@ -78,6 +78,11 @@ namespace Aethoria.Save
         public bool skillBookSaved;
         // 연 보물상자 id(TreasureChests). 예전 세이브에는 없어서 비어 있으면 아무것도 안 연 것.
         public List<string> openedChests = new();
+        // 릴리에게 장신구로 바꾸느라 쓴 장신구 파편 수(AccessoryExchange). 예전 세이브는 0.
+        public int accessoryFragmentsSpent;   // 2026-12-03부터 쓰지 않는다(지역 파편 → accessoryClaimed)
+        // 릴리에게 받은 교환 장신구 id(AccessoryExchange). accessoryClaimedSaved가 false인 예전 세이브는 가진 장신구로 다시 계산한다.
+        public List<string> accessoryClaimed = new();
+        public bool accessoryClaimedSaved;
         // 맵 진행 상태 깃발(WorldFlags: 열쇠, 지름길, 부순 벽, 퍼즐 등). 예전 세이브에는 없어서 비어 있으면 아무것도 안 한 것.
         public List<string> worldFlags = new();
         public string savedAt;

@@ -13,6 +13,9 @@ namespace Aethoria.Fx
         private ParticleSystem secondary;
         private AmbientPreset current = (AmbientPreset)(-1);
 
+        // 지금 맵의 분위기(풀잎·새·발자국 연출이 어느 맵인지 볼 때 쓴다).
+        public static AmbientPreset CurrentPreset { get; private set; } = AmbientPreset.None;
+
         public static void Apply(AmbientPreset preset)
         {
             var cam = Camera.main;
@@ -27,10 +30,15 @@ namespace Aethoria.Fx
 
         private void SetPreset(AmbientPreset preset)
         {
+            CurrentPreset = preset;
             PlayerMotionFx.CurrentSurface = SurfaceFor(preset);
+            // 밤의 어둠의 숲에서는 네크로시아 주변만 은은하게 밝힌다.
+            PlayerLantern.Set(preset == AmbientPreset.Forest);
             ProceduralAudio.SetAmbience(AmbienceFor(preset));
             if (preset == current) return;
             current = preset;
+            gustTimer = Random.Range(6f, 12f);
+            gustAge = -1f;
 
             if (primary != null) Destroy(primary.gameObject);
             if (secondary != null) Destroy(secondary.gameObject);
@@ -90,6 +98,134 @@ namespace Aethoria.Fx
             AmbientPreset.Crimson => Ambience.Crimson,
             _ => Ambience.None,
         };
+
+        // ---- 돌풍(평야·폐허) ----
+        // 가끔 바람이 훅 불어온다: 바람 소리가 부풀었다 잦아들고, 화면을 가로지르는 바람 줄기와 풀잎(폐허는 모래)이 날리며,
+        // 떠다니던 입자들도 바람 쪽으로 쏠렸다가 돌아온다.
+        private const float GustDuration = 1.8f;
+        private float gustTimer = 10f;
+        private float gustAge = -1f;
+        private float gustDir = 1f;
+
+        private bool GustMap => current == AmbientPreset.Plains || current == AmbientPreset.Desert;
+
+        private void Update()
+        {
+            if (!GustMap) return;
+            if (gustAge >= 0f)
+            {
+                gustAge += Time.deltaTime;
+                float env = Mathf.Sin(Mathf.PI * Mathf.Clamp01(gustAge / GustDuration));
+                PushAmbient(primary, gustDir * 7f * env);
+                PushAmbient(secondary, gustDir * 7f * env);
+                if (gustAge >= GustDuration)
+                {
+                    gustAge = -1f;
+                    PushAmbient(primary, 0f);
+                    PushAmbient(secondary, 0f);
+                }
+                return;
+            }
+            gustTimer -= Time.deltaTime;
+            if (gustTimer > 0f) return;
+            gustTimer = Random.Range(14f, 26f);
+            StartGust();
+        }
+
+        private static void PushAmbient(ParticleSystem ps, float force)
+        {
+            if (ps == null) return;
+            var f = ps.forceOverLifetime;
+            f.enabled = Mathf.Abs(force) > 0.001f;
+            f.space = ParticleSystemSimulationSpace.World;
+            f.x = new ParticleSystem.MinMaxCurve(force);
+            f.y = new ParticleSystem.MinMaxCurve(0f);
+            f.z = new ParticleSystem.MinMaxCurve(0f);
+        }
+
+        private void StartGust()
+        {
+            var cam = GetComponent<Camera>();
+            if (cam == null) return;
+            bool desert = current == AmbientPreset.Desert;
+            // 폐허는 늘 왼쪽으로 부는 모래바람(떠다니는 모래와 같은 쪽), 평야는 아무 쪽이나.
+            gustDir = desert ? -1f : (Random.value < 0.5f ? -1f : 1f);
+            gustAge = 0f;
+            ProceduralAudio.PlayCue(Cue.Gust, 0.9f);
+
+            float halfH = cam.orthographicSize;
+            float halfW = halfH * cam.aspect;
+            Vector3 center = cam.transform.position;
+            center.z = 0f;
+            // 바람이 불어오는 쪽 화면 바깥에서 시작한다.
+            var origin = center + new Vector3(-gustDir * (halfW + 1.5f), 0f, 0f);
+
+            // 바람 줄기: 길게 늘어난 옅은 선이 화면을 빠르게 가로지른다.
+            var streaks = MakeGustParticles("GustStreaks", origin, halfH, FxUtil.SoftCircle, 16,
+                new Color(1f, 1f, 1f, desert ? 0.22f : 0.28f), new Color(1f, 1f, 1f, 0.12f),
+                0.05f, 0.09f, 16f, 22f, 0.9f, 1.3f);
+            var streakRenderer = streaks.GetComponent<ParticleSystemRenderer>();
+            streakRenderer.renderMode = ParticleSystemRenderMode.Stretch;
+            streakRenderer.velocityScale = 0.12f;
+            streakRenderer.lengthScale = 2f;
+
+            // 풀잎(폐허는 모래 알갱이): 바람에 실려 빙글빙글 돌며 날아간다.
+            var bits = desert
+                ? MakeGustParticles("GustSand", origin, halfH, FxUtil.SoftCircle, 40,
+                    new Color(0.95f, 0.8f, 0.55f, 0.85f), new Color(0.85f, 0.68f, 0.42f, 0.6f), 0.04f, 0.08f, 9f, 14f, 1.4f, 2f)
+                : MakeGustParticles("GustLeaves", origin, halfH, FxUtil.Blade, 18,
+                    new Color(0.45f, 0.75f, 0.3f, 0.95f), new Color(0.75f, 0.86f, 0.36f, 0.9f), 0.08f, 0.14f, 7f, 11f, 1.6f, 2.3f);
+            var rot = bits.rotationOverLifetime;
+            rot.enabled = true;
+            rot.z = new ParticleSystem.MinMaxCurve(-6f, 6f);
+            var noise = bits.noise;
+            noise.enabled = true;
+            noise.strength = 1.2f;
+            noise.frequency = 0.6f;
+        }
+
+        private ParticleSystem MakeGustParticles(string name, Vector3 origin, float halfH, Texture2D texture, int count,
+            Color a, Color b, float sizeMin, float sizeMax, float speedMin, float speedMax, float lifeMin, float lifeMax)
+        {
+            var go = new GameObject(name);
+            go.transform.position = origin;
+            var ps = go.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = ps.main;
+            main.loop = false;
+            main.duration = 0.9f;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(lifeMin, lifeMax);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(speedMin, speedMax);
+            main.startSize = new ParticleSystem.MinMaxCurve(sizeMin, sizeMax);
+            main.startColor = new ParticleSystem.MinMaxGradient(a, b);
+            main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.stopAction = ParticleSystemStopAction.Destroy;
+            main.maxParticles = count;
+
+            // 화면 높이 전체에 걸쳐, 0.9초 동안 나눠서 뿜는다(한 줄로 몰려 오지 않게).
+            var emission = ps.emission;
+            emission.rateOverTime = 0f;
+            emission.SetBursts(new[]
+            {
+                new ParticleSystem.Burst(0f, (short)(count / 3)),
+                new ParticleSystem.Burst(0.3f, (short)(count / 3)),
+                new ParticleSystem.Burst(0.6f, (short)(count - 2 * (count / 3))),
+            });
+            var shape = ps.shape;
+            shape.enabled = true;
+            shape.shapeType = ParticleSystemShapeType.Box;
+            shape.scale = new Vector3(0.5f, halfH * 1.8f, 0.1f);
+            // 상자 모양은 +z로 뿜으므로 바람 쪽(+x 또는 -x)을 보게 돌린다.
+            shape.rotation = new Vector3(0f, gustDir > 0f ? 90f : -90f, 0f);
+
+            FxUtil.ApplyFadeAndSize(ps, 1f, fadeInEnd: 0.15f);
+            var renderer = go.GetComponent<ParticleSystemRenderer>();
+            renderer.sharedMaterial = FxUtil.MaterialFor(texture);
+            renderer.sortingOrder = 20;
+            ps.Play();
+            return ps;
+        }
 
         // rate: 초당 개수, life: 수명, size: 크기, speed: 무작위 떠다님 세기, gravity: 양수면 떨어지고 음수면 떠오른다,
         // twinkle: 반딧불처럼 서서히 켜졌다 꺼짐, drift: 바람(가로 속도), spin: 꽃잎처럼 돈다.

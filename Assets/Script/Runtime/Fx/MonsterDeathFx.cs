@@ -52,6 +52,11 @@ namespace Aethoria.Fx
 
             float away = killer != null && killer.position.x > monster.transform.position.x ? -1f : 1f;
             go.AddComponent<MonsterDeathFx>().Begin(sr, away);
+
+            // 영혼 흡수: 몸 가운데에서 영혼 빛이 빠져나와 네크로시아에게 빨려 든다(그림 여백이 큰 시트가 있어 몸 충돌체 기준).
+            var body = monster.GetComponent<Collider2D>();
+            Bounds b = body != null ? body.bounds : source.bounds;
+            SoulWispFx.Spawn(b.center, b.size.y, killer);
         }
 
         private static SpriteRenderer FindBodyRenderer(Component monster)

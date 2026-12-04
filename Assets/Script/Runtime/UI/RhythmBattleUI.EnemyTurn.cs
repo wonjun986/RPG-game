@@ -126,8 +126,8 @@ namespace Aethoria.UI
                 else
                 {
                     // 연타 중 연속 피격이 피격 무적에 묻히지 않도록 hitReaction 없이 맞는다.
-                    // 몬스터 공격은 GOOD(1.0) 고정: (몬스터 공격력 - 내 방어력) x 0.7 + 5, 랜덤 -1~+1.
-                    float damage = CombatMath.PhysicalDamage(monster.Attack, player.Stats.defense);
+                    // 몬스터 공격은 GOOD(1.0) 고정: (몬스터 공격력 x 0.7 + 5) x 방어력 비율(CombatMath.DefenseFactor), 랜덤 -1~+1.
+                    float damage = CombatMath.IncomingDamage(monster.Attack, player.Stats.defense);
                     player.TakeDamage(damage, monster.transform.position, hitReaction: false);
                     TriggerPlayerHitAnim();
                     ShowResult($"피격! -{damage:0}", MissColor);
@@ -267,7 +267,7 @@ namespace Aethoria.UI
                 }
                 else
                 {
-                    float damage = CombatMath.PhysicalDamage(monster.Attack, player.Stats.defense) * damageScale;
+                    float damage = CombatMath.IncomingDamage(monster.Attack, player.Stats.defense) * damageScale;
                     HurtPlayer(damage);
                     string bloodGauge = "";
                     if (bloodBoss != null && bloodBoss.BloodCharged)

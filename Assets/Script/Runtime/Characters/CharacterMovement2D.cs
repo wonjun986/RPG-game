@@ -29,6 +29,13 @@ namespace Aethoria.Characters
         private readonly Collider2D[] groundCheckResults = new Collider2D[8];
         private float horizontalInput;
         private bool jumpRequested;
+        // 점프 여유(2026-12-05): 발판 끝에서 떨어진 직후 CoyoteTime 안에 누른 점프는 땅에서 뛴 것으로 쳐 주고(2단 점프를 쓰지 않는다),
+        // 착지 직전 JumpBufferTime 안에 미리 누른 점프는 기억해 뒀다가 땅에 닿는 순간 뛴다(공중 점프를 다 쓴 경우).
+        private const float CoyoteTime = 0.1f;
+        private const float JumpBufferTime = 0.12f;
+        private float lastGroundedTime = -10f;
+        private float jumpPressedTime = -10f;
+        private bool jumpedSinceGrounded;
         private bool dropRequested;
         private readonly HashSet<Collider2D> droppingThrough = new HashSet<Collider2D>();
         private bool isGrounded;
@@ -48,6 +55,7 @@ namespace Aethoria.Characters
         // 연출이 끝나는 그 프레임에 누른 [Z]도 공격으로 이어지지 않게 그 프레임까지는 잠긴 것으로 친다.
         private bool cutsceneLocked;
         private int cutsceneUnlockFrame = -1;
+        public bool IsCutsceneLocked => cutsceneLocked;
         public bool IsInputLocked => inputLocked || cutsceneLocked || Time.frameCount == cutsceneUnlockFrame;
         public float VerticalVelocity => body.linearVelocity.y;        public float JumpForce => jumpForce;
         // 보스 패턴이 플레이어를 한쪽으로 끌어당길 때 걷기 속도에 더해지는 가로 속도(루나벨 2페이즈 개막의 흡입).
@@ -79,6 +87,7 @@ namespace Aethoria.Characters
             rootedUntil = Mathf.Max(rootedUntil, Time.time + seconds);
             horizontalInput = 0f;
             jumpRequested = false;
+            jumpPressedTime = -10f;
         }
 
         // 공중 공격처럼 체공감을 주는 동작: 떨어지던 중이면 세로 속도를 최소 minUpSpeed로 끌어올린다(이미 더 빨리 오르는 중이면 그대로).
@@ -132,6 +141,14 @@ namespace Aethoria.Characters
             if (locked) horizontalInput = 0f;
         }
 
+        // 연출 잠금 중에 캐릭터를 걷게 한다(엔딩에서 마을로 걸어 들어올 때). dir: -1 왼쪽, 1 오른쪽, 0 멈춤.
+        // 잠금 중에는 키 입력을 읽지 않으므로 여기서 넣은 값이 그대로 유지되고, 걷기 그림도 평소처럼 나온다.
+        public void SetCutsceneWalk(float dir)
+        {
+            horizontalInput = Mathf.Clamp(dir, -1f, 1f);
+            if (Mathf.Abs(dir) > 0.01f) Face(new Vector2(dir, 0f));
+        }
+
         // 순간이동 직후처럼 입력 없이 바라보는 방향만 정해 줄 때 쓴다.
         public void Face(Vector2 direction)
         {
@@ -147,6 +164,11 @@ namespace Aethoria.Characters
             onRamp = !inputLocked && TrySnapToRamp();
             if (onRamp) isGrounded = true;
             if (isGrounded) airJumpsUsed = 0;
+            if (isGrounded && body.linearVelocity.y <= 0.01f)
+            {
+                lastGroundedTime = Time.time;
+                jumpedSinceGrounded = false;
+            }
 
             if (inputLocked)
             {
@@ -159,20 +181,26 @@ namespace Aethoria.Characters
             if (dropRequested && isGrounded) TryDropThrough();
             dropRequested = false;
 
-            if (jumpRequested)
+            // 막 눌렀거나, 조금 전에 눌러 둔 점프가 아직 기억돼 있으면.
+            bool buffered = !jumpRequested && Time.time - jumpPressedTime <= JumpBufferTime;
+            bool canGroundJump = isGrounded || (!jumpedSinceGrounded && Time.time - lastGroundedTime <= CoyoteTime);
+            if (jumpRequested || (buffered && canGroundJump))
             {
-                if (isGrounded)
+                if (canGroundJump)
                 {
                     body.linearVelocity = new Vector2(body.linearVelocity.x, jumpForce);
                     SfxPlayer.Play(SfxPlayer.NecrosiaJump);
                     isGrounded = false; // 착지 전까지 재점프 금지
+                    jumpedSinceGrounded = true;
+                    jumpPressedTime = -10f;
                 }
-                else if (airJumpsUsed < maxAirJumps)
+                else if (jumpRequested && airJumpsUsed < maxAirJumps)
                 {
                     body.linearVelocity = new Vector2(body.linearVelocity.x, jumpForce);
                     if (!SfxPlayer.TryPlay(SfxPlayer.NecrosiaDoubleJump)) SfxPlayer.Play(SfxPlayer.NecrosiaJump);
                     airJumpsUsed++;
                     OnDoubleJump?.Invoke();
+                    jumpPressedTime = -10f;
                 }
             }
             jumpRequested = false;
@@ -186,6 +214,7 @@ namespace Aethoria.Characters
                 rampIgnoreUntil = Time.time + dropThroughDuration;
                 onRamp = false;
                 isGrounded = false;
+                lastGroundedTime = -10f;
                 body.linearVelocity = new Vector2(body.linearVelocity.x, -2f);
                 return;
             }
@@ -207,6 +236,7 @@ namespace Aethoria.Characters
 
             foreach (var platform in platforms) StartCoroutine(DropThrough(platform));
             isGrounded = false;
+            lastGroundedTime = -10f; // 발판 아래로 내려가는 건 떨어진 게 아니라서 여유 점프를 주지 않는다
             body.linearVelocity = new Vector2(body.linearVelocity.x, -2f);
         }
 
@@ -315,6 +345,7 @@ namespace Aethoria.Characters
             if (keyboard.upArrowKey.wasPressedThisFrame)
             {
                 jumpRequested = true;
+                jumpPressedTime = Time.time;
             }
 
             if (keyboard.downArrowKey.wasPressedThisFrame)

@@ -25,7 +25,10 @@ namespace Aethoria.EditorTools
             ("Art/Necrosia/Jump/", 230f),
             ("Art/Necrosia/DoubleJump/", 218f),
             ("Art/Necrosia/Walk/", 258f),
+            ("Art/Necrosia/DawnIdle/", 211f), // 엔딩 새벽 대기: 몸 키 334px를 평소 대기(380px @240)와 같은 크기로
             ("Art/Necrosia/Dash/", 258f),
+            // 결착 착지 4장(560x595 칸): 선 자세(4번째 장) 머리장식~부츠 516px. 쓸 때는 몸 키 1.45유닛으로 맞춘다(발도 참격과 같은 키).
+            ("Art/Necrosia/Landing/", 356f),
             ("Art/Necrosia/Attack/", 150f), ("Art/Necrosia/ChainSkill/", 150f),
             // 새 기본 공격 연속기(1타 내려치기, 2·3타 X자 베기). 크기는 AttackSpriteAnimator.PlayClip이 선 자세 키로 맞춘다.
             ("Art/Necrosia/AttackDown/", 150f), ("Art/Necrosia/AttackX/", 150f),
@@ -81,6 +84,10 @@ namespace Aethoria.EditorTools
             // 2페이즈 대기/기본 공격은 공중에 비스듬히 뜬 포즈라 머리~몸통이 1페이즈보다 작아 보인다는 피드백으로, 둘 다 1.2배 키웠다(254→212, 237→198).
             // 새 2페이즈 대기(초록 배경의 뱀파이어 악마 캐릭터 스프라이트 시트, 5프레임): 후광 끝~부츠 694px가 예전 대기(680px/212)와 같은 약 3.2유닛.
             ("Art/Monsters/FinalBoss/Phase2/Idle/", 216f),
+            // 결착 진입의 휘청+웃음(8장, 301x621 같은 캔버스): 후광 끝~부츠 612px를 2페이즈 대기와 같은 약 3.2유닛으로.
+            ("Art/Monsters/FinalBoss/Phase2/Stagger/", 191f),
+            // 결착 피격 반응 4장(491x621 같은 캔버스): 후광 끝~부츠 611px를 2페이즈 대기와 같은 약 3.2유닛으로.
+            ("Art/Monsters/FinalBoss/Phase2/Hit/", 190f),
             // 새 개막·필살기 모션(혈구체 시전 7장 / 붉은 마법 소환술사 8장 / 악마 소서리스 연속 공격 5장, 새 2페이즈 순간이동 8장):
             // 첫 장 후광 끝~부츠가 2페이즈 대기와 같은 약 3.2유닛이 되게 환산한 값.
             ("Art/Monsters/FinalBoss/Phase2/Special/", 165f), ("Art/Monsters/FinalBoss/Phase2/Charge/", 161f),
@@ -214,10 +221,10 @@ namespace Aethoria.EditorTools
             ("Art/Effects/AliasDarkPillar/", 200f),
             // 알리아스 검 꽂기(보랏빛 기사의 검 꽂기 연속 동작): 서 있는 1프레임 키 455px가 대기와 같은 키가 되게 한다.
             ("Art/Monsters/BossKnight/Plant/", 172f),
-            // 알리아스 종막 검 꽂기(Final Pattern): 서 있는 1프레임 키 406px가 Plant 1프레임과 같은 키(약 2.64유닛)가 되게 한다.
-            ("Art/Monsters/BossKnight/FinalePlant/", 154f),
-            // 종막 검을 꽂은 뒤 무릎 꿇은 대기(6프레임 반복): 갑옷이 FinalePlant 마지막 프레임과 겹치도록 0.76배 크기로 맞춘 값.
-            ("Art/Monsters/BossKnight/FinalePlantIdle/", 203f),
+            // 알리아스 종막 검 꽂기(2026-12-03 새 8프레임 시트): 서 있는 1프레임 키 345px가 Plant 1프레임과 같은 키(약 2.64유닛)가 되게 한다.
+            ("Art/Monsters/BossKnight/FinalePlant/", 131f),
+            // 종막 무릎 꿇은 대기(새 8프레임 반복): 시트를 FinalePlant 마지막 프레임에 맞춰 키우고 같은 칸에 잘라 두어 같은 값을 쓴다.
+            ("Art/Monsters/BossKnight/FinalePlantIdle/", 131f),
             // 알리아스 분노 눈 실크(진홍빛 에너지 궤적, 973x216 칸 8장): 길이 973px가 약 1.9유닛.
             ("Art/Effects/AliasEyeSilk/", 520f),
             // 알리아스 분노 안광(붉은 불꽃 눈 에너지, 471x418 칸 4장): 가운데 가로 플레어 약 330px가 약 0.6유닛.
@@ -252,6 +259,8 @@ namespace Aethoria.EditorTools
             // 언덕 추격의 톱날: 가운데를 축으로 돈다.
             ("Art/Props/Hill/Saw/", new Vector2(0.5f, 0.5f)),
             ("Art/Props/Portal/", new Vector2(0.5f, 0.2f)),
+            // 고대 황금 모래룡(2026-12-03 새 그림, 6동작 모두 470x509 같은 캔버스): 가운데, 모래 받침 바닥은 아래에서 25px.
+            ("Art/Monsters/SandDragon/", new Vector2(0.5f, 25f / 509f)),
             // 일반 기사: 시트 칸(362px)에 좌우 40px씩 덧댄 같은 캔버스(442px)라 가운데, 발끝은 아래에서 8px.
             ("Art/Monsters/Knight/Walk/", new Vector2(0.5f, 8f / 474f)),
             ("Art/Monsters/Knight/Attack/", new Vector2(0.5f, 8f / 488f)),
@@ -297,6 +306,16 @@ namespace Aethoria.EditorTools
             ("Art/Necrosia/Swim/", new Vector2(270f / 500f, -39f / 370f)),
             // A스킬(보랏빛 사슬낫 공격, 467x295 칸): 12장 모두 두 발 한가운데(x 176)와 부츠 바닥(아래에서 3px)을 같은 자리에 맞춰 잘랐다.
             ("Art/Necrosia/ASkill/", new Vector2(0.5f, 4f / 404f)),
+            // 루나벨 결착의 발도 참격(8장, 536x303 같은 캔버스): 가운데가 두 발 한가운데, 부츠 바닥은 아래에서 7px.
+            ("Art/Necrosia/IaiSlash/", new Vector2(0.5f, 7f / 303f)),
+            // 착지 4장: 원래 시트의 칸 간격대로 놓아 땅(아래에서 3px)을 맞췄다. 기준점은 선 자세 부츠(x 370).
+            ("Art/Necrosia/Landing/", new Vector2(370f / 560f, 3f / 595f)),
+            // 결착의 붉은 일섬 선(1254x200): 가운데를 베기 선 가운데에 둔다.
+            ("Art/Effects/RedFlashSlash/", new Vector2(0.5f, 0.5f)),
+            // 결착의 루나벨 돌진 궤적(2172x138): 오른쪽 끝 머리(x 2126)가 루나벨 몸을 따라간다.
+            ("Art/Effects/LunabelDashTrail/", new Vector2(2126f / 2172f, 0.5f)),
+            // 엔딩 새벽 장면의 네크로시아 대기(8장, 290x395 같은 캔버스): 가운데가 두 발 한가운데, 부츠 바닥은 아래에서 4px.
+            ("Art/Necrosia/DawnIdle/", new Vector2(0.5f, 4f / 395f)),
             ("Art/Necrosia/QSkill/", new Vector2(0.5f, 4f / 388f)), // 차원 참격 8장(344x388 칸): 두 발 가운데를 칸 가운데에 맞췄다
             ("Art/Necrosia/ESeal/", new Vector2(0.5f, 4f / 355f)), // 사슬 결계 12장(340x355 칸): 두 부츠 가운데를 칸 가운데에 맞췄다
             ("Art/Necrosia/WGrab/", new Vector2(0.5f, 4f / 323f)), // 악마의 손 움켜쥐기 14장(274x323 칸): 두 발 가운데를 칸 가운데에 맞췄다
@@ -334,6 +353,10 @@ namespace Aethoria.EditorTools
             // 새 2페이즈 대기(292x702 칸)·기본 공격(305x548 칸): 프레임마다 후광을 같은 자리에 맞춰 잘랐다. 기준점은 후광 가운데(x 165 / x 152) 아래,
             // 예전 대기처럼 부츠보다 약 0.34유닛 아래(공중에 뜬 높이)라 캔버스 밖으로 내려가 있다.
             ("Art/Monsters/FinalBoss/Phase2/Idle/", new Vector2(165f / 292f, -71f / 702f)),
+            // 휘청+웃음: 8장 모두 두 부츠 가운데(x 141)와 부츠 바닥(아래에서 3px)을 맞춰 잘랐다. 대기처럼 약 0.34유닛 떠 있게 기준점을 부츠 62px 아래에 둔다.
+            ("Art/Monsters/FinalBoss/Phase2/Stagger/", new Vector2(141f / 301f, -62f / 621f)),
+            // 피격 반응: 4장 모두 두 부츠 가운데(x 310)와 부츠 바닥(아래에서 4px)을 맞췄다. 대기처럼 약 0.34유닛 떠 있게.
+            ("Art/Monsters/FinalBoss/Phase2/Hit/", new Vector2(310f / 491f, -61f / 621f)),
             ("Art/Monsters/FinalBoss/Phase2/Attack/", new Vector2(152f / 305f, -49f / 548f)),
             // 피의 레이저: 발사구(543x537)는 손끝 섬광 한가운데(x 180, 위에서 276px), 끝(541x579)은 맞은 자리 섬광 한가운데(x 280, 위에서 294px).
             // 줄기(2172x152)와 소멸(1199x224)은 왼쪽 끝 세로 줄기 가운데에서 오른쪽으로 늘어난다. 모으는 구슬은 가운데.
@@ -368,12 +391,11 @@ namespace Aethoria.EditorTools
             // 사슬 구속은 감긴 사슬 기둥의 아래 가운데(칸 556px 중 x 약 265px).
             ("Art/Effects/AliasRitualSword/", new Vector2(0.5f, 0.12f)), ("Art/Effects/AliasMagicCircle/", new Vector2(0.5f, 0.5f)),
             ("Art/Effects/AliasChainBind/", new Vector2(265f / 556f, 0.03f)), ("Art/Effects/AliasRitualSlash/", new Vector2(0.5f, 0.5f)),
-            // 종막 검 꽂기: 450x560 칸을 프레임마다 갑옷 무게중심을 가로 가운데에 맞춰 잘랐다. 부츠 바닥(아래에서 24px)이 발 기준점이고,
-            // 그 아래로 튀는 돌 부스러기는 땅에 살짝 겹쳐 보인다.
-            ("Art/Monsters/BossKnight/FinalePlant/", new Vector2(0.5f, 24f / 560f)),
-            // 꽂은 뒤 대기(378x476 칸, 프레임마다 갑옷 위치를 맞춰 잘랐다): FinalePlant 마지막 프레임의 기준점 자리
-            // (칼날에서 뒤쪽 62px, 부츠 아래 11px)에 맞춘 점.
-            ("Art/Monsters/BossKnight/FinalePlantIdle/", new Vector2(226f / 378f, 18f / 476f)),
+            // 종막 검 꽂기·무릎 대기(2026-12-03 새 시트, 둘 다 344x543 칸): 시트의 칸 간격 그대로 잘라 두 시트가 같은 자리에 오게 했고,
+            // 대기 시트는 갑옷이 검 꽂기 마지막 장과 겹치도록 1.065배 키워 맞췄다. 부츠 바닥(아래에서 20px)이 발 기준점,
+            // 가로 기준점은 1프레임 서 있는 자세의 부츠가 대기(Idle) 모션과 같은 자리에 오는 점이다. 그 아래로 번지는 불길·균열은 땅에 겹쳐 보인다.
+            ("Art/Monsters/BossKnight/FinalePlant/", new Vector2(0.5f, 20f / 543f)),
+            ("Art/Monsters/BossKnight/FinalePlantIdle/", new Vector2(0.5f, 20f / 543f)),
             // 차원 균열·보랏빛 참격: 시트에서 프레임마다 그림 한가운데를 칸 가운데에 맞춰 잘랐다.
             ("Art/Effects/VoidRift/", new Vector2(0.5f, 0.5f)), ("Art/Effects/VoidSlash/", new Vector2(0.5f, 0.5f)),
             // 알리아스 눈 실크(973x216 칸): 8장 모두 왼쪽 끝의 밝은 시작점(x 55, 세로 가운데)을 같은 자리에 맞춰 잘랐다. 이 점이 눈에 붙는다.
@@ -408,6 +430,13 @@ namespace Aethoria.EditorTools
             "Art/Effects/UltReaperRise/", "Art/Effects/UltReaperSweep/", "Art/Effects/UltReaperChop/",
             "Art/Effects/UltSweepSlash/", "Art/Effects/UltChopSlash/", "Art/Effects/UltChopBurst/", "Art/Effects/UltChopWave/",
             "Art/Effects/DemonGrab/", // 악마의 손: 키워 쓰는 그림이라 Point면 보랏빛 핏줄이 계단처럼 깨진다
+            // 모래룡 황금 브레스: 가로로 늘이고 비스듬히 돌려 쓰는 빛줄기라 Point면 테두리가 계단처럼 깨진다.
+            "Art/Effects/SandDragonBeam/",
+            // 결착 연출: 화면 가운데 띠에 크게 띄우는 눈 클로즈업, 길게 늘여 쓰는 붉은 일섬 선.
+            "Art/Necrosia/EyeCutIn/", "Art/Effects/RedFlashSlash/", "Art/Effects/LunabelDashTrail/",
+            "Art/Effects/LunabelDuelEyeCutIn/", // 칼날 맞대기의 위아래 나눈 컷(루나벨 눈)
+            // 도입 스토리 컷인: 크게 띄우는 루나벨 눈·부서지는 낫·보랏빛 일섬.
+            "Art/Effects/LunabelEyeCutIn/", "Art/Effects/ScytheBreak/", "Art/Effects/ReaperSlash/",
         };
 
         // 작게 줄여 보이는 그림은 밉맵까지 만들어야 줄였을 때 반짝이며 깨지지 않는다.

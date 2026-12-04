@@ -11,7 +11,7 @@ namespace Aethoria.Stages
     // 엔스룸 마을 분수 광장의 릴리. 여행자들에게 들은 이야기를 적어 두는 엔스룸의 이야기꾼이라 몬스터 도감을 갖고 있다.
     // 대기 애니메이션(6프레임, 눈 깜빡임)을 반복하다가 플레이어가 가까이 오면 머리 위에 "[Z] 대화하기"를 띄운다.
     // Z를 누르면 선택지가 뜬다: [1] 도감 보기(BestiaryUI), [2] 이야기하기(말을 걸 때마다 다음 대사),
-    // [3] 리듬 대결(미니게임), Z = 닫기(엘리와 같은 방식).
+    // [3] 리듬 대결(미니게임), [4] 장신구 교환(보물상자의 장신구 파편 → 지역 장신구, AccessoryExchange), Z = 닫기(엘리와 같은 방식).
     // 리듬 대결: 도감에 기록된(한 번이라도 쓰러뜨린) 몬스터 중 하나를 ← →로 골라 리듬 전투(RhythmBattleUI.BeginMinigame)로 겨룬다.
     // 이기면 그 몬스터의 골드 보상을 릴리가 준다. 지거나 도망쳐도 잃는 것은 없다(체력도 대결 전으로 돌아온다).
     // 대사는 전용 대화 프레임(UI/Lily_Talk)에 쓰고, 그림이 없으면 기본 대사 칸에 이름을 첫 줄로 붙여 쓴다.
@@ -70,15 +70,16 @@ namespace Aethoria.Stages
         private Character playerCharacter;
         private RhythmBattleUI rhythmBattleUI;
 
-        private enum TalkState { None, Choice, Line, SelectOpponent, Battle }
+        private enum TalkState { None, Choice, Line, SelectOpponent, Battle, Exchange }
 
-        private const string ChoiceLine = "무슨 이야기 할까?   [1] 도감 보기   [2] 이야기하기   [3] 리듬 대결   [Z] 닫기";
+        private const string ChoiceLine = "무슨 이야기 할까?   [1] 도감 보기   [2] 이야기하기   [3] 리듬 대결   [4] 장신구 교환   [Z] 닫기";
         // 대결이 끝난 그 프레임의 Z(마지막 노드)로 결과 대사가 바로 닫히지 않게, 결과 대사는 잠깐 동안 Z를 받지 않는다.
         private const float LineInputDelay = 0.3f;
 
         // 리듬 대결로 고를 수 있는 상대(GameBootstrap.MinigameOpponents의 번호)와 지금 고른 칸.
         private readonly System.Collections.Generic.List<int> opponentChoices = new System.Collections.Generic.List<int>();
         private int opponentCursor;
+        private int exchangeCursor;
 
         private bool inRange;
         private TalkState state;
@@ -171,15 +172,23 @@ namespace Aethoria.Stages
             idleAnimation?.Tick(Time.deltaTime);
         }
 
+        private bool greetNear;
+
         private void UpdateProximity()
         {
             if (player == null) return;
 
-            bool nowInRange = ((Vector2)player.position - (Vector2)transform.position).sqrMagnitude <= interactRadius * interactRadius;
+            bool near = ((Vector2)player.position - (Vector2)transform.position).sqrMagnitude <= interactRadius * interactRadius;
+            // 인사 동작은 엔딩 연출 중에도 한다(말을 거는 것만 막는다).
+            if (near != greetNear)
+            {
+                greetNear = near;
+                if (near) idleAnimation?.RequestGreet();
+            }
+            bool nowInRange = near && !Aethoria.Bootstrap.GameBootstrap.NpcInteractionBlocked; // 엔딩 연출 중에는 말을 걸 수 없다
             if (nowInRange == inRange) return;
 
             inRange = nowInRange;
-            if (inRange) idleAnimation?.RequestGreet();
             if (promptText != null) promptText.gameObject.SetActive(inRange && !talking);
         }
 
@@ -223,6 +232,32 @@ namespace Aethoria.Stages
                     {
                         OpenOpponentSelect();
                     }
+                    else if (keyboard != null && keyboard.digit4Key.wasPressedThisFrame)
+                    {
+                        OpenExchange();
+                    }
+                    break;
+
+                case TalkState.Exchange:
+                    if (keyboard == null) break;
+                    if (keyboard.leftArrowKey.wasPressedThisFrame)
+                    {
+                        exchangeCursor = (exchangeCursor - 1 + AccessoryExchange.Offers.Length) % AccessoryExchange.Offers.Length;
+                        ShowExchange();
+                    }
+                    else if (keyboard.rightArrowKey.wasPressedThisFrame)
+                    {
+                        exchangeCursor = (exchangeCursor + 1) % AccessoryExchange.Offers.Length;
+                        ShowExchange();
+                    }
+                    else if (zPressed || keyboard.enterKey.wasPressedThisFrame)
+                    {
+                        ConfirmExchange();
+                    }
+                    else if (keyboard.xKey.wasPressedThisFrame)
+                    {
+                        EndTalk();
+                    }
                     break;
 
                 case TalkState.Line:
@@ -252,6 +287,50 @@ namespace Aethoria.Stages
                     }
                     break;
             }
+        }
+
+        // ---- 장신구 교환 ----
+
+        private Inventory PlayerInventory => playerCharacter != null ? playerCharacter.GetComponent<Inventory>() : null;
+
+        private void OpenExchange()
+        {
+            state = TalkState.Exchange;
+            exchangeCursor = Mathf.Clamp(exchangeCursor, 0, AccessoryExchange.Offers.Length - 1);
+            ShowExchange();
+        }
+
+        private void ShowExchange()
+        {
+            var inventory = PlayerInventory;
+            var offer = AccessoryExchange.Offers[exchangeCursor];
+            int have = AccessoryExchange.Have(inventory, offer);
+            string fragmentName = AccessoryExchange.FragmentOf(offer).itemName;
+            string status = AccessoryExchange.Owns(inventory, offer) ? "<color=#9A90A8>이미 받음</color>"
+                : have >= offer.Cost ? $"<color=#9FE8A0>{fragmentName} {offer.Cost}개</color>"
+                : $"<color=#E89A9A>{fragmentName} {offer.Cost}개</color>";
+            ShowLily($"지역마다 상자에서 나오는 파편이 달라. 그 지역 파편을 모아 오면 내가 예쁘게 이어 붙여 줄게! (보유 {have}개)\n"
+                + $"◀  {offer.Item.itemName}  ·  {status}  ▶   [←][→] 고르기   [Z] 교환   [X] 그만두기");
+        }
+
+        private void ConfirmExchange()
+        {
+            var inventory = PlayerInventory;
+            var offer = AccessoryExchange.Offers[exchangeCursor];
+            if (AccessoryExchange.Owns(inventory, offer))
+            {
+                ShowResultLine($"{offer.Item.itemName}은(는) 벌써 너한테 있잖아. 다른 걸 골라 봐!");
+                return;
+            }
+            if (!AccessoryExchange.TryExchange(inventory, offer))
+            {
+                int have = AccessoryExchange.Have(inventory, offer);
+                string regionName = TreasureChests.RegionName(offer.Region);
+                ShowResultLine($"{AccessoryExchange.FragmentOf(offer).itemName}이 {offer.Cost - have}개 모자라. {regionName} 구석구석, 비밀의 장소까지 상자를 찾아봐!");
+                return;
+            }
+            GameBootstrap.SaveGame();
+            ShowResultLine($"짜잔! {offer.Item.itemName}, 다 됐어. 반짝반짝하지? 소중히 해 줘!");
         }
 
         // ---- 리듬 대결 ----
@@ -324,7 +403,7 @@ namespace Aethoria.Stages
             state = TalkState.Choice;
             if (promptText != null) promptText.gameObject.SetActive(false);
             if (playerMovement != null) playerMovement.SetInputLocked(true);
-            ShowLily(ChoiceLine);
+            ShowLily(VillageMood.WithChoice("lily", ChoiceLine));
         }
 
         private void ShowNextLine()
