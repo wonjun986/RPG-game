@@ -3,6 +3,7 @@ using System.Linq;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
+using Aethoria.Save;
 using UnityEngine.UI;
 using Aethoria.Characters;
 using Aethoria.Data;
@@ -73,6 +74,7 @@ namespace Aethoria.UI
         private GameObject panel;
         private PanelTransition transition; // 스르륵 올라와 펼쳐지는 여닫기 연출
         private Text goldText;
+        private Text hintText;
         private Text nameText;
         private readonly Image[] tabImages = new Image[TabNames.Length];
         private readonly Text[] tabLabels = new Text[TabNames.Length];
@@ -338,8 +340,8 @@ namespace Aethoria.UI
         private void BuildBottomBar(Transform parent)
         {
             var hint = PlaceBox(parent, "Hint", 640f, 790f, 1250f, 840f);
-            AddText(hint, 14, new Color(0.72f, 0.66f, 0.82f), TextAnchor.MiddleLeft, bold: false).text =
-                "Q / E  탭 전환     방향키  선택     Z  장착·해제     I  닫기";
+            hintText = AddText(hint, 14, new Color(0.72f, 0.66f, 0.82f), TextAnchor.MiddleLeft, bold: false);
+            RefreshHint();
 
             var icon = PlaceCentered(parent, "GoldIcon", 1330f, 814f, 40f, 40f, typeof(Image));
             AddImage(icon, Resources.Load<Sprite>("UI/HUD/Money"));
@@ -542,9 +544,17 @@ namespace Aethoria.UI
             TryEquipSelected();
         }
 
+        // 닫기 키는 설정에서 바꿀 수 있어서 열 때마다 지금 키로 적는다.
+        private void RefreshHint()
+        {
+            if (hintText != null)
+                hintText.text = $"Q / E  탭 전환     방향키  선택     Z  장착·해제     {KeyBindings.Label(GameAction.Inventory)}  닫기";
+        }
+
         public void Show()
         {
             currentTab = 0;
+            RefreshHint();
             RefreshGold();
             if (nameText != null && player != null) nameText.text = $"네크로시아   <size=16>Lv.{player.Level}</size>";
             RefreshEquipIcons();
@@ -683,7 +693,7 @@ namespace Aethoria.UI
                 // 장착 확인 팝업이 떠 있거나 방금 닫혔으면(닫은 그 Z/X/Esc가 장비창까지 닫지 않게) 키를 쓰지 않는다.
                 if (ChoicePopup.ConsumesInput) return;
 
-                if (keyboard.iKey.wasPressedThisFrame || keyboard.escapeKey.wasPressedThisFrame)
+                if (KeyBindings.Pressed(GameAction.Inventory) || keyboard.escapeKey.wasPressedThisFrame)
                 {
                     Hide();
                     return;
@@ -708,7 +718,7 @@ namespace Aethoria.UI
             if (player == null || player.IsDead) return;
             if (playerMovement != null && playerMovement.IsInputLocked) return;
 
-            if (keyboard.iKey.wasPressedThisFrame)
+            if (KeyBindings.Pressed(GameAction.Inventory))
             {
                 Show();
             }

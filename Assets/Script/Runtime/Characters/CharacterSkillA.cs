@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
+using Aethoria.Save;
 using Aethoria.Monsters;
 using Aethoria.Bootstrap;
 using Aethoria.Fx;
@@ -83,7 +84,7 @@ namespace Aethoria.Characters
             if (movement.IsInputLocked) return;
 
             var keyboard = Keyboard.current;
-            if (keyboard != null && keyboard.aKey.wasPressedThisFrame)
+            if (keyboard != null && KeyBindings.Pressed(GameAction.SkillA))
             {
                 TryUseSkill();
             }
@@ -152,7 +153,7 @@ namespace Aethoria.Characters
                 var slash = FlipbookSpriteEffect.Create("ASkillSlash", slashEffectPath, center, slashFrameTime, loop: false,
                     sortingOrder: FxUtil.OrderOf(this, 2));
                 var slashRenderer = slash.GetComponent<SpriteRenderer>();
-                slashRenderer.sharedMaterial = FxUtil.SpriteMaterial; // 빛 궤적이라 조명과 상관없이 밝게
+                slashRenderer.sharedMaterial = Aethoria.Fx.FxUtil.MaterialFor(slashRenderer.sprite != null ? slashRenderer.sprite.texture : null); // 빛 궤적이라 조명과 상관없이 밝게
                 float ws = width / Mathf.Max(0.01f, slashFirstFrame.bounds.size.x);
                 slash.transform.localScale = new Vector3(ws * facing, ws, 1f);
                 return;

@@ -111,19 +111,19 @@ namespace Aethoria.UI
 
             // 지도(UI/WorldMap/All_Area_Map, 1672x941)에는 글자가 없고 지역마다 길 위에 빛나는 표시점이 그려져 있다.
             // 노드는 그 표시점(그림 픽셀)을 가운데로 잡고, 지역 이름은 그 아래에 코드로 쓴다. 마을 = 취소하고 그대로 있기.
-            // RequiredQuests는 QuestDatabase 순서(0 슬라임, 1 슬라임킹, 2 기사, 3 보스 기사, 4 콜로서스, 5 고대의 황금룡,
-            // 6 이리아 찾기, 7 심해 정령, 8 아쿠아, 9 루나벨)에서 "그 지역을 소개하는 퀘스트의 번호" — 앞 퀘스트를 보고해야 열린다.
+            // RequiredQuests는 QuestDatabase 순서(0 슬라임, 1 엘리 찾기, 2 슬라임킹, 3 이시스 찾기, 4 기사, 5 보스 기사, 6 콜로서스,
+            // 7 고대의 황금룡, 8 이리아 찾기, 9 심해 정령, 10 아쿠아, 11 루나벨)에서 보고해야 하는 퀘스트 수 — 그 지역을 연 퀘스트까지.
             // 이야기 순서: 평야 → 엔스룸 마을 → 어둠의 숲 → 잊혀진 폐허 → 천상의 신전 → 푸른 바다 → 절망의 언덕.
             nodes = new[]
             {
                 At("마을", 176f, 730f),
                 At("광활한 평야", 360f, 565f, onSelect: HandleEnterPlains, chests: TreasureChests.Plains),
-                At("엔스룸 마을", 665f, 772f, required: 2, onSelect: HandleEnterEnsroom),
-                At("어둠의 숲", 685f, 378f, required: 2, onSelect: HandleEnterDarkForest, chests: TreasureChests.Forest),
-                At("잊혀진 폐허", 1040f, 316f, required: 4, onSelect: HandleEnterRuins, chests: TreasureChests.Ruins),
-                At("천상의 신전", 1000f, 690f, required: 6, onSelect: HandleEnterTemple),
-                At("푸른 바다", 1385f, 573f, required: 7, onSelect: HandleEnterBlueSea, chests: TreasureChests.Sea),
-                At("절망의 언덕", 1465f, 270f, required: 9, onSelect: HandleEnterHill),
+                At("엔스룸 마을", 665f, 772f, required: 3, onSelect: HandleEnterEnsroom),
+                At("어둠의 숲", 685f, 378f, required: 3, onSelect: HandleEnterDarkForest, chests: TreasureChests.Forest),
+                At("잊혀진 폐허", 1040f, 316f, required: 6, onSelect: HandleEnterRuins, chests: TreasureChests.Ruins),
+                At("천상의 신전", 1000f, 690f, required: 8, onSelect: HandleEnterTemple),
+                At("푸른 바다", 1385f, 573f, required: 9, onSelect: HandleEnterBlueSea, chests: TreasureChests.Sea),
+                At("절망의 언덕", 1465f, 270f, required: 11, onSelect: HandleEnterHill),
             };
 
             villageNode = nodes[0];

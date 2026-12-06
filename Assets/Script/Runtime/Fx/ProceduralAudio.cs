@@ -22,7 +22,7 @@ namespace Aethoria.Fx
         private static ProceduralAudio instance;
         private readonly Dictionary<Surface, AudioClip[]> footsteps = new Dictionary<Surface, AudioClip[]>();
         private readonly Dictionary<Ambience, AudioClip> ambienceClips = new Dictionary<Ambience, AudioClip>();
-        private const float HitVolume = 0.55f;
+        private const float HitVolume = 0.7f; // 예전 monster_hit 파일을 0.7로 내던 것과 같은 크기
         // 광역기로 여러 마리를 한꺼번에 때려도 소리가 겹겹이 쌓여 터지지 않게, 이 간격 안의 일반 타격음은 건너뛴다.
         private const float HitSoundGap = 0.035f;
 
@@ -71,8 +71,13 @@ namespace Aethoria.Fx
             var self = Instance;
             if (!self.footsteps.TryGetValue(surface, out var clips))
             {
-                clips = new AudioClip[3];
-                for (int i = 0; i < clips.Length; i++) clips[i] = MakeFootstep(surface, i * 7919 + (int)surface * 31);
+                // Resources/Audio/Sfx/footstep_<재질>_1~4 파일이 있으면 그걸, 없으면 합성한다.
+                clips = LoadVariants("footstep_" + surface.ToString().ToLowerInvariant());
+                if (clips == null)
+                {
+                    clips = new AudioClip[3];
+                    for (int i = 0; i < clips.Length; i++) clips[i] = MakeFootstep(surface, i * 7919 + (int)surface * 31);
+                }
                 self.footsteps[surface] = clips;
             }
             self.oneShot.pitch = Random.Range(0.9f, 1.1f);
@@ -89,13 +94,31 @@ namespace Aethoria.Fx
 
             if (!self.hitClips.TryGetValue(kind, out var clips))
             {
-                clips = new AudioClip[3];
-                for (int i = 0; i < clips.Length; i++) clips[i] = MakeHit(kind, i * 4271 + (int)kind * 97 + 13);
+                // Resources/Audio/Sfx/hit_normal|critical|kill_1~4 파일이 있으면 그걸, 없으면 합성한다.
+                clips = LoadVariants("hit_" + kind.ToString().ToLowerInvariant());
+                if (clips == null)
+                {
+                    clips = new AudioClip[3];
+                    for (int i = 0; i < clips.Length; i++) clips[i] = MakeHit(kind, i * 4271 + (int)kind * 97 + 13);
+                }
                 self.hitClips[kind] = clips;
             }
             self.hitShot.pitch = Random.Range(0.92f, 1.08f);
             float volume = kind == HitSound.Kill ? HitVolume * 1.2f : HitVolume;
             self.hitShot.PlayOneShot(clips[Random.Range(0, clips.Length)], volume * Aethoria.Save.GameSettings.SfxVolume);
+        }
+
+        // Audio/Sfx/<이름>_1, _2 ... 를 있는 만큼 읽는다(하나도 없으면 null).
+        private static AudioClip[] LoadVariants(string baseName)
+        {
+            var list = new List<AudioClip>();
+            for (int i = 1; i <= 8; i++)
+            {
+                var clip = Resources.Load<AudioClip>("Audio/Sfx/" + baseName + "_" + i);
+                if (clip == null) break;
+                list.Add(clip);
+            }
+            return list.Count > 0 ? list.ToArray() : null;
         }
 
         private readonly Dictionary<Cue, AudioClip[]> cueClips = new Dictionary<Cue, AudioClip[]>();

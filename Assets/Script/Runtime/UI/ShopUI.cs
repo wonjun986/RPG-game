@@ -522,7 +522,7 @@ namespace Aethoria.UI
             var sb = new StringBuilder();
             if (!string.IsNullOrEmpty(item.flavorText))
                 sb.Append($"<color=#{ColorUtility.ToHtmlStringRGB(FlavorColor)}><i>{item.flavorText}</i></color>\n");
-            if (!string.IsNullOrEmpty(item.description)) sb.Append(item.description);
+            if (!string.IsNullOrEmpty(item.description)) sb.Append(Aethoria.Save.KeyBindings.Fill(item.description));
             string set = item.SetEffectText;
             if (!string.IsNullOrEmpty(set)) sb.Append($"\n<color={SetEffectColor}>세트 효과: {set}</color>");
             return sb.ToString();

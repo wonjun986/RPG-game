@@ -26,9 +26,11 @@ namespace Aethoria.UI
             public readonly string Text;
             public readonly bool Impact; // 이 장이 시작될 때 화면이 번쩍이고 흔들린다
             public readonly CutIn CutIn;  // 이 장이 시작될 때 도는 컷인(있으면 Impact 대신)
-            public StoryPage(string illustration, string text, bool impact = false, CutIn cutIn = CutIn.None)
+            public readonly float Music;  // 이 장이 시작될 때 배경 음악 볼륨 배율(0~1). 음수면 그대로 둔다
+            public readonly float MusicFade;
+            public StoryPage(string illustration, string text, bool impact = false, CutIn cutIn = CutIn.None, float music = -1f, float musicFade = 1.5f)
             {
-                Illustration = illustration; Text = text; Impact = impact; CutIn = cutIn;
+                Illustration = illustration; Text = text; Impact = impact; CutIn = cutIn; Music = music; MusicFade = musicFade;
             }
         }
 
@@ -76,20 +78,21 @@ namespace Aethoria.UI
 
         private static readonly StoryPage[] Pages =
         {
-            new StoryPage(ReaperScene, "아주 먼 옛날, 이 땅의 밤에는 주인이 있었다.\n길 잃은 영혼을 거두어 달빛 너머로 보내는 사신, 네크로시아."),
+            new StoryPage(ReaperScene, "아주 먼 옛날, 이 땅의 밤에는 주인이 있었다.\n길 잃은 영혼을 거두어 달빛 너머로 보내는 사신, 네크로시아.", music: 1f, musicFade: 0f),
             new StoryPage(ReaperScene, "사람들은 신전을 세워 사신을 섬겼고,\n밤은 두려움이 아닌 안식의 시간이었다."),
             new StoryPage(MoonSongScene, "같은 하늘 아래, 달의 노래를 지키는 이가 있었다.\n그 이름은 루나벨."),
             new StoryPage(MoonSongScene, "그러나 언제부터였을까.\n그 노래에서 피 냄새가 나기 시작한 것은."),
-            new StoryPage(RedMoonScene, "그리고 그 밤, 하늘에 붉은 달이 떴다.\n짐승들은 미쳐 날뛰었고, 언덕으로 향한 기사들은\n누구 하나 돌아오지 못했다."),
+            new StoryPage(RedMoonScene, "그리고 그 밤, 하늘에 붉은 달이 떴다.\n짐승들은 미쳐 날뛰었고, 언덕으로 향한 기사들은\n누구 하나 돌아오지 못했다.", music: 0.7f, musicFade: 2.5f),
             new StoryPage(DuelScene, "마지막으로 언덕에 오른 것은 사신이었다.\n밤을 지켜 온 낫과, 달을 삼킨 피가 맞부딪쳤다.", cutIn: CutIn.Duel),
             new StoryPage(DefeatScene, "피의 여왕은 웃으며, 사신의 피를 한 방울씩 삼켰다."),
-            new StoryPage(DefeatScene, "그리고 처음으로... 사신의 낫이 꺾였다.", cutIn: CutIn.Break),
-            new StoryPage(FallScene, "힘도, 이름도, 영광도 빼앗긴 사신은\n언덕 아래 어둠의 숲으로 떨어졌다."),
+            new StoryPage(DefeatScene, "그리고 처음으로... 사신의 낫이 꺾였다.", cutIn: CutIn.Break, music: 0f, musicFade: 0.5f),
+            new StoryPage(FallScene, "힘도, 이름도, 영광도 빼앗긴 사신은\n언덕 아래 어둠의 숲으로 떨어졌다.", music: 0.4f, musicFade: 3.5f),
             new StoryPage(FallScene, "숲은 아무 말 없이, 그녀를 깊이 덮어 감추었다."),
             new StoryPage(YearsScene, "오랜 세월이 흘렀다.\n사신을 섬기던 신전은 폐허가 되었고, 사람들은 그 이름조차 잊었다."),
+            new StoryPage(YearsScene, "부러진 낫은 그녀의 곁에서 조용히 다시 이어졌지만,\n사신은 깨어나지 않았다."),
             new StoryPage(YearsScene, "하늘에는 여전히, 붉은 달이 걸려 있었다."),
             // 각성 장은 원래 스토리처럼 검은 화면에 문장만 띄운다.
-            new StoryPage(null, "어둠의 숲 깊은 곳.\n잊혀진 사신이, 다시 눈을 뜬다."),
+            new StoryPage(null, "어둠의 숲 깊은 곳.\n잊혀진 사신이, 다시 눈을 뜬다.", music: 0f, musicFade: 2.5f),
             // 그다음 문장 없이, 보랏빛 눈을 뜨는 그림을 잠깐 띄우고 숲 튜토리얼(눈꺼풀이 열리는 연출)로 넘어간다. 그림이 없으면 건너뛴다.
             new StoryPage(AwakenScene, "", cutIn: CutIn.Eye),
         };
@@ -107,7 +110,10 @@ namespace Aethoria.UI
 
         private const float CharsPerSecond = 28f;
         private const float FadeDuration = 0.45f;
-        private const float FirstPageDelay = 0.4f;
+        private const float FirstPageDelay = 1.0f;      // 시작 직후 검은 화면으로 한 박자 쉰다
+        private const float FirstFadeDuration = 1.8f;   // 첫 장은 천천히 밝아진다
+        private const float TextFadeSeconds = 0.25f;    // 같은 그림에서 문장이 바뀔 때 앞 문장이 스러지는 시간
+        private const string HeartbeatSfx = "Audio/Sfx/low_hp_heartbeat";
 
         private GameObject panel;
         private RawImage illustration;
@@ -267,6 +273,7 @@ namespace Aethoria.UI
         private IEnumerator Run()
         {
             SetFade(1f);
+            musicLevel = 1f;
             storyText.text = "";
             yield return new WaitForSecondsRealtime(FirstPageDelay);
 
@@ -278,7 +285,11 @@ namespace Aethoria.UI
                 bool reveal = string.IsNullOrEmpty(Pages[i].Text);
                 // 문장 없는 장(각성 그림)은 그림이 없으면 건너뛴다.
                 if (reveal && (string.IsNullOrEmpty(Pages[i].Illustration) || Resources.Load<Texture2D>(Pages[i].Illustration) == null)) continue;
+                if (Pages[i].Music >= 0f) SetMusic(Pages[i].Music, Pages[i].MusicFade);
+                // 같은 그림에서 문장만 바뀌면 앞 문장을 툭 지우지 않고 스러지게 한다.
+                if (sameScene && storyText.text.Length > 0) yield return FadeTextOut();
                 storyText.text = "";
+                SetTextAlpha(1f);
                 bool cutSkipped = false;
                 if (!sameScene)
                 {
@@ -293,8 +304,10 @@ namespace Aethoria.UI
                     yield return EyeCutIn(() => cutSkipped = true);
                     if (cutSkipped) break;
                 }
-                else if (!sameScene && !crossIn) yield return Fade(1f, 0f);
+                else if (!sameScene && !crossIn) yield return Fade(1f, 0f, i == 0 ? FirstFadeDuration : FadeDuration);
                 crossIn = false;
+                // 그림 없이 검은 화면에 문장만 뜨는 장(각성 직전): 정적 속에 심장 소리.
+                if (!reveal && string.IsNullOrEmpty(Pages[i].Illustration)) Aethoria.Bootstrap.SfxPlayer.TryPlay(HeartbeatSfx, 0.85f);
                 if (SkipPressed()) break;
                 if (Pages[i].CutIn == CutIn.Duel) yield return DuelCutIn(() => cutSkipped = true);
                 else if (Pages[i].CutIn == CutIn.Break) yield return BreakCutIn(() => cutSkipped = true);
@@ -322,6 +335,7 @@ namespace Aethoria.UI
 
                 // 다 쓴 문장을 넘기는 입력. 문장을 한 번에 띄운 그 프레임의 입력으로 바로 넘어가지 않게 한 프레임 쉰다.
                 yield return null;
+                float waitStart = Time.unscaledTime;
                 while (!AdvancePressed())
                 {
                     if (SkipPressed())
@@ -329,6 +343,8 @@ namespace Aethoria.UI
                         skipped = true;
                         break;
                     }
+                    // 다 쓴 뒤에는 넘기기 안내가 천천히 숨 쉬듯 깜빡인다.
+                    SetHintAlpha(0.55f + 0.45f * Mathf.Cos((Time.unscaledTime - waitStart) * 3.2f));
                     yield return null;
                 }
                 if (skipped) break;
@@ -344,10 +360,17 @@ namespace Aethoria.UI
             Finish();
         }
 
+        // 한 글자씩 쓴다. 아직 안 쓴 글자도 투명하게 미리 깔아 두어(가운데 정렬) 줄이 쓰는 동안 좌우·위아래로 출렁이지 않는다.
+        // 쉼표·마침표·줄바꿈 뒤에는 잠깐 숨을 고른다("..."는 점마다 짧게 끊어 말줄임처럼).
         private IEnumerator TypeText(string text, System.Action onSkip)
         {
+            float speed = Mathf.Max(0.1f, Aethoria.Save.GameSettings.DialogueSpeedMultiplier);
             float shown = 0f;
-            while (shown < text.Length)
+            float hold = 0f;
+            int count = 0;
+            SetHintAlpha(0.3f);
+            SetTyped(text, 0);
+            while (count < text.Length)
             {
                 yield return null;
                 if (SkipPressed())
@@ -359,10 +382,81 @@ namespace Aethoria.UI
                 {
                     break;
                 }
-                shown += Time.unscaledDeltaTime * CharsPerSecond * Aethoria.Save.GameSettings.DialogueSpeedMultiplier;
-                storyText.text = text.Substring(0, Mathf.Min(text.Length, Mathf.FloorToInt(shown)));
+                float dt = Time.unscaledDeltaTime;
+                if (hold > 0f)
+                {
+                    hold -= dt;
+                    continue;
+                }
+                shown += dt * CharsPerSecond * speed;
+                int target = Mathf.Min(text.Length, Mathf.FloorToInt(shown));
+                while (count < target)
+                {
+                    count++;
+                    float pause = count < text.Length ? PauseAfter(text, count - 1) : 0f;
+                    if (pause > 0f)
+                    {
+                        hold = pause / speed;
+                        shown = count;
+                        break;
+                    }
+                }
+                SetTyped(text, count);
             }
             storyText.text = text;
+            SetHintAlpha(1f);
+        }
+
+        private static float PauseAfter(string text, int index)
+        {
+            char c = text[index];
+            char next = index + 1 < text.Length ? text[index + 1] : '\0';
+            switch (c)
+            {
+                case '\n': return 0.32f;
+                case '.': return next == '.' ? 0.13f : 0.32f;
+                case ',': return 0.18f;
+                case '?':
+                case '!': return 0.3f;
+                default: return 0f;
+            }
+        }
+
+        private void SetTyped(string text, int count)
+        {
+            if (count >= text.Length) { storyText.text = text; return; }
+            storyText.text = text.Substring(0, count) + "<color=#00000000>" + text.Substring(count) + "</color>";
+        }
+
+        private IEnumerator FadeTextOut()
+        {
+            for (float t = 0f; t < TextFadeSeconds; t += Time.unscaledDeltaTime)
+            {
+                SetTextAlpha(1f - t / TextFadeSeconds);
+                yield return null;
+            }
+            SetTextAlpha(0f);
+        }
+
+        private void SetTextAlpha(float alpha)
+        {
+            var c = storyText.color;
+            storyText.color = new Color(c.r, c.g, c.b, alpha);
+        }
+
+        private void SetHintAlpha(float alpha)
+        {
+            var c = hintText.color;
+            hintText.color = new Color(c.r, c.g, c.b, Mathf.Clamp01(alpha));
+        }
+
+        // 도입 스토리의 음악 흐름: 평온한 주제곡 → 붉은 달에서 낮아짐 → 낫이 꺾이며 정적 → 숲에서 다시 낮게 → 각성 직전 정적.
+        private float musicLevel = 1f;
+
+        private void SetMusic(float level, float seconds)
+        {
+            musicLevel = level;
+            Aethoria.Bootstrap.BgmPlayer.FadeTo(level, seconds);
         }
 
         private void ShowIllustration(string path)
@@ -426,11 +520,11 @@ namespace Aethoria.UI
             rect.offsetMax = Vector2.zero;
         }
 
-        private IEnumerator Fade(float from, float to)
+        private IEnumerator Fade(float from, float to, float duration = FadeDuration)
         {
-            for (float t = 0f; t < FadeDuration; t += Time.unscaledDeltaTime)
+            for (float t = 0f; t < duration; t += Time.unscaledDeltaTime)
             {
-                SetFade(Mathf.Lerp(from, to, t / FadeDuration));
+                SetFade(Mathf.Lerp(from, to, Mathf.SmoothStep(0f, 1f, t / duration)));
                 yield return null;
             }
             SetFade(to);
@@ -663,6 +757,11 @@ namespace Aethoria.UI
             flashAlpha = 0f;
             if (flash != null) flash.color = Color.clear;
             SetBandVisible(true);
+            SetTextAlpha(1f);
+            SetHintAlpha(1f);
+            // 음악 볼륨을 되돌린다(스토리 뒤 숲 곡은 GameBootstrap이 따로 서서히 올린다).
+            musicLevel = 1f;
+            Aethoria.Bootstrap.BgmPlayer.FadeTo(1f, 1.5f);
             panel.SetActive(false);
             illustration.texture = null;
             var finished = onFinished;

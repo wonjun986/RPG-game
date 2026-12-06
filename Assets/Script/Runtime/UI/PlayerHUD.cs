@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using Aethoria.Characters;
+using Aethoria.Save;
 
 namespace Aethoria.UI
 {
@@ -72,6 +73,7 @@ namespace Aethoria.UI
         private void OnDestroy()
         {
             if (instance == this) instance = null;
+            KeyBindings.Changed -= RefreshKeyBadges;
         }
 
         public void Initialize(Character character)
@@ -274,6 +276,7 @@ namespace Aethoria.UI
             {
                 var anchorMin = new Vector2(xMin, yMin);
                 var anchorMax = new Vector2(xMax, yMax);
+                AddKeyBadge(skillFrameRect, (xMin + xMax) / 2f, key);
 
                 switch (key)
                 {
@@ -307,6 +310,60 @@ namespace Aethoria.UI
                         if (r != null) AddSlotIcon(skillFrameRect, anchorMin, anchorMax, "R", () => Ratio(r.CooldownRemaining, r.Cooldown), () => r.CooldownRemaining);
                         break;
                 }
+            }
+        }
+
+        // 슬롯 아래 작은 판에 그려진 키 글자(Q W E A S D R)는 그림이라, 키를 바꾼 슬롯만 그 위에 새 키 글자 판을 덮는다.
+        private const float KeyBadgeCenterY = 0.243f;
+        private static readonly Vector2 KeyBadgeSize = new(0.03f, 0.05f);
+        private readonly List<(GameObject go, Text text, GameAction action)> keyBadges = new();
+
+        private void AddKeyBadge(RectTransform frame, float centerX, string slot)
+        {
+            GameAction action = slot switch
+            {
+                "Q" => GameAction.SkillQ, "W" => GameAction.SkillW, "E" => GameAction.SkillE,
+                "A" => GameAction.SkillA, "S" => GameAction.SkillS, "D" => GameAction.SkillD, _ => GameAction.SkillR,
+            };
+            var go = new GameObject(slot + "_KeyBadge", typeof(RectTransform), typeof(Image));
+            var rect = (RectTransform)go.transform;
+            rect.SetParent(frame, false);
+            rect.anchorMin = new Vector2(centerX - KeyBadgeSize.x / 2f, KeyBadgeCenterY - KeyBadgeSize.y / 2f);
+            rect.anchorMax = new Vector2(centerX + KeyBadgeSize.x / 2f, KeyBadgeCenterY + KeyBadgeSize.y / 2f);
+            rect.offsetMin = rect.offsetMax = Vector2.zero;
+            var plate = go.GetComponent<Image>();
+            plate.color = new Color(0.17f, 0.1f, 0.19f, 1f);   // 판 안쪽 색
+            plate.raycastTarget = false;
+
+            var textGo = new GameObject("Key", typeof(RectTransform), typeof(Text));
+            var textRect = (RectTransform)textGo.transform;
+            textRect.SetParent(rect, false);
+            textRect.anchorMin = Vector2.zero;
+            textRect.anchorMax = Vector2.one;
+            textRect.offsetMin = new Vector2(-6f, -2f);
+            textRect.offsetMax = new Vector2(6f, 2f);
+            var text = textGo.GetComponent<Text>();
+            text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            text.fontStyle = FontStyle.Bold;
+            text.alignment = TextAnchor.MiddleCenter;
+            text.color = new Color(0.93f, 0.85f, 1f);
+            text.resizeTextForBestFit = true;
+            text.resizeTextMinSize = 6;
+            text.resizeTextMaxSize = 13;
+            text.raycastTarget = false;
+            keyBadges.Add((go, text, action));
+            if (keyBadges.Count == 1) KeyBindings.Changed += RefreshKeyBadges;
+            RefreshKeyBadges();
+        }
+
+        private void RefreshKeyBadges()
+        {
+            foreach (var (go, text, action) in keyBadges)
+            {
+                if (go == null) continue;
+                bool changed = !KeyBindings.IsDefault(action);
+                go.SetActive(changed);
+                if (changed) text.text = KeyBindings.Label(action);
             }
         }
 

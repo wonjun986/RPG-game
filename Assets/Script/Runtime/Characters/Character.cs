@@ -15,7 +15,9 @@ namespace Aethoria.Characters
     {
         [SerializeField] private CharacterData data;
         [SerializeField] private int level = 1;
-        [SerializeField] private float manaRegenPerSecond = 5f;
+        // 2026-12-05: 5 → 1.5. 가만히 두면 차오르는 몫은 적게 두고, 마나는 주로 기본 공격을 맞혀서 채운다
+        // (도망치며 기다렸다 스킬만 쓰는 흐름이 되지 않게 — CharacterAttack2D.manaRestoreOnAttack).
+        [SerializeField] private float manaRegenPerSecond = 1.5f;
 
         public const float BaseCritChancePercent = 10f;
         public const float BaseCritDamagePercent = 150f;

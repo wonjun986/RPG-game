@@ -40,9 +40,9 @@ namespace Aethoria.Fx
         {
             if (monster == null) return;
 
-            // 타격음: Resources/Audio/Sfx/monster_hit 파일이 있으면 그걸, 없으면 코드로 합성한 소리를 낸다.
-            if (!SfxPlayer.TryPlay(SfxPlayer.MonsterHit, 0.7f))
-                ProceduralAudio.PlayHit(killed ? HitSound.Kill : isCritical ? HitSound.Critical : HitSound.Normal);
+            // 타격음: 일반·치명타·처치마다 변형 파일(Audio/Sfx/hit_*_N, monster_hit을 바탕으로 섞은 것) 중 하나를 음 높이를 살짝
+            // 바꿔 낸다. 광역기로 여러 마리를 쳐도 겹겹이 쌓이지 않게 PlayHit이 간격을 둔다. 파일이 없으면 합성음.
+            ProceduralAudio.PlayHit(killed ? HitSound.Kill : isCritical ? HitSound.Critical : HitSound.Normal);
 
             if (monster.IsMinigameOpponent) return;
 

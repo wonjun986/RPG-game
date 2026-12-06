@@ -36,7 +36,7 @@ namespace Aethoria.Data
             category = ItemCategory.Weapon,
             rarity = ItemRarity.Common,
             flavorText = "네크로시아의 기본 무기.",
-            description = "네크로시아가 처음부터 손에 쥐고 있던 낫.\n오래된 만큼 손에 잘 익었다.",
+            description = "부러졌다가 긴 잠 속에서 다시 이어진 사신의 낫.\n예전의 빛은 아직 돌아오지 않았다.",
             baseStats = new ItemStats { attack = 3f },
         };
 
@@ -66,7 +66,7 @@ namespace Aethoria.Data
             description = "마을 대장간에서 강철을 두드려 만든 낫.\n쉽게 이가 빠지지 않는다.",
             baseStats = new ItemStats { attack = 5f, critChance = 4f, critDamage = 5f },
             forSale = true,
-            shopPrice = 300,
+            shopPrice = 800,
         };
 
         public static readonly ItemData SharpScythe = new ItemData
@@ -81,7 +81,7 @@ namespace Aethoria.Data
             baseStats = new ItemStats { attack = 6f, critChance = 6f, critDamage = 15f },
             bonusStats = new ItemStats { attack = 1f },
             forSale = true,
-            shopPrice = 1000,
+            shopPrice = 2500,
         };
 
         // 노아의 상점 - 장비 탭.
@@ -98,7 +98,7 @@ namespace Aethoria.Data
             bonusStats = new ItemStats { critDamage = 10f },
             setId = "void_gothic",
             forSale = true,
-            shopPrice = 900,
+            shopPrice = 2200,
         };
 
         public static readonly ItemData GothicArmorSkirt = new ItemData
@@ -114,7 +114,7 @@ namespace Aethoria.Data
             bonusStats = new ItemStats { critChance = 3f },
             setId = "void_gothic",
             forSale = true,
-            shopPrice = 900,
+            shopPrice = 2200,
         };
 
         // ---- 신발/반지 (노아의 상점) ----
@@ -129,7 +129,7 @@ namespace Aethoria.Data
             description = "노아가 창고에서 꺼내 온 가죽 장화.\n오래 걸어도 발이 아프지 않다.",
             baseStats = new ItemStats { defense = 1f, attack = 1f, critChance = 2f },
             forSale = true,
-            shopPrice = 200,
+            shopPrice = 500,
         };
 
         public static readonly ItemData ShadowStepBoots = new ItemData
@@ -145,7 +145,7 @@ namespace Aethoria.Data
             bonusStats = new ItemStats { skillDamage = 3f },
             setId = "void_gothic",
             forSale = true,
-            shopPrice = 800,
+            shopPrice = 2000,
         };
 
         public static readonly ItemData SilverRing = new ItemData
@@ -160,7 +160,7 @@ namespace Aethoria.Data
             baseStats = new ItemStats { critDamage = 15f },
             bonusStats = new ItemStats { critChance = 4f },
             forSale = true,
-            shopPrice = 350,
+            shopPrice = 900,
         };
 
         public static readonly ItemData BloodOathRing = new ItemData
@@ -174,7 +174,7 @@ namespace Aethoria.Data
             description = "피로 맺은 서약이 새겨졌다는 반지.\n기술을 쓸 때마다 보석이 뜨겁게 달아오른다.",
             baseStats = new ItemStats { skillDamage = 10f, critChance = 5f },
             forSale = true,
-            shopPrice = 800,
+            shopPrice = 2000,
         };
 
         // ---- 보스 전용 드랍 (GameBootstrap.HandleMonsterDiedForDrops) ----
@@ -526,7 +526,7 @@ namespace Aethoria.Data
             category = ItemCategory.Misc,
             rarity = ItemRarity.Common,
             flavorText = "보랏빛 약물이 찰랑이는 회복 포션.",
-            description = "F 키로 마시면 체력을 40 회복한다.",
+            description = "{Potion} 키로 마시면 체력을 40 회복한다.",
             healAmount = 40f,
             forSale = true,
             shopPrice = 50,

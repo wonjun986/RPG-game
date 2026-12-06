@@ -1,6 +1,7 @@
 using System.Collections;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using Aethoria.Save;
 using Aethoria.Bootstrap;
 using Aethoria.Fx;
 using Aethoria.Monsters;
@@ -28,7 +29,8 @@ namespace Aethoria.Characters
         [SerializeField] private float attackTop = 1.9f;
         // 공격 모션(AttackSpriteAnimator, 0.35초) 길이와 맞춰 둔다. 모션이 끝나자마자 다음 공격이 나간다.
         [SerializeField] private float cooldown = 0.35f;
-        [SerializeField] private float manaRestoreOnAttack = 5f;
+        // 기본 공격이 몬스터를 맞혔을 때만 찬다(허공에 휘두르면 0). 한 번 휘두를 때 여러 마리를 맞혀도 한 번만.
+        [SerializeField] private float manaRestoreOnAttack = 7f;
 
         // ---- 연속기 ----
         public static bool UseCombo = true;
@@ -169,7 +171,7 @@ namespace Aethoria.Characters
             }
 
             var keyboard = Keyboard.current;
-            if (keyboard != null && keyboard.zKey.wasPressedThisFrame)
+            if (keyboard != null && KeyBindings.Pressed(GameAction.Attack))
             {
                 if (!movement.IsGrounded) TryAirAttack();
                 else if (ComboReady) OnComboPressed();
@@ -196,9 +198,9 @@ namespace Aethoria.Characters
             movement.LiftAtLeast(AirLift);
             attackAnimator.PlayAerialClip(AirClip, facing, AirDuration, AirCanvasPixels, AirCanvasHeight);
             SfxPlayer.Play(SfxPlayer.NecrosiaZAttack);
-            character.RestoreMana(manaRestoreOnAttack);
             cooldownRemaining = AirDuration;
             stepDuration = 0f;
+            airManaGiven = false;
             hitRoutine = StartCoroutine(AirHits(facing.x < 0f ? -1f : 1f));
         }
 
@@ -237,11 +239,14 @@ namespace Aethoria.Characters
             var fx = FlipbookSpriteEffect.Create("AirSlash", AirSlashPath, at, AirSlashFrameTime, loop: false, sortingOrder: FxUtil.OrderOf(this, 2));
             if (fx == null) return;
             var sr = fx.GetComponent<SpriteRenderer>();
-            if (sr != null) sr.sharedMaterial = FxUtil.SpriteMaterial;
+            if (sr != null) sr.sharedMaterial = Aethoria.Fx.FxUtil.MaterialFor(sr.sprite != null ? sr.sprite.texture : null);
             float s = AirSlashWidth / Mathf.Max(0.01f, airSlashFirstFrame.bounds.size.x);
             fx.transform.localScale = new Vector3(s * side, s, 1f);
             fx.transform.rotation = Quaternion.Euler(0f, 0f, a - 90f);
         }
+
+        // 공중 공격은 세 번 베지만 마나는 처음 맞힌 한 번만 찬다.
+        private bool airManaGiven;
 
         private void HitCircle(Vector2 center, float radius, float multiplier)
         {
@@ -250,6 +255,11 @@ namespace Aethoria.Characters
                 var monster = hit.GetComponent<Monster>();
                 if (monster == null || monster.IsDead) continue;
                 character.DealDamage(monster, multiplier, isSkill: false);
+                if (!airManaGiven)
+                {
+                    airManaGiven = true;
+                    character.RestoreMana(manaRestoreOnAttack);
+                }
             }
         }
 
@@ -267,7 +277,6 @@ namespace Aethoria.Characters
         {
             attackAnimator.Play(movement.FacingDirection);
             SfxPlayer.Play(SfxPlayer.NecrosiaZAttack);
-            character.RestoreMana(manaRestoreOnAttack);
             HitBox(movement.FacingDirection, 1f);
         }
 
@@ -300,7 +309,6 @@ namespace Aethoria.Characters
             var step = Steps[comboStep];
             // 마무리(3타)는 웅크렸다 뛰어오르는 준비 동작이라 휘두르는 소리를 내려찍는 순간(StepHit)에 한 번만 낸다.
             if (!step.Finisher) SfxPlayer.Play(SfxPlayer.NecrosiaZAttack);
-            character.RestoreMana(manaRestoreOnAttack);
             if (hitRoutine != null) StopCoroutine(hitRoutine);
 
             // 마무리(3타)는 끝자락을 끊지 못하고 끝까지 내려찍은 뒤, 잠깐(FinisherRecovery) 다음 공격이 나가지 않는다.
@@ -395,7 +403,7 @@ namespace Aethoria.Characters
             if (effect == null) yield break;
             var sr = effect.GetComponent<SpriteRenderer>(); // 첫 장은 Create 안에서 바로 들어간다
             if (sr == null || sr.sprite == null) yield break;
-            sr.sharedMaterial = FxUtil.SpriteMaterial;
+            sr.sharedMaterial = Aethoria.Fx.FxUtil.MaterialFor(sr.sprite != null ? sr.sprite.texture : null);
             float s = fx.Height / Mathf.Max(0.01f, sr.sprite.bounds.size.y);
             effect.transform.localScale = new Vector3(s * side, s, 1f);
         }
@@ -417,6 +425,7 @@ namespace Aethoria.Characters
                 character.DealDamage(monster, multiplier, isSkill: false);
                 landed = true;
             }
+            if (landed) character.RestoreMana(manaRestoreOnAttack);
             return landed;
         }
 

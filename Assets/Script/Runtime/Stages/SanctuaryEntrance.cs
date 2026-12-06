@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
+using Aethoria.Save;
 
 namespace Aethoria.Stages
 {
@@ -58,7 +59,7 @@ namespace Aethoria.Stages
             if (!inRange) return;
 
             var keyboard = Keyboard.current;
-            if (keyboard != null && keyboard.zKey.wasPressedThisFrame)
+            if (KeyBindings.InteractPressed(keyboard))
             {
                 onEnter?.Invoke();
             }

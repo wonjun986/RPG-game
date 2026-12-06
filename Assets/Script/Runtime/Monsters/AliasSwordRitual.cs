@@ -76,6 +76,7 @@ namespace Aethoria.Monsters
 
             // 1) 알리아스 발밑에 커다란 마법진이 열린다.
             if (cameraFollow != null) cameraFollow.Shake(0.6f, 0.15f);
+            SfxPlayer.TryPlay(SfxPlayer.AliasMagicCircle);
             yield return OpenCircle(bossFeet, settings.bossCircleScale, sortingOrder: -2);
             yield return new WaitForSeconds(0.3f);
 
@@ -175,9 +176,12 @@ namespace Aethoria.Monsters
 
             // 떨어지는 동안은 맞지 않는다(꽂힌 뒤에 부순다). 점점 빨라지며 떨어진다.
             Vector2 from = go.transform.position;
+            bool fallSfx = false;
             for (float t = 0f; t < settings.swordFallTime; t += Time.deltaTime)
             {
                 if (go == null) yield break;
+                // alias_sword_fall은 바람 소리 0.28초 뒤에 꽂히는 소리가 난다: 꽂히는 순간에 맞춰 미리 튼다.
+                if (!fallSfx && t >= settings.swordFallTime - 0.28f) { fallSfx = true; SfxPlayer.TryPlay(SfxPlayer.AliasSwordFall, 0.75f); }
                 float k = t / settings.swordFallTime;
                 go.transform.position = Vector2.Lerp(from, landing, k * k);
                 yield return null;
@@ -221,6 +225,7 @@ namespace Aethoria.Monsters
             renderer.sprite = source.sprite;
             renderer.sortingOrder = source.sortingOrder;
             effects.Add(go);
+            SfxPlayer.TryPlay(SfxPlayer.AliasSwordBreak);
             StartCoroutine(ShatterRoutine(go, renderer));
             ShockwaveBurst.Play(this, (Vector2)source.transform.position + Vector2.up * 1f, null, new ShockwaveBurst.Settings
             {
@@ -337,6 +342,7 @@ namespace Aethoria.Monsters
                 var chainRenderer = chain.AddComponent<SpriteRenderer>();
                 chainRenderer.sortingOrder = 6;
                 effects.Add(chain);
+                SfxPlayer.TryPlay(SfxPlayer.AliasChainBind);
                 for (int i = 0; i < chainFrames.Length; i++)
                 {
                     chainRenderer.sprite = chainFrames[i];
@@ -356,6 +362,7 @@ namespace Aethoria.Monsters
                 if (player == null) break;
                 Vector2 at = center + Random.insideUnitCircle * 0.6f;
                 StartCoroutine(PlaySlash(slashFrames, at, Random.Range(0f, 360f), Random.Range(0.8f, 1.25f), 0.035f));
+                SfxPlayer.TryPlay(SfxPlayer.AliasRitualSlash, Random.Range(0.55f, 0.8f));
                 if (!player.IsDead && player.CurrentHp > player.MaxHp * settings.executionSlashDamage * 1.5f)
                     player.TakeDamage(player.MaxHp * settings.executionSlashDamage, at, hitReaction: false);
                 if (cameraFollow != null && i % 3 == 0) cameraFollow.Shake(0.12f, 0.12f);
@@ -365,6 +372,7 @@ namespace Aethoria.Monsters
             // 마지막 일격: 화면을 가르는 커다란 참격과 함께 즉사.
             yield return new WaitForSeconds(0.25f);
             StartCoroutine(PlaySlash(slashFrames, center, -35f, 2.6f, 0.05f));
+            SfxPlayer.TryPlay(SfxPlayer.StoryImpact);
             if (cameraFollow != null) cameraFollow.Shake(0.6f, 0.45f);
             ShockwaveBurst.Play(this, center, null, new ShockwaveBurst.Settings
             {

@@ -30,6 +30,8 @@ namespace Aethoria.Quests
     {
         public const string Noa = "노아";
         public const string Iria = "이리아";
+        public const string Elly = "엘리";
+        public const string Isis = "이시스";
 
         public string chapter;      // 추적 UI에 붙는 장 이름(예: "1장 깨어난 사신"). 일일 의뢰는 비워 둔다.
         public string title;

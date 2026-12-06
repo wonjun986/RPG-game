@@ -99,6 +99,7 @@ namespace Aethoria.Stages
             opened = true;
             TreasureChests.MarkOpened(entry.Id);
             spriteRenderer.sprite = openSprite;
+            SfxPlayer.TryPlay(SfxPlayer.ChestOpen);
             if (glow != null) Destroy(glow.gameObject);
             if (glowLight != null) glowLight.intensity = 0.3f;
 

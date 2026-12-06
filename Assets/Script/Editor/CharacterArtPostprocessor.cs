@@ -127,7 +127,8 @@ namespace Aethoria.EditorTools
             // 어둠의 숲 방 테두리(흙벽 타일·숲길 입구·천장 뿌리·빛기둥·절벽 틈): 원하는 크기로 미리 줄여 두었다(1칸 = 135px, 시차 배경과 같은 밀도).
             ("Art/Props/ForestEdge/", 135f),
             // 평야·폐허·바다 방 테두리(돌벽 타일·천장 덩굴 띠·구멍 모서리·석문·절벽·구덩이): 숲과 같은 1칸 = 135px.
-            ("Art/Props/PlainsEdge/", 135f), ("Art/Props/RuinsEdge/", 135f), ("Art/Props/SeaEdge/", 135f),
+            ("Art/Props/PlainsEdge/", 135f),
+            ("Art/Effects/EliteAura/", 100f), ("Art/Effects/SummonFlash/", 100f), // 쓸 때 코드가 월드 너비로 맞춘다 ("Art/Props/RuinsEdge/", 135f), ("Art/Props/SeaEdge/", 135f),
             // 방 장치(전멸방 철문·철창·부서지는 벽·스위치·벽화·봉인 문·부서진 조각)와 어둠의 숲 장치(썩은 가지·덮개·열쇠·봉인 문·수정).
             ("Art/Props/RoomDevices/", 135f), ("Art/Props/ForestDevices/", 135f),
             // 보물상자(닫힘/열림): 몸통 폭 약 1.4칸으로 미리 줄여 두었다. 두 장 모두 몸통 가운데가 그림 가운데라 피벗(아래 가운데)이 맞는다.
@@ -148,6 +149,12 @@ namespace Aethoria.EditorTools
             ("Art/Monsters/SandDragon/", 150f),
             // 모래룡 꼬리 대지 폭발: 다 솟은 꼬리(약 650px)가 약 3.2유닛(모래룡 머리보다 조금 높게)이 되게 한다.
             ("Art/Effects/SandTailBurst/", 200f),
+            // 황금 브레스 보강(2026-12-06): 착탄 폭발(320x270 칸, 다 솟은 불기둥 약 250px → 약 2.5유닛), 입 섬광(443 칸 → 약 1.8유닛),
+            // 쓸고 간 땅의 그을음(360x150 칸, 한 장 약 1.8유닛 폭), 구슬 모으기 소용돌이(290 칸 → 약 1.8유닛).
+            // 튜토리얼 숲의 붉은 가시나무(2026-12-06, 300x651 칸 8장): 다 자란 나무(약 625px)가 약 4.7유닛 — 막는 범위(키 4.3)보다 조금 높게.
+            ("Art/Props/TutorialThornTree/", 133f),
+            ("Art/Effects/SandBeamImpact/", 100f), ("Art/Effects/SandBeamMuzzle/", 250f),
+            ("Art/Effects/SandBeamScorch/", 200f), ("Art/Effects/SandBeamGather/", 160f),
             // 노아(2026-11-29 새 대기 — 예전 그림은 머리가 너무 커 보여서 교체): 숨쉬기 루프(Breath 8장)·윙크(Idle 8장)·
             // 습관·인사 모두 숨쉬기 1번에 맞춰 자른 칸. 머리~부츠 약 503px가 예전과 같은 약 1.66유닛이 되게 한다.
             ("Art/NPC/Noa/Idle/", 302f), ("Art/NPC/Noa/Breath/", 302f),
@@ -259,6 +266,11 @@ namespace Aethoria.EditorTools
             // 언덕 추격의 톱날: 가운데를 축으로 돈다.
             ("Art/Props/Hill/Saw/", new Vector2(0.5f, 0.5f)),
             ("Art/Props/Portal/", new Vector2(0.5f, 0.2f)),
+            // 황금 브레스 보강: 폭발·그을음은 바닥선(아래에서 6px·8px), 섬광·소용돌이는 가운데.
+            // 붉은 가시나무: 밑동의 보랏빛 흙더미가 땅에 반쯤 묻히게 바닥줄을 아래에서 22px에 둔다.
+            ("Art/Props/TutorialThornTree/", new Vector2(0.5f, 22f / 651f)),
+            ("Art/Effects/SandBeamImpact/", new Vector2(0.5f, 6f / 270f)), ("Art/Effects/SandBeamScorch/", new Vector2(0.5f, 8f / 150f)),
+            ("Art/Effects/SandBeamMuzzle/", new Vector2(0.5f, 0.5f)), ("Art/Effects/SandBeamGather/", new Vector2(0.5f, 0.5f)),
             // 고대 황금 모래룡(2026-12-03 새 그림, 6동작 모두 470x509 같은 캔버스): 가운데, 모래 받침 바닥은 아래에서 25px.
             ("Art/Monsters/SandDragon/", new Vector2(0.5f, 25f / 509f)),
             // 일반 기사: 시트 칸(362px)에 좌우 40px씩 덧댄 같은 캔버스(442px)라 가운데, 발끝은 아래에서 8px.
@@ -288,6 +300,9 @@ namespace Aethoria.EditorTools
             ("Art/Effects/DemonGrab/", new Vector2(209f / 434f, 10f / 432f)),
             // E 사슬 결계: 바닥 문양 8장(270x230, 타원 가운데), 사슬 속박 8장(270x460, 바닥 균열 가운데), 사슬 폭발 6장(361x430).
             ("Art/Effects/ESealCircle/", new Vector2(0.5f, 78f / 230f)),
+            // 정예 붉은 오라 8장(256x390 칸): 바닥 고리 가운데. 소환진 8장(290x366 칸): 소환진 타원 가운데.
+            ("Art/Effects/EliteAura/", new Vector2(0.5f, 25f / 390f)),
+            ("Art/Effects/SummonFlash/", new Vector2(0.5f, 63f / 366f)),
             ("Art/Effects/ASlash/", new Vector2(0.5f, 0.5f)),
             ("Art/Effects/UltSweepSlash/", new Vector2(0.5f, 0.5f)), ("Art/Effects/UltChopSlash/", new Vector2(0.5f, 0.5f)), // A 낫 일섬 베기 궤적 6장(361x115)
             ("Art/Effects/ESealChain/", new Vector2(0.5f, 33f / 460f)),
@@ -415,6 +430,9 @@ namespace Aethoria.EditorTools
             // 피의 레이저: 원본보다 줄여 쓰는 빛줄기라 Point면 줄기가 반짝이며 깨진다.
             "Art/Effects/LunabelLaserMuzzle/", "Art/Effects/LunabelLaserBeam/", "Art/Effects/LunabelLaserImpact/",
             "Art/Effects/LunabelLaserFade/", "Art/Effects/LunabelLaserCharge/",
+            // 황금 브레스 보강 이펙트도 줄여 쓰는 빛·불꽃이라 같은 이유로 부드럽게.
+            "Art/Props/TutorialThornTree/",
+            "Art/Effects/SandBeamImpact/", "Art/Effects/SandBeamMuzzle/", "Art/Effects/SandBeamScorch/", "Art/Effects/SandBeamGather/",
             // 2페이즈 개막(손 들기·구체 모으기·던지기)은 카메라를 넓힌(작게 보이는) 채 오래 비춰서 Point면 계단처럼 깨진다.
             "Art/Monsters/FinalBoss/Phase2/Special/", "Art/Monsters/FinalBoss/Phase2/Charge/", "Art/Monsters/FinalBoss/Phase2/Throw/",
             // 언덕 제단의 솟는 땅: 크게 줄이거나 키워 쓴 채 위로 움직여서 Point면 돌 무늬가 일그러지며 일렁인다.
@@ -426,6 +444,7 @@ namespace Aethoria.EditorTools
             "Art/Effects/AliasPhase2Aura/", "Art/Effects/AliasPhase2Circle/",
             "Art/Effects/ESealCircle/", "Art/Effects/ESealChain/", "Art/Effects/ESealBurst/",
             "Art/Effects/ASlash/",
+            "Art/Effects/EliteAura/", "Art/Effects/SummonFlash/", // 정예 오라·소환진: 부드러운 연기와 빛
             // R 사신 강림: 크게 키우거나 늘여 쓰는 사신·궤적 그림.
             "Art/Effects/UltReaperRise/", "Art/Effects/UltReaperSweep/", "Art/Effects/UltReaperChop/",
             "Art/Effects/UltSweepSlash/", "Art/Effects/UltChopSlash/", "Art/Effects/UltChopBurst/", "Art/Effects/UltChopWave/",

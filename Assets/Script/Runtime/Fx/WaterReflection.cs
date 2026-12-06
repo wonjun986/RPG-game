@@ -50,7 +50,7 @@ namespace Aethoria.Fx
                 // 주인 밑에 두지 않는다(주인 크기·뒤집힘과 따로 놀아야 해서). 주인이 사라지면 OnDestroy에서 같이 지운다.
                 var go = new GameObject("WaterReflection");
                 mirror = go.AddComponent<SpriteRenderer>();
-                mirror.sharedMaterial = FxUtil.SpriteMaterial;
+                mirror.sharedMaterial = Aethoria.Fx.FxUtil.MaterialFor(mirror.sprite != null ? mirror.sprite.texture : null);
             }
 
             float feetY = body != null ? body.bounds.min.y : source.bounds.min.y;

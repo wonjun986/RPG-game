@@ -262,7 +262,7 @@ namespace Aethoria.UI
             SetIcon(detailIcon, skill.Key);
             var selectedState = State(selected);
             detailIcon.color = selectedState == SlotState.Locked ? new Color(0.45f, 0.42f, 0.5f) : Color.white;
-            nameText.text = $"[{skill.Key}]  {skill.Name}";
+            nameText.text = $"[{Aethoria.Save.KeyBindings.SkillLabel(skill.Key)}]  {skill.Name}";
             levelText.text = $"요구 Lv {skill.RequiredLevel}";
             levelText.color = player.Level >= skill.RequiredLevel ? DimColor : BadColor;
             descText.text = Descriptions[selected];

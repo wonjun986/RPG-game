@@ -513,7 +513,7 @@ namespace Aethoria.Stages
             go.transform.SetParent(parent, false);
             var sr = go.AddComponent<SpriteRenderer>();
             sr.sprite = sprite;
-            if (!lit) sr.sharedMaterial = FxUtil.SpriteMaterial;
+            if (!lit) sr.sharedMaterial = Aethoria.Fx.FxUtil.MaterialFor(sr.sprite != null ? sr.sprite.texture : null);
             sr.color = color;
             sr.sortingOrder = order;
             return sr;

@@ -13,7 +13,7 @@ namespace Aethoria.Stages
     // 모래룡이 땅 밑에서 솟아오른다(지하 분출 8프레임, Emerge) → 포효(포효 6프레임, Roar — 입을 크게 벌리는 순간
     // 화면이 크게 흔들리고 입에서 모래빛 충격파 고리가 연달아 퍼지며 화면이 번쩍인다 + 포효 효과음) →
     // 카메라가 네크로시아를 클로즈업 → 네크로시아 대사 → 모래룡이 땅을 내려찍어 출구(뒤쪽 포탈) 밑에서 꼬리를 솟구쳐 출구를
-    // 부순다(카메라가 출구로 넘어가 보여 줌) → 다시 네크로시아 클로즈업 → 대사 → 화면이 원래대로 돌아오며 모래룡을 향해 대시 → 전투 시작.
+    // 부순다(카메라가 출구로 넘어가 보여 줌) → 다시 네크로시아 클로즈업 → 대사 → 화면이 원래대로 돌아오며 그 자리에서 전투 시작.
     // 이 연출을 이미 본 세이브(두 번째 만남부터)는 Esc로 건너뛰면 모래룡이 바로 나타나고(출구는 부서진 채로) 곧장 전투가 열린다.
     public class SandDragonIntroCutscene : MonoBehaviour
     {
@@ -56,8 +56,6 @@ namespace Aethoria.Stages
         private const float FlashAlpha = 0.45f;
         private const float FlashDuration = 0.35f;
 
-        private const float DashDurationPerUnit = 0.03f;
-        private const float BattleGap = 4.0f; // 모래룡 몸 앞에서 멈추는 거리
 
         private static readonly string[] NecrosiaLines =
         {
@@ -236,7 +234,7 @@ namespace Aethoria.Stages
                 if (skipped) { yield return SkipToBattle(); yield break; }
             }
 
-            // 6) 화면을 되돌리며 모래룡을 향해 대시 → 전투.
+            // 6) 화면을 되돌리고 전투.
             if (cameraFollow != null)
             {
                 cameraFollow.SetTarget(player.transform, 0.12f);
@@ -378,19 +376,13 @@ namespace Aethoria.Stages
         {
             if (player == null || dragon == null) { FinishAndBegin(); yield break; }
 
+            // 2026-12-05: 대사 뒤 황금룡을 향해 대시하던 것을 뺐다 — 그 자리에서 황금룡을 바라본 채 전투를 연다.
             if (playerMovement != null) playerMovement.Face(Vector2.right);
-            float distance = dragon.transform.position.x - BattleGap - player.transform.position.x;
-            var dash = player.GetComponent<CharacterSkillDash>();
-            if (dash != null && distance > 0.5f)
-            {
-                float duration = Mathf.Clamp(distance * DashDurationPerUnit, 0.2f, 0.45f);
-                var routine = dash.PlayCutsceneDash(distance, duration);
-                if (routine != null) yield return routine;
-            }
+            yield return new WaitForSeconds(0.15f);
             FinishAndBegin();
         }
 
-        // 건너뛰기: 남은 연출을 정리하고 모래룡을 제자리에 드러낸 뒤 바로 대시해서 전투를 연다.
+        // 건너뛰기: 남은 연출을 정리하고 모래룡을 제자리에 드러낸 뒤 바로 전투를 연다.
         private IEnumerator SkipToBattle()
         {
             dialogueUI?.Hide();

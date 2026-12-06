@@ -8,7 +8,7 @@ namespace Aethoria.UI
 {
     // 새 게임 튜토리얼(ForestTutorial)에서 쓰는 화면 요소들을 모아 둔다.
     // 1) 안내창: 여러 장으로 나눠 보여주고, Z/Enter로 다음 장, X/Esc로 전부 건너뛴다(열려 있는 동안 시간 정지).
-    // 2) 단계 안내: 화면 위쪽 가운데에 "지금 할 일"을 띄우고, 해내면 초록색으로 바뀌며 사라진다.
+    // 2) 단계 안내: 할 일이 있는 곳 공중에 키캡 + 짧은 글을 띄우고, 해내면 초록으로 반짝이며 떠오르듯 사라진다.
     // 3) 눈꺼풀: 위/아래 검은 막이 화면을 덮었다가 두어 번 깜빡이며 열린다(숲에서 눈을 뜨는 연출).
     // 4) 머리 위 혼잣말: 조작을 멈추지 않고 네크로시아 머리 위에 잠깐 떴다 사라지는 말풍선.
     // 5) 화면 물들이기: 화면 전체에 옅은 색(붉은 달빛 등)을 덮었다 걷는다.
@@ -21,24 +21,8 @@ namespace Aethoria.UI
             public Page(string title, string body) { Title = title; Body = body; }
         }
 
-        // 숲 튜토리얼의 조작 안내는 장애물 앞에서 위쪽 띠(ShowGuide)로만 보여 주고, 안내창은 마을에 처음 들어왔을 때만 쓴다.
-        // 숲을 빠져나와 마을에 처음 들어왔을 때 보여준다. 스킬 목록은 늘어놓지 않고, 퀘스트로 레벨을 올리며
-        // 이시스에게 하나씩 배워 가도록 안내한다(무엇을 배울 수 있는지는 이시스의 기술 배우기 창에서 본다).
-        public static readonly Page[] VillagePages =
-        {
-            new Page("퀘스트와 성장",
-                "노아에게 퀘스트를 받아 몬스터를 쓰러뜨리면\n경험치를 얻고 레벨이 올라요\n\n오른쪽 위에서 지금 할 일을 확인할 수 있어요"),
-            new Page("스킬과 마나",
-                "스킬은 마나를 쓰고, 쓰고 나면 쿨타임이 돌아요\n왼쪽 위 MP 바와 스킬 칸에서 확인할 수 있어요\n마나는 시간이 지나면 조금씩 차올라요"),
-            new Page("새 기술 배우기",
-                "레벨이 오르면 연습장 앞의 이시스에게\n새 기술을 배울 수 있어요\n\n배울 기술이 생기면 이시스 머리 위에 '새 기술!'이 떠요\n익힌 기술은 연습장의 허수아비로 연습해 보세요"),
-            new Page("회복 포션",
-                "F  회복 포션 마시기 (체력 +40)\n\n포션은 노아의 상점에서 살 수 있어요\n위험할 때를 위해 몇 개쯤 챙겨 두세요"),
-            new Page("패배",
-                "체력이 0이 되면 쓰러져 마을로 돌아가요\n레벨 · 아이템 · 퀘스트는 그대로 남아요"),
-            new Page("마을에서",
-                "I  인벤토리 열기/닫기\nC  상태창 열기/닫기\n\n노아  상점 · 퀘스트 · 일일 의뢰 · 저장\n엘리  장비 강화\n이시스  기술 배우기 · 연습장\n엔스룸의 릴리  몬스터 도감 · 리듬 대결 미니게임\n\n마을 오른쪽 끝 포탈에서 갈 곳을 고를 수 있어요"),
-        };
+        // 숲 튜토리얼의 조작 안내는 장애물 위 공중에 띄우는 키캡 안내(ShowGuide)로만 보여 준다. 마을에 처음 들어왔을 때 띄우던 여러 장짜리
+        // 안내창은 2026-12-05에 없앴다 — 그 내용은 상황 안내(FieldTips)가 필요해지는 순간마다 하나씩 알려 준다.
 
         private static readonly Color GuideColor = new Color(0.95f, 0.85f, 0.2f);
         private static readonly Color GuideDoneColor = new Color(0.45f, 0.95f, 0.5f);
@@ -55,7 +39,14 @@ namespace Aethoria.UI
         private System.Action onClosed;
 
         private GameObject guideBox;
-        private Text guideText;
+        private RectTransform guideRect;
+        private CanvasGroup guideGroup;
+        private readonly System.Collections.Generic.List<Text> guideTexts = new();
+        private readonly System.Collections.Generic.List<Outline> guideKeyOutlines = new();
+        private System.Func<Vector3> guideAnchor;   // 안내를 띄울 월드 위치(없으면 화면 위쪽 가운데)
+        private float guideShownAt;
+        private int guideSerial;   // 완료 표시가 끝나기 전에 다음 안내가 떴으면 그 안내는 내리지 않는다
+        private bool guideCompleting;
         private bool guideHidden;
         private bool guideActive;
 
@@ -63,6 +54,7 @@ namespace Aethoria.UI
         private RectTransform bottomLid;
 
         public bool IsOpen => panel != null && panel.activeSelf;
+        public bool GuideActive => guideActive;
 
         public void Initialize(CharacterMovement2D movement)
         {
@@ -192,6 +184,7 @@ namespace Aethoria.UI
 
         private void LateUpdate()
         {
+            PlaceGuide();
             if (barkRect == null || !barkRect.gameObject.activeSelf) return;
             float now = Time.unscaledTime;
             if (barkTarget == null || now >= barkHideAt)
@@ -254,39 +247,137 @@ namespace Aethoria.UI
             panel.SetActive(false);
         }
 
+        // 단계 안내(2026-12-06): 화면 위쪽의 커다란 TUTORIAL 장식판 대신, 할 일이 있는 곳(통나무·가시덤불·정령 위) 공중에
+        // 키캡 + 짧은 글을 띄운다. 글 속 "[키]"는 키캡 모양으로 그린다. 살짝 위아래로 떠 있고, 해내면 초록으로 반짝이며 떠오르듯 사라진다.
         private void BuildGuide()
         {
-            guideBox = new GameObject("TutorialGuide", typeof(RectTransform), typeof(RawImage));
-            var rect = (RectTransform)guideBox.transform;
-            rect.SetParent(transform, false);
-            rect.anchorMin = new Vector2(0.5f, 1f);
-            rect.anchorMax = new Vector2(0.5f, 1f);
-            rect.pivot = new Vector2(0.5f, 1f);
-            var image = guideBox.GetComponent<RawImage>();
+            guideBox = new GameObject("TutorialGuide", typeof(RectTransform), typeof(Image), typeof(CanvasGroup),
+                typeof(HorizontalLayoutGroup), typeof(ContentSizeFitter));
+            guideRect = (RectTransform)guideBox.transform;
+            guideRect.SetParent(transform, false);
+            guideRect.anchorMin = Vector2.zero;
+            guideRect.anchorMax = Vector2.zero;
+            guideRect.pivot = new Vector2(0.5f, 0f);
+            var image = guideBox.GetComponent<Image>();
+            image.color = new Color(0.05f, 0.03f, 0.08f, 0.72f);
             image.raycastTarget = false;
-
-            // 안내 틀(UI/TutorialGuide, Sprite/UI/Tutorial Controls 를 1672x630 으로 자른 것): 위쪽 장식판에 TUTORIAL,
-            // 가운데 어두운 칸에 지금 할 일을 쓴다. 틀 그림이 없으면 예전처럼 어두운 띠에 글자만 쓴다.
-            var frameTexture = Resources.Load<Texture2D>(GuideFramePath);
-            if (frameTexture != null)
-            {
-                image.texture = frameTexture;
-                rect.anchoredPosition = new Vector2(0f, -4f);
-                rect.sizeDelta = new Vector2(GuideWidth, GuideWidth * GuideImageHeight / GuideImageWidth);
-                guideText = BuildText(rect, "Text", GuideAnchor(230f, 470f), GuideAnchor(1450f, 295f), 24, GuideColor, FontStyle.Bold, TextAnchor.MiddleCenter, 0f);
-                guideText.resizeTextForBestFit = true;
-                guideText.resizeTextMinSize = 12;
-                guideText.resizeTextMaxSize = 24;
-            }
-            else
-            {
-                image.color = new Color(0.06f, 0.04f, 0.09f, 0.85f);
-                rect.anchoredPosition = new Vector2(0f, -96f);
-                rect.sizeDelta = new Vector2(620f, 64f);
-                guideText = BuildText(rect, "Text", Vector2.zero, Vector2.one, 24, GuideColor, FontStyle.Bold, TextAnchor.MiddleCenter);
-            }
+            var layout = guideBox.GetComponent<HorizontalLayoutGroup>();
+            layout.padding = new RectOffset(12, 14, 6, 6);
+            layout.spacing = 6f;
+            layout.childAlignment = TextAnchor.MiddleCenter;
+            layout.childControlWidth = true;
+            layout.childControlHeight = true;
+            layout.childForceExpandWidth = false;
+            layout.childForceExpandHeight = false;
+            var fitter = guideBox.GetComponent<ContentSizeFitter>();
+            fitter.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+            fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            guideGroup = guideBox.GetComponent<CanvasGroup>();
+            guideGroup.blocksRaycasts = false;
             guideBox.SetActive(false);
         }
+
+        // "[←] [→] 걷기" → 키캡 두 개 + 글. 대괄호 밖은 글, 안은 키캡.
+        private void FillGuide(string text)
+        {
+            for (int i = guideRect.childCount - 1; i >= 0; i--) Destroy(guideRect.GetChild(i).gameObject);
+            guideTexts.Clear();
+            guideKeyOutlines.Clear();
+            int pos = 0;
+            while (pos < text.Length)
+            {
+                int open = text.IndexOf('[', pos);
+                int close = open >= 0 ? text.IndexOf(']', open + 1) : -1;
+                if (open < 0 || close < 0) { AddGuideText(text.Substring(pos)); break; }
+                if (open > pos) AddGuideText(text.Substring(pos, open - pos));
+                AddGuideKey(text.Substring(open + 1, close - open - 1));
+                pos = close + 1;
+            }
+        }
+
+        private void AddGuideText(string part)
+        {
+            part = part.Trim();
+            if (part.Length == 0) return;
+            var go = new GameObject("Text", typeof(RectTransform), typeof(Text));
+            go.transform.SetParent(guideRect, false);
+            var text = go.GetComponent<Text>();
+            text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            text.fontSize = 23;
+            text.fontStyle = FontStyle.Bold;
+            text.color = new Color(0.95f, 0.92f, 1f);
+            text.alignment = TextAnchor.MiddleLeft;
+            text.horizontalOverflow = HorizontalWrapMode.Overflow;
+            text.raycastTarget = false;
+            text.text = part;
+            go.AddComponent<Shadow>().effectDistance = new Vector2(1f, -1f);
+            guideTexts.Add(text);
+        }
+
+        private void AddGuideKey(string label)
+        {
+            var go = new GameObject("Key", typeof(RectTransform), typeof(Image), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+            go.transform.SetParent(guideRect, false);
+            var image = go.GetComponent<Image>();
+            image.color = new Color(0.16f, 0.1f, 0.22f, 1f);
+            image.raycastTarget = false;
+            var outline = go.AddComponent<Outline>();
+            outline.effectColor = GuideColor;
+            outline.effectDistance = new Vector2(2f, -2f);
+            guideKeyOutlines.Add(outline);
+            var layout = go.GetComponent<HorizontalLayoutGroup>();
+            layout.padding = new RectOffset(8, 8, 3, 3);
+            layout.childAlignment = TextAnchor.MiddleCenter;
+            layout.childControlWidth = true;
+            layout.childControlHeight = true;
+            var element = go.GetComponent<LayoutElement>();
+            element.minWidth = 38f;
+            element.minHeight = 38f;
+
+            var textGO = new GameObject("Label", typeof(RectTransform), typeof(Text));
+            textGO.transform.SetParent(go.transform, false);
+            var text = textGO.GetComponent<Text>();
+            text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            text.fontSize = 23;
+            text.fontStyle = FontStyle.Bold;
+            text.color = GuideColor;
+            text.alignment = TextAnchor.MiddleCenter;
+            text.horizontalOverflow = HorizontalWrapMode.Overflow;
+            text.raycastTarget = false;
+            text.text = label;
+            guideTexts.Add(text);
+        }
+
+        private void PlaceGuide()
+        {
+            if (guideRect == null || !guideBox.activeSelf) return;
+            float now = Time.unscaledTime;
+            var cam = Camera.main;
+            Vector2 screen;
+            if (guideAnchor != null && cam != null)
+            {
+                screen = cam.WorldToScreenPoint(guideAnchor());
+                // 화면 밖이면 가장자리에 붙여 둔다(어디로 가야 하는지는 보이게).
+                Vector2 half = guideRect.rect.size * 0.5f * guideRect.lossyScale.x;
+                screen.x = Mathf.Clamp(screen.x, half.x + 12f, Screen.width - half.x - 12f);
+                screen.y = Mathf.Clamp(screen.y, 12f, Screen.height - half.y * 2f - 12f);
+            }
+            else screen = new Vector2(Screen.width * 0.5f, Screen.height * 0.84f);
+
+            float age = now - guideShownAt;
+            if (!guideCompleting)
+            {
+                // 나타날 때 톡 커지고, 그 뒤로는 살짝 위아래로 떠 있다.
+                float pop = Mathf.Clamp01(age / 0.18f);
+                float scale = Mathf.Lerp(0.6f, 1f, 1f - (1f - pop) * (1f - pop)) + (pop >= 1f ? 0f : 0.06f * Mathf.Sin(pop * Mathf.PI));
+                guideBox.transform.localScale = Vector3.one * scale;
+                guideGroup.alpha = pop;
+                screen.y += Mathf.Sin(age * 3.2f) * 4f * guideRect.lossyScale.y;
+            }
+            guideRect.position = screen + guideCompleteOffset * guideRect.lossyScale.y;
+        }
+
+        private Vector2 guideCompleteOffset;
 
         private void BuildEyelids()
         {
@@ -317,13 +408,6 @@ namespace Aethoria.UI
 
         // 안내창 틀 그림 픽셀 좌표(왼쪽 위 원점) → 앵커.
         private static Vector2 PanelAnchor(float x, float y) => new Vector2(x / PanelImageWidth, 1f - y / PanelImageHeight);
-
-        private const string GuideFramePath = "UI/Screens/TutorialGuide";
-        private const float GuideImageWidth = 1672f, GuideImageHeight = 630f;
-        private const float GuideWidth = 700f; // 캔버스(1280x720) 기준 단계 안내 폭
-
-        // 단계 안내 틀 그림 픽셀 좌표(왼쪽 위 원점) → 앵커.
-        private static Vector2 GuideAnchor(float x, float y) => new Vector2(x / GuideImageWidth, 1f - y / GuideImageHeight);
 
         private static Text BuildText(Transform parent, string name, Vector2 anchorMin, Vector2 anchorMax, int fontSize, Color color, FontStyle style, TextAnchor anchor, float sidePadding = 32f)
         {
@@ -411,26 +495,53 @@ namespace Aethoria.UI
 
         // ---- 단계 안내 ----
 
-        public void ShowGuide(string text)
+        // anchor: 안내를 띄울 월드 위치(매 프레임 다시 읽어서 움직이는 정령도 따라간다). 없으면 화면 위쪽 가운데.
+        public void ShowGuide(string text, System.Func<Vector3> anchor = null)
         {
-            guideText.text = text;
-            guideText.color = GuideColor;
+            FillGuide(text);
+            guideAnchor = anchor;
+            guideSerial++;
+            guideShownAt = Time.unscaledTime;
+            guideCompleting = false;
+            guideCompleteOffset = Vector2.zero;
             guideBox.SetActive(!guideHidden);
             guideActive = true;
+            LayoutRebuilder.ForceRebuildLayoutImmediate(guideRect);
+            PlaceGuide();
         }
 
-        // 해낸 단계를 초록색 체크로 잠깐 보여준 뒤 안내를 내린다.
+        // 해낸 단계: 키캡과 글이 초록으로 바뀌며 톡 튀었다가, 위로 떠오르며 사라진다.
         public IEnumerator CompleteGuide()
         {
-            guideText.text = guideText.text + "  완료!";
-            guideText.color = GuideDoneColor;
-            yield return new WaitForSecondsRealtime(GuideDoneHold);
-            HideGuide();
+            if (!guideActive) yield break;
+            int serial = guideSerial;
+            guideCompleting = true;
+            foreach (var text in guideTexts) if (text != null) text.color = GuideDoneColor;
+            foreach (var outline in guideKeyOutlines) if (outline != null) outline.effectColor = GuideDoneColor;
+            float popTime = 0.16f;
+            for (float t = 0f; t < popTime; t += Time.unscaledDeltaTime)
+            {
+                if (serial != guideSerial) yield break;
+                guideBox.transform.localScale = Vector3.one * (1f + 0.18f * Mathf.Sin(t / popTime * Mathf.PI));
+                yield return null;
+            }
+            guideBox.transform.localScale = Vector3.one;
+            yield return new WaitForSecondsRealtime(GuideDoneHold * 0.6f);
+            float fadeTime = 0.3f;
+            for (float t = 0f; t < fadeTime; t += Time.unscaledDeltaTime)
+            {
+                if (serial != guideSerial) yield break;
+                guideGroup.alpha = 1f - t / fadeTime;
+                guideCompleteOffset = new Vector2(0f, 26f * t / fadeTime);
+                yield return null;
+            }
+            if (serial == guideSerial) HideGuide();
         }
 
         public void HideGuide()
         {
             guideActive = false;
+            guideCompleting = false;
             if (guideBox != null) guideBox.SetActive(false);
         }
 

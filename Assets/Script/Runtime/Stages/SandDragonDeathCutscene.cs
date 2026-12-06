@@ -71,6 +71,7 @@ namespace Aethoria.Stages
             if (walkAnimator != null) walkAnimator.enabled = false;
             var cameraFollow = Camera.main != null ? Camera.main.GetComponent<CameraFollow>() : null;
             if (cameraFollow != null) cameraFollow.Shake(dieFrames.Length * DieFrameInterval, 0.12f);
+            Aethoria.Bootstrap.SfxPlayer.TryPlay(Aethoria.Bootstrap.SfxPlayer.SandDragonDefeat);
             foreach (var frame in dieFrames)
             {
                 spriteRenderer.sprite = frame;

@@ -2,6 +2,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using Aethoria.Bootstrap;
 using Aethoria.Characters;
+using Aethoria.Quests;
 using Aethoria.UI;
 
 namespace Aethoria.Stages
@@ -13,7 +14,11 @@ namespace Aethoria.Stages
     [RequireComponent(typeof(SpriteRenderer))]
     public class IsisNpc : MonoBehaviour
     {
-        private enum TalkState { None, FirstMeeting, Offer }
+        private enum TalkState { None, FirstMeeting, Offer, Quest }
+        // 메인 퀘스트 "이시스의 연습장"(찾아가 말 걸기). 차례면 머리 위에 "!"가 뜨고, 말을 걸면
+        // (첫 만남 대사가 남아 있으면 그것부터) 퀘스트 장면 → 연습장/기술 선택지로 이어진다.
+        private NpcQuestTalk questTalk;
+        private const float QuestMarkerHeight = 2.9f;
 
         // 새 게임에서 처음 말을 걸면 연습장 입장 질문 전에 나오는 스토리 대사(이시스 ↔ 네크로시아). [Z]로 넘기고, 다 보면
         // 곧바로 입장 질문으로 이어진다. 도중에 멀어지면 끊기고, 다음에 말을 걸면 처음부터 다시 나온다.
@@ -80,8 +85,14 @@ namespace Aethoria.Stages
         private bool inRange;
         private TalkState state;
 
-        public void Initialize(Transform playerTransform, NpcDialogueUI dialogue, InventoryUI inventory, SkillLearnUI skillLearn)
+        public void Initialize(Transform playerTransform, NpcDialogueUI dialogue, InventoryUI inventory, SkillLearnUI skillLearn, QuestManager quests = null)
         {
+            if (quests != null)
+            {
+                questTalk = new NpcQuestTalk(QuestData.Isis, quests, dialogue,
+                    text => dialogueUI?.Show(TalkFrame, text, TalkTextLeft, textTop: TalkTextTop, textBottom: TalkTextBottom));
+                questTalk.CreateMarker(transform, QuestMarkerHeight);
+            }
             player = playerTransform;
             playerMovement = playerTransform != null ? playerTransform.GetComponent<CharacterMovement2D>() : null;
             playerCharacter = playerTransform != null ? playerTransform.GetComponent<Character>() : null;
@@ -134,6 +145,8 @@ namespace Aethoria.Stages
             go.GetComponent<MeshRenderer>().sortingOrder = 50;
             go.SetActive(false);
         }
+
+        private void OnDestroy() => questTalk?.Dispose();
 
         private void OnDisable()
         {
@@ -207,7 +220,7 @@ namespace Aethoria.Stages
                         }
                         else
                         {
-                            EnterOffer();
+                            EnterQuestOrOffer();
                         }
                     }
                     break;
@@ -226,9 +239,13 @@ namespace Aethoria.Stages
                             var done = onFirstMeetingDone;
                             onFirstMeetingDone = null;
                             done?.Invoke();
-                            EnterOffer();
+                            EnterQuestOrOffer();
                         }
                     }
+                    break;
+
+                case TalkState.Quest:
+                    if (zPressed) questTalk.Advance();
                     break;
 
                 case TalkState.Offer:
@@ -255,6 +272,17 @@ namespace Aethoria.Stages
             }
         }
 
+        private void EnterQuestOrOffer()
+        {
+            if (questTalk != null && questTalk.HasBusiness)
+            {
+                state = TalkState.Quest;
+                questTalk.Begin(EnterOffer); // 퀘스트 장면이 끝나면 연습장/기술 선택지로 이어진다
+                return;
+            }
+            EnterOffer();
+        }
+
         private void EnterOffer()
         {
             state = TalkState.Offer;
@@ -271,6 +299,7 @@ namespace Aethoria.Stages
 
         private void EndTalk()
         {
+            questTalk?.Cancel();
             state = TalkState.None;
             dialogueUI?.Hide();
             if (playerMovement != null) playerMovement.SetInputLocked(false);

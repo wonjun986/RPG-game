@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
+using Aethoria.Save;
 using UnityEngine.UI;
 using Aethoria.Characters;
 
@@ -131,7 +132,7 @@ namespace Aethoria.UI
 
             if (IsOpen)
             {
-                if (keyboard.cKey.wasPressedThisFrame || keyboard.escapeKey.wasPressedThisFrame || keyboard.xKey.wasPressedThisFrame)
+                if (KeyBindings.Pressed(GameAction.Status) || keyboard.escapeKey.wasPressedThisFrame || keyboard.xKey.wasPressedThisFrame)
                 {
                     Hide();
                 }
@@ -142,7 +143,7 @@ namespace Aethoria.UI
             if (player == null || player.IsDead) return;
             if (playerMovement != null && playerMovement.IsInputLocked) return;
 
-            if (keyboard.cKey.wasPressedThisFrame)
+            if (KeyBindings.Pressed(GameAction.Status))
             {
                 Show();
             }

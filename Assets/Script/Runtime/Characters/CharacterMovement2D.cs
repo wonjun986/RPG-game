@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using Aethoria.Save;
 using Aethoria.Bootstrap;
 
 namespace Aethoria.Characters
@@ -108,10 +109,7 @@ namespace Aethoria.Characters
         {
             var keyboard = Keyboard.current;
             if (keyboard == null) return 0f;
-            float input = 0f;
-            if (keyboard.leftArrowKey.isPressed) input -= 1f;
-            if (keyboard.rightArrowKey.isPressed) input += 1f;
-            return input;
+            return KeyBindings.Horizontal();
         }
 
         private void Update()
@@ -332,9 +330,7 @@ namespace Aethoria.Characters
                 return;
             }
 
-            float input = 0f;
-            if (keyboard.leftArrowKey.isPressed) input -= 1f;
-            if (keyboard.rightArrowKey.isPressed) input += 1f;
+            float input = KeyBindings.Horizontal();
             horizontalInput = input;
 
             if (Mathf.Abs(input) > 0.01f)
@@ -342,13 +338,13 @@ namespace Aethoria.Characters
                 FacingDirection = input > 0f ? Vector2.right : Vector2.left;
             }
 
-            if (keyboard.upArrowKey.wasPressedThisFrame)
+            if (KeyBindings.Pressed(GameAction.Jump))
             {
                 jumpRequested = true;
                 jumpPressedTime = Time.time;
             }
 
-            if (keyboard.downArrowKey.wasPressedThisFrame)
+            if (KeyBindings.Pressed(GameAction.Down))
             {
                 dropRequested = true;
             }

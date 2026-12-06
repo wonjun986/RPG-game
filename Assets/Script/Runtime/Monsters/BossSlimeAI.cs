@@ -57,6 +57,7 @@ namespace Aethoria.Monsters
 
             target = Object.FindFirstObjectByType<Character>();
             cannonTimer = cannonCooldown * 0.5f; // 마주치자마자 바로 쏘지 않도록 조금 늦춘다
+            if (monster != null) monster.OnDied += _ => SfxPlayer.TryPlay(SfxPlayer.SlimeDefeat);
         }
 
         private void Update()

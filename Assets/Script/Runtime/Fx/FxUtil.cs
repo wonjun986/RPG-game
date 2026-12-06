@@ -229,7 +229,10 @@ namespace Aethoria.Fx
             go.transform.position = position;
             var sr = go.AddComponent<SpriteRenderer>();
             sr.sprite = sprite;
-            sr.sharedMaterial = SpriteMaterial;
+            // 텍스처마다 다른 재질을 쓴다. 한 재질(SpriteMaterial)을 여러 텍스처가 함께 쓰면, 그리는 순서가 붙어 있을 때
+            // 한 번에 묶여 그려지며 다른 그림의 텍스처가 입혀지는 일이 있었다(2026-12-05: 루나벨 결착에서 어둠 덮개의
+            // 흰 텍스처가 돌진 궤적·잔상에 입혀져 하얀 덩어리로 보였다).
+            sr.sharedMaterial = MaterialFor(sprite != null ? sprite.texture : null);
             sr.color = color;
             sr.sortingOrder = sortingOrder;
             return sr;

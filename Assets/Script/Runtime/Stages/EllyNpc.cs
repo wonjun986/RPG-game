@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 using Aethoria.Characters;
+using Aethoria.Quests;
 using Aethoria.UI;
 
 namespace Aethoria.Stages
@@ -61,7 +62,10 @@ namespace Aethoria.Stages
         private EnhanceUI enhanceUI;
         private TextMesh promptText;
 
-        private enum TalkState { None, Choice, Line }
+        private enum TalkState { None, Choice, Line, Quest }
+        // 메인 퀘스트 "엘리의 대장간"(찾아가 말 걸기). 차례면 머리 위에 "!"가 뜨고, 말을 걸면 퀘스트 장면 → 선택지로 이어진다.
+        private NpcQuestTalk questTalk;
+        private const float QuestMarkerHeight = 2.8f;
 
         private const string ChoiceLine = "뭘 도와줄까?   [1] 장비 강화   [2] 이야기하기   [Z] 닫기";
 
@@ -72,14 +76,21 @@ namespace Aethoria.Stages
 
         private bool talking => state != TalkState.None;
 
-        public void Initialize(Transform playerTransform, NpcDialogueUI dialogue, InventoryUI inventory, EnhanceUI enhance)
+        public void Initialize(Transform playerTransform, NpcDialogueUI dialogue, InventoryUI inventory, EnhanceUI enhance, QuestManager quests = null)
         {
             player = playerTransform;
             playerMovement = playerTransform != null ? playerTransform.GetComponent<CharacterMovement2D>() : null;
             dialogueUI = dialogue;
             inventoryUI = inventory;
             enhanceUI = enhance;
+            if (quests != null)
+            {
+                questTalk = new NpcQuestTalk(QuestData.Elly, quests, dialogue, text => dialogueUI?.Show(TalkFrame, text, TalkTextLeft, SpeakerName));
+                questTalk.CreateMarker(transform, QuestMarkerHeight);
+            }
         }
+
+        private void OnDestroy() => questTalk?.Dispose();
 
         private void Awake()
         {
@@ -192,14 +203,29 @@ namespace Aethoria.Stages
                     if (dialogueUI == null || !dialogueUI.IsBusy) talkTimer += Time.deltaTime; // 타이핑·남은 장을 다 볼 때까지는 저절로 닫지 않는다
                     if (zPressed || talkTimer >= talkDuration) EndTalk();
                     break;
+
+                case TalkState.Quest:
+                    if (zPressed) questTalk.Advance();
+                    break;
             }
         }
 
         private void BeginTalk()
         {
-            state = TalkState.Choice;
             if (promptText != null) promptText.gameObject.SetActive(false);
             if (playerMovement != null) playerMovement.SetInputLocked(true);
+            if (questTalk != null && questTalk.HasBusiness)
+            {
+                state = TalkState.Quest;
+                questTalk.Begin(ShowChoice); // 퀘스트 장면이 끝나면 그대로 선택지(강화)로 이어진다
+                return;
+            }
+            ShowChoice();
+        }
+
+        private void ShowChoice()
+        {
+            state = TalkState.Choice;
             dialogueUI?.Show(TalkFrame, VillageMood.WithChoice("elly", ChoiceLine), TalkTextLeft, SpeakerName);
         }
 
@@ -219,6 +245,7 @@ namespace Aethoria.Stages
 
         private void EndTalk()
         {
+            questTalk?.Cancel();
             state = TalkState.None;
             dialogueUI?.Hide();
             if (playerMovement != null) playerMovement.SetInputLocked(false);

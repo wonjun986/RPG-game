@@ -28,7 +28,7 @@ namespace Aethoria.Save
     {
         // 2: 메인 퀘스트에 고대의 황금룡(5번)과 아쿠아(7번)가 끼워 들어갔다. 1이면 불러올 때 퀘스트 번호를 옮긴다.
         // 3: 이야기 순서가 바뀌어 천상(이리아 찾기)이 바다(심해 정령·아쿠아)보다 앞으로 왔다.
-        public const int CurrentVersion = 3;
+        public const int CurrentVersion = 4;
         public int version = CurrentVersion;
         public int level = 1;
         public int exp;
@@ -225,7 +225,22 @@ namespace Aethoria.Save
                 data.questIndex = ShiftV2QuestIndex(data.questIndex);
                 if (data.mapUnlockSeen >= 0) data.mapUnlockSeen = ShiftV2QuestIndex(data.mapUnlockSeen);
             }
+            if (data.version < 4)
+            {
+                // 버전 4: 1 엘리 찾기, 3 이시스 찾기가 끼워 들어갔다. 진행 중이던 퀘스트를 그대로 이어 가도록 옮긴다
+                // (이미 지나온 자리의 새 퀘스트는 건너뛴다 — 엘리·이시스는 퀘스트 없이도 그대로 이용할 수 있다).
+                data.questIndex = ShiftV3QuestIndex(data.questIndex);
+                if (data.mapUnlockSeen >= 0) data.mapUnlockSeen = ShiftV3QuestIndex(data.mapUnlockSeen);
+            }
             data.version = SaveData.CurrentVersion;
+        }
+
+        //  0(슬라임) → 0,  1(슬라임킹) → 2,  2 이상 → +2
+        private static int ShiftV3QuestIndex(int index)
+        {
+            if (index <= 0) return index;
+            if (index == 1) return 2;
+            return index + 2;
         }
 
         //  6(심해 정령 차례, 이리아 아직) → 6(이리아부터 만나고 바다로)

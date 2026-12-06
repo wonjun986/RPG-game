@@ -328,7 +328,7 @@ namespace Aethoria.Fx
             var sr = go.AddComponent<SpriteRenderer>();
             sr.sprite = visualRenderer.sprite;
             sr.flipX = visualRenderer.flipX;
-            sr.sharedMaterial = FxUtil.SpriteMaterial;
+            sr.sharedMaterial = Aethoria.Fx.FxUtil.MaterialFor(sr.sprite != null ? sr.sprite.texture : null);
             sr.sortingLayerID = visualRenderer.sortingLayerID;
             sr.sortingOrder = visualRenderer.sortingOrder - 1;
             sr.color = GhostColor;

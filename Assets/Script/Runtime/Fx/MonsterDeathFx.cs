@@ -174,7 +174,7 @@ namespace Aethoria.Fx
 
             var fx = Aethoria.Characters.FlipbookSpriteEffect.Create("MonsterDeathBurst", BurstPath, center, BurstFrameTime, loop: false, sortingOrder);
             var sr = fx.GetComponent<SpriteRenderer>();
-            sr.sharedMaterial = FxUtil.SpriteMaterial; // 2D 조명과 상관없이 같은 밝기로
+            sr.sharedMaterial = Aethoria.Fx.FxUtil.MaterialFor(sr.sprite != null ? sr.sprite.texture : null); // 2D 조명과 상관없이 같은 밝기로
             sr.sortingLayerID = sortingLayerID;
 
             float artHeight = 0f;

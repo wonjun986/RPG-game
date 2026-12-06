@@ -9,7 +9,7 @@ namespace Aethoria.UI
 {
     // 설정 창(타이틀 SETTINGS, 필드 Esc 메뉴의 [설정]). 그림은 UI/Menus/Settings(원본 Sprite/UI/HUD) — 창 그림에 "설정" 제목,
     // 닫기 X, 탭 이름(화면/사운드/게임/조작)이 그려져 있고, 항목 줄·슬라이더·스위치·버튼은 코드로 얹는다. 바꾸는 즉시 적용·저장된다(GameSettings).
-    //  화면: 화면 모드, 해상도, 프레임, 화면 효과 / 사운드: 전체·배경음·효과음 볼륨 / 게임: 화면 흔들림, 데미지 숫자, 대사 속도 / 조작: 키 안내.
+    //  화면: 화면 모드, 해상도, 프레임, 화면 효과 / 사운드: 전체·배경음·효과음 볼륨 / 게임: 화면 흔들림, 데미지 숫자, 대사 속도 / 조작: 키 배정(KeyBindings).
     // 조작: Q/E 탭, ↑↓(W/S) 줄, ←→(A/D) 값, Z/Enter 누르기(스위치 뒤집기·버튼), Esc/X 닫기.
     // 마우스: 탭·◀▶·스위치를 누르고, 슬라이더는 누르거나 끌어서 바꾸고, 줄 위에 올리면 그 줄이 골라진다.
     // 여닫기는 장비창과 같은 연출(PanelTransition)이고, 탭을 바꾸면 줄이 차례로 밀려 들어온다.
@@ -105,6 +105,7 @@ namespace Aethoria.UI
         public void Close()
         {
             if (!IsOpen) return;
+            listeningAction = null;
             closedFrame = Time.frameCount;
             if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
             transition.PlayClose();
@@ -187,35 +188,109 @@ namespace Aethoria.UI
                 d => GameSettings.SetDialogueSpeed(Step(GameSettings.DialogueSpeed, d, GameSettings.DialogueSpeedNames.Length)));
         }
 
-        // 조작 탭: 키와 동작을 두 줄씩 나란히 보여 준다(보기만).
-        private static readonly (string key, string action)[] Controls =
-        {
-            ("← →", "이동"), ("↑", "점프 (공중에서 한 번 더)"), ("↓", "발판 아래로 내려가기"), ("Z", "공격 · 대화 · 확인"),
-            ("Shift", "대시"), ("Q W E A S D R", "스킬"), ("F", "포션 마시기"), ("I", "장비창"),
-            ("C", "스탯창"), ("M", "던전 지도 크게 보기"), ("Esc", "메뉴 · 닫기"), ("X", "취소 · 닫기"),
-        };
+        // 조작 탭: 두 칸(왼쪽·오른쪽)에 열 줄씩. 맨 위 두 줄은 묶음(방향키 기본 / WASD 이동), 그 아래는 동작마다 키 한 줄.
+        // 줄을 고르고 Z/Enter(또는 클릭)를 누른 뒤 원하는 키를 누르면 바뀐다(Esc는 취소). 다른 동작이 쓰던 키면 서로 맞바꾼다.
+        // 메뉴 안 조작(방향키·Z/Enter·X/Esc)은 그대로라 키를 잘못 배정해도 언제든 되돌릴 수 있다.
+        private const int ControlRowsPerColumn = 10;
+        private GameAction? listeningAction;
+        private int listenStartFrame = -1;
 
         private void BuildControlsPage()
         {
             var page = NewPage(3);
-            tabRows[3] = new List<Row>();
-            float lineHeight = (ContentBox.height - 20f) / Controls.Length;
-            for (int i = 0; i < Controls.Length; i++)
+            float columnGap = 20f;
+            float columnWidth = (ContentBox.width - columnGap) / 2f;
+            float lineHeight = (ContentBox.height - 10f) / ControlRowsPerColumn;
+
+            Rect Cell(int index)
             {
-                float top = ContentBox.yMin + 10f + i * lineHeight;
-                var line = Box(page, "Control_" + i, Rect.MinMaxRect(ContentBox.xMin, top, ContentBox.xMax, top + lineHeight - 8f));
-                var plate = line.gameObject.AddComponent<Image>();
-                plate.sprite = SlicedRow();
-                plate.type = Image.Type.Sliced;
-                plate.pixelsPerUnitMultiplier = 4f;
-                plate.color = new Color(1f, 1f, 1f, 0.55f);
-                var key = MakeText(line, "Key", Controls[i].key, 17, TextAnchor.MiddleCenter, new Color(1f, 0.85f, 0.45f), FontStyle.Bold);
-                Place(key.rectTransform, 0.04f, 0.38f, 0f, 1f);
-                var action = MakeText(line, "Action", Controls[i].action, 17, TextAnchor.MiddleLeft, LabelColor, FontStyle.Normal);
-                Place(action.rectTransform, 0.42f, 0.97f, 0f, 1f);
-                var group = line.gameObject.AddComponent<CanvasGroup>();
-                tabRows[3].Add(new Row { kind = Kind.Button, root = line, group = group, label = action, plate = plate });
+                int column = index / ControlRowsPerColumn, line = index % ControlRowsPerColumn;
+                float left = ContentBox.xMin + column * (columnWidth + columnGap);
+                float top = ContentBox.yMin + 5f + line * lineHeight;
+                return Rect.MinMaxRect(left, top, left + columnWidth, top + lineHeight - 10f);
             }
+
+            int cell = 0;
+            AddControlRow(page, Cell(cell++), "방향키 기본", () => IsArrowPreset() ? "사용 중" : "적용", null,
+                () => { KeyBindings.ResetToDefaults(); UiSfx.Move(); });
+            AddControlRow(page, Cell(cell++), "WASD 이동", () => KeyBindings.MatchesWasdPreset() ? "사용 중" : "적용", null,
+                () => { KeyBindings.ApplyWasdPreset(); UiSfx.Move(); });
+            foreach (var action in KeyBindings.All)
+            {
+                var a = action;
+                AddControlRow(page, Cell(cell++), KeyBindings.ActionName(a),
+                    () => listeningAction == a ? "키를 누르세요" : KeyBindings.Label(a), a, () => BeginListening(a));
+            }
+            // 남는 칸에 메뉴 조작 안내(고를 수 없음).
+            if (cell < ControlRowsPerColumn * 2)
+            {
+                var info = Box(page, "MenuKeysInfo", Cell(cell));
+                var text = MakeText(info, "Info", "메뉴: 방향키 · Z/Enter 확인 · X/Esc 닫기", 13, TextAnchor.MiddleCenter,
+                    new Color(0.7f, 0.64f, 0.8f), FontStyle.Normal);
+                text.horizontalOverflow = HorizontalWrapMode.Wrap;
+            }
+        }
+
+        private static bool IsArrowPreset()
+        {
+            foreach (var action in KeyBindings.All) if (!KeyBindings.IsDefault(action)) return false;
+            return true;
+        }
+
+        private void AddControlRow(RectTransform page, Rect box, string label, System.Func<string> describe, GameAction? action, System.Action press)
+        {
+            var glowRect = Box(page, label + "Glow", Rect.MinMaxRect(box.xMin - 18f, box.yMin - 16f, box.xMax + 18f, box.yMax + 16f));
+            var glow = glowRect.gameObject.AddComponent<Image>();
+            glow.sprite = softGlow;
+            glow.color = SelectedGlowColor;
+            glow.raycastTarget = false;
+
+            var rect = Box(page, label, box);
+            var plate = rect.gameObject.AddComponent<Image>();
+            plate.sprite = SlicedRow();
+            plate.type = Image.Type.Sliced;
+            plate.pixelsPerUnitMultiplier = 4f;
+            var text = MakeText(rect, "Label", label, 14, TextAnchor.MiddleLeft, LabelColor, FontStyle.Bold);
+            Place(text.rectTransform, 0.13f, 0.66f, 0f, 1f);
+            var value = MakeText(rect, "Key", "", 15, TextAnchor.MiddleCenter, action.HasValue ? new Color(1f, 0.85f, 0.45f) : ValueColor, FontStyle.Bold);
+            Place(value.rectTransform, 0.66f, 0.97f, 0f, 1f);
+
+            var group = rect.gameObject.AddComponent<CanvasGroup>();
+            glowRect.SetParent(rect, true);
+            glowRect.SetAsFirstSibling();
+            var row = new Row { kind = Kind.Choice, root = rect, plate = plate, glow = glow, label = text, value = value, group = group,
+                describe = describe, press = press };
+            var pointer = rect.gameObject.AddComponent<Pointer>();
+            pointer.enter = () => { if (listeningAction == null) SelectRow(row); };
+            pointer.down = () => { if (listeningAction != null) return; SelectRow(row); press(); Refresh(); };
+            tabRows[3].Add(row);
+        }
+
+        private void BeginListening(GameAction action)
+        {
+            listeningAction = action;
+            listenStartFrame = Time.frameCount;
+            UiSfx.Open();
+            Refresh();
+        }
+
+        // 키 배정 대기 중: Esc는 취소, 배정할 수 없는 키(Enter 등)는 무시하고 기다린다.
+        private void UpdateListening(Keyboard keyboard)
+        {
+            if (Time.frameCount == listenStartFrame) return;
+            if (keyboard.escapeKey.wasPressedThisFrame)
+            {
+                listeningAction = null;
+                UiSfx.Close();
+                Refresh();
+                return;
+            }
+            var key = KeyBindings.PressedKeyThisFrame();
+            if (key == Key.None || KeyBindings.IsReserved(key)) return;
+            KeyBindings.Rebind(listeningAction.Value, key);
+            listeningAction = null;
+            UiSfx.Move();
+            Refresh();
         }
 
         private void BuildBottomButtons()
@@ -224,7 +299,13 @@ namespace Aethoria.UI
             float centerY = (BottomBox.yMin + BottomBox.yMax) / 2f;
             float height = 82f;
             float width = buttonSprite != null ? height * buttonSprite.rect.width / buttonSprite.rect.height : 360f;
-            AddBottomButton("기본값으로", 0.3f, centerY, width, height, buttonSprite, () => { GameSettings.ResetToDefaults(); Refresh(); });
+            // 조작 탭에서는 키 배정만, 다른 탭에서는 나머지 설정만 기본값으로 되돌린다.
+            AddBottomButton("기본값으로", 0.3f, centerY, width, height, buttonSprite, () =>
+            {
+                if (currentTab == 3) KeyBindings.ResetToDefaults();
+                else GameSettings.ResetToDefaults();
+                Refresh();
+            });
             AddBottomButton("닫기", 0.7f, centerY, width, height, buttonSprite, Close);
         }
 
@@ -387,9 +468,9 @@ namespace Aethoria.UI
             var box = Rect.MinMaxRect(TabX[tab].x + 4f, TabY.x + 4f, TabX[tab].y - 4f, TabY.y - 4f);
             SetBox(tabHighlight, box);
 
-            // 조작 탭은 보기만 하는 줄이라 고를 수 있는 건 아래 버튼뿐이다.
+            listeningAction = null;
             active.Clear();
-            if (tab != 3) active.AddRange(tabRows[tab]);
+            active.AddRange(tabRows[tab]);
             active.AddRange(bottomRows);
             selected = 0;
             pageAnimStart = Time.unscaledTime;
@@ -475,7 +556,18 @@ namespace Aethoria.UI
             var keyboard = Keyboard.current;
             if (keyboard == null) return;
 
+            if (listeningAction != null) { UpdateListening(keyboard); return; }
             if (keyboard.escapeKey.wasPressedThisFrame || keyboard.xKey.wasPressedThisFrame) { Close(); return; }
+            // 조작 탭의 키 줄은 두 칸으로 놓여 있어서 ←→로 옆 칸으로 옮겨 간다.
+            if (currentTab == 3 && selected < tabRows[3].Count
+                && (keyboard.leftArrowKey.wasPressedThisFrame || keyboard.rightArrowKey.wasPressedThisFrame
+                    || keyboard.aKey.wasPressedThisFrame || keyboard.dKey.wasPressedThisFrame))
+            {
+                int column = selected / ControlRowsPerColumn;
+                int target = column == 0 ? selected + ControlRowsPerColumn : selected - ControlRowsPerColumn;
+                if (target >= 0 && target < tabRows[3].Count) { UiSfx.Move(); selected = target; Refresh(); }
+                return;
+            }
             if (keyboard.qKey.wasPressedThisFrame) SelectTab((currentTab + 3) % 4);
             else if (keyboard.eKey.wasPressedThisFrame) SelectTab((currentTab + 1) % 4);
             else if (keyboard.upArrowKey.wasPressedThisFrame || keyboard.wKey.wasPressedThisFrame) MoveSelection(-1);
@@ -493,7 +585,7 @@ namespace Aethoria.UI
             float elapsed = Time.unscaledTime - pageAnimStart;
             for (int i = 0; i < rows.Count; i++)
             {
-                float t = Mathf.Clamp01((elapsed - i * 0.045f) / 0.22f);
+                float t = Mathf.Clamp01((elapsed - (currentTab == 3 ? i % ControlRowsPerColumn : i) * 0.045f) / 0.22f);
                 float k = 1f - (1f - t) * (1f - t) * (1f - t);
                 if (rows[i].group != null) rows[i].group.alpha = k;
                 rows[i].root.anchoredPosition = new Vector2(24f * (1f - k), 0f);

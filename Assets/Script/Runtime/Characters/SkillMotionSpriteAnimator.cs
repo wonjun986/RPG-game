@@ -195,7 +195,7 @@ namespace Aethoria.Characters
             sr.flipX = spriteRenderer.flipX;
             sr.sortingLayerID = spriteRenderer.sortingLayerID;
             sr.sortingOrder = spriteRenderer.sortingOrder - 1;
-            sr.sharedMaterial = Aethoria.Fx.FxUtil.SpriteMaterial;
+            sr.sharedMaterial = Aethoria.Fx.FxUtil.MaterialFor(sr.sprite != null ? sr.sprite.texture : null);
             sr.color = GhostColor;
             go.AddComponent<GhostFader>().Init(sr, GhostFade);
         }

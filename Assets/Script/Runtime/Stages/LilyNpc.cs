@@ -243,12 +243,12 @@ namespace Aethoria.Stages
                     if (keyboard.leftArrowKey.wasPressedThisFrame)
                     {
                         exchangeCursor = (exchangeCursor - 1 + AccessoryExchange.Offers.Length) % AccessoryExchange.Offers.Length;
-                        ShowExchange();
+                        ShowExchange(instant: true);
                     }
                     else if (keyboard.rightArrowKey.wasPressedThisFrame)
                     {
                         exchangeCursor = (exchangeCursor + 1) % AccessoryExchange.Offers.Length;
-                        ShowExchange();
+                        ShowExchange(instant: true);
                     }
                     else if (zPressed || keyboard.enterKey.wasPressedThisFrame)
                     {
@@ -300,7 +300,8 @@ namespace Aethoria.Stages
             ShowExchange();
         }
 
-        private void ShowExchange()
+        // 처음 열 때만 대사를 타이핑하고, [←][→]로 고를 때는 같은 대사를 다시 치지 않고 고른 장신구 줄만 바로 바꾼다.
+        private void ShowExchange(bool instant = false)
         {
             var inventory = PlayerInventory;
             var offer = AccessoryExchange.Offers[exchangeCursor];
@@ -309,8 +310,11 @@ namespace Aethoria.Stages
             string status = AccessoryExchange.Owns(inventory, offer) ? "<color=#9A90A8>이미 받음</color>"
                 : have >= offer.Cost ? $"<color=#9FE8A0>{fragmentName} {offer.Cost}개</color>"
                 : $"<color=#E89A9A>{fragmentName} {offer.Cost}개</color>";
-            ShowLily($"지역마다 상자에서 나오는 파편이 달라. 그 지역 파편을 모아 오면 내가 예쁘게 이어 붙여 줄게! (보유 {have}개)\n"
+            string intro = instant ? $"{fragmentName} 보유 {have}개"
+                : $"지역마다 상자에서 나오는 파편이 달라. 그 지역 파편을 모아 오면 내가 예쁘게 이어 붙여 줄게! (보유 {have}개)";
+            ShowLily(intro + "\n"
                 + $"◀  {offer.Item.itemName}  ·  {status}  ▶   [←][→] 고르기   [Z] 교환   [X] 그만두기");
+            if (instant) dialogueUI?.ShowWithoutTyping();
         }
 
         private void ConfirmExchange()

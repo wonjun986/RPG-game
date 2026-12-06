@@ -449,7 +449,7 @@ namespace Aethoria.Stages
         private void EyeGlint(Vector3 at, Color color)
         {
             var glint = FxUtil.MakeSprite("DuelEyeGlint", FxUtil.SparkleSprite, at, color, FxOrder + 3);
-            glint.sharedMaterial = FxUtil.SpriteMaterial;
+            glint.sharedMaterial = Aethoria.Fx.FxUtil.MaterialFor(glint.sprite != null ? glint.sprite.texture : null);
             duelObjects.Add(glint.gameObject);
             StartCoroutine(FadeSprite(glint, 0.9f, 0.35f));
             Burst(at, 5, SparkWhite, color, 0.5f, 1.5f, 0.25f, 0f);
@@ -474,7 +474,7 @@ namespace Aethoria.Stages
         {
             var mark = FxUtil.MakeSprite("DuelScorch", FxUtil.SoftCircleSprite, at + Vector3.up * 0.03f,
                 new Color(0.12f, 0.02f, 0.03f, 0.7f), DarkenOrder - 1);
-            mark.sharedMaterial = FxUtil.SpriteMaterial;
+            mark.sharedMaterial = Aethoria.Fx.FxUtil.MaterialFor(mark.sprite != null ? mark.sprite.texture : null);
             mark.transform.localScale = new Vector3(width, width * 0.22f, 1f);
             duelObjects.Add(mark.gameObject);
             StartCoroutine(FadeScorch(mark));
@@ -508,7 +508,7 @@ namespace Aethoria.Stages
             var fx = FlipbookSpriteEffect.Create("DuelAirSlash", path, at, 0.035f, loop: false, sortingOrder: FxOrder + 1);
             if (fx == null) return;
             var sr = fx.GetComponent<SpriteRenderer>();
-            if (sr != null) sr.sharedMaterial = FxUtil.SpriteMaterial;
+            if (sr != null) sr.sharedMaterial = Aethoria.Fx.FxUtil.MaterialFor(sr.sprite != null ? sr.sprite.texture : null);
             float w = sr != null && sr.sprite != null ? sr.sprite.bounds.size.x : 1f;
             float s = 2.0f / Mathf.Max(0.01f, w);
             fx.transform.localScale = new Vector3(s * side, s, 1f);

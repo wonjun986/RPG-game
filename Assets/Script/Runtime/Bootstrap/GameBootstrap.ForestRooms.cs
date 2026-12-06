@@ -436,7 +436,7 @@ namespace Aethoria.Bootstrap
             go.AddComponent<MonsterAI>();
             go.AddComponent<MonsterHealthBar>();
             go.AddComponent<EliteTint>().Initialize(sr);
-            RoomArt.Dot(go.transform, "RedAura", new Vector2(x, floorY + 0.9f), 2.6f, new Color(1f, 0.15f, 0.15f, 0.25f), -6);
+            EliteAura.Attach(go.transform, new Vector2(x, floorY), 1.9f);
 
             var parent = root;
             monster.OnDied += m =>

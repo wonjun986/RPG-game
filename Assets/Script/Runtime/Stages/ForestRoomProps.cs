@@ -1,8 +1,10 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using Aethoria.Save;
 using Aethoria.Characters;
 using Aethoria.Data;
+using Aethoria.Monsters;
 using Aethoria.UI;
 
 namespace Aethoria.Stages
@@ -119,7 +121,7 @@ namespace Aethoria.Stages
         public static bool PlayerStruck(Character player, Vector2 center, Vector2 halfReach)
         {
             var keyboard = Keyboard.current;
-            if (keyboard == null || player == null || player.IsDead || !keyboard.zKey.wasPressedThisFrame) return false;
+            if (keyboard == null || player == null || player.IsDead || !KeyBindings.InteractPressed(keyboard)) return false;
             var movement = player.GetComponent<CharacterMovement2D>();
             if (movement != null && movement.IsInputLocked) return false;
             if (ChoicePopup.ConsumesInput || Time.timeScale == 0f) return false;
@@ -558,6 +560,66 @@ namespace Aethoria.Stages
             if (target == null) return;
             float pulse = 0.85f + 0.15f * Mathf.Sin(Time.time * 3f);
             target.color = new Color(1f, 0.45f * pulse + 0.1f, 0.45f * pulse + 0.1f, target.color.a);
+        }
+    }
+
+    // 정예 몬스터 발밑에서 피어오르는 붉은 오라(Art/Effects/EliteAura 8장 반복). 몬스터의 자식으로 붙어 따라다니고,
+    // 몬스터가 죽어 사라지면 같이 사라진다. 그림이 없으면 예전처럼 반투명한 붉은 원을 깐다.
+    public class EliteAura : MonoBehaviour
+    {
+        private const string FramesPath = "Art/Effects/EliteAura";
+        private const float FrameTime = 0.085f;
+        private const int SortingOrder = -3; // 바닥 위, 몬스터(0) 뒤
+        private static Sprite[] cachedFrames;
+
+        private SpriteRenderer sr;
+        private Sprite[] frames;
+        private Monster owner;
+        private float timer;
+        private int index;
+
+        // feet: 몬스터 발 위치(월드), width: 오라 고리의 월드 너비.
+        public static void Attach(Transform monster, Vector2 feet, float width)
+        {
+            if (cachedFrames == null || cachedFrames.Length == 0 || cachedFrames[0] == null)
+            {
+                cachedFrames = Resources.LoadAll<Sprite>(FramesPath) ?? new Sprite[0];
+                System.Array.Sort(cachedFrames, (a, b) => string.CompareOrdinal(a.name, b.name));
+            }
+            if (cachedFrames.Length == 0)
+            {
+                RoomArt.Dot(monster, "RedAura", feet + Vector2.up * 0.9f, width * 1.1f, new Color(1f, 0.15f, 0.15f, 0.25f), -6);
+                return;
+            }
+            var go = new GameObject("EliteAura");
+            go.transform.SetParent(monster, false);
+            go.transform.position = new Vector3(feet.x, feet.y, monster.position.z);
+            var aura = go.AddComponent<EliteAura>();
+            aura.frames = cachedFrames;
+            aura.owner = monster.GetComponent<Monster>();
+            aura.sr = go.AddComponent<SpriteRenderer>();
+            aura.sr.sortingOrder = SortingOrder;
+            aura.sr.sharedMaterial = Aethoria.Fx.FxUtil.MaterialFor(aura.sr.sprite != null ? aura.sr.sprite.texture : null);
+            aura.sr.sprite = cachedFrames[0];
+            aura.sr.color = new Color(1f, 1f, 1f, 0.9f);
+            // 부모(몬스터) 크기와 상관없이 월드 너비가 width가 되게
+            float spriteW = cachedFrames[0].bounds.size.x;
+            float parentScale = Mathf.Max(0.01f, Mathf.Abs(monster.lossyScale.x));
+            float s = width / (spriteW * parentScale);
+            go.transform.localScale = new Vector3(s, s * Mathf.Abs(monster.lossyScale.x) / Mathf.Max(0.01f, Mathf.Abs(monster.lossyScale.y)), 1f);
+            aura.index = Random.Range(0, cachedFrames.Length); // 여러 마리가 똑같이 일렁이지 않게
+        }
+
+        private void Update()
+        {
+            if (owner != null && owner.IsDead) { sr.color = new Color(1f, 1f, 1f, Mathf.MoveTowards(sr.color.a, 0f, Time.deltaTime * 3f)); }
+            timer += Time.deltaTime;
+            while (timer >= FrameTime)
+            {
+                timer -= FrameTime;
+                index = (index + 1) % frames.Length;
+                sr.sprite = frames[index];
+            }
         }
     }
 }

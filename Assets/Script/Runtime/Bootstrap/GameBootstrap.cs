@@ -85,6 +85,7 @@ namespace Aethoria.Bootstrap
         // 튜토리얼 숲: 새 게임을 시작하면 도입 스토리 뒤에 눈을 뜨는 어둠의 숲 맵. 이동/전투를 배우고(ForestTutorial)
         // 오른쪽 끝 포탈로 마을에 들어간다. 이어하기로는 다시 오지 않는다.
         private const int TutorialStage = -13;
+        public static bool InTutorialForest => currentStage == TutorialStage;
         // 푸른 바다: 폐허처럼 월드맵에서 바로 들어가는 3연속 필드(-14 → -15 → -16). 세 맵 모두 같은 바닷가 돌길
         // 배경을 쓰고, 해저 유적 발판 배치는 맵마다 다르다. 심해 정령이 들어올 때마다 무작위 위치에 나온다.
         private const int BlueSeaStage1 = -14;
@@ -129,6 +130,8 @@ namespace Aethoria.Bootstrap
         private static SaveScreenUI saveScreen;
         private static TutorialUI tutorialUI;
         private static StoryIntroUI storyIntroUI;
+        // 도입 스토리가 도는 동안은 숲 곡 대신 타이틀 곡(주제곡)을 이어 튼다(2026-12-06). 스토리가 끝나면 숲 곡이 서서히 올라온다.
+        private static bool storyIntroMusic;
         private static EndingCreditsUI endingCreditsUI;
         // 보스 기사 등장 연출을 이미 봤는지(세이브에 저장). 두 번째 만남부터는 등장 대사를 Esc로 건너뛸 수 있다.
         private static bool bossIntroSeen;
@@ -243,6 +246,8 @@ namespace Aethoria.Bootstrap
             if (save != null) questManager.GrantMissedItemRewards();
             // 새로 시작하는 캐릭터는 회복 포션 몇 개를 들고 시작한다(이어하기는 저장된 개수 그대로).
             if (save == null) inventory.AddItem(ItemDatabase.Potion, StarterPotionCount);
+            // 처음 해 보는 일마다 짧게 알려 주는 상황 안내(시작 아이템을 다 넣은 뒤에 붙여 그것으로는 뜨지 않게).
+            FieldTips.Attach(questManager.gameObject, player, tutorialUI, questManager, newGame: save == null);
 
             // 자동 저장: 퀘스트 상태가 바뀔 때, 레벨업할 때, 마을에 들어올 때(BuildVillage), 게임을 끌 때(AutoSaveOnQuit).
             questManager.OnChanged += SaveGame;
@@ -253,8 +258,22 @@ namespace Aethoria.Bootstrap
 
             // 새 게임은 도입 스토리를 본 뒤 튜토리얼 숲에서 눈을 뜬다(숲은 스토리 뒤에 미리 지어 둔다). 이어하기는 늘 마을 한가운데에서 시작한다.
             currentStage = save == null ? TutorialStage : VillageStage;
+            storyIntroMusic = save == null && Resources.Load<AudioClip>(TitleBgmPath) != null;
             BuildStage(enteringForward: true, VillageSpawn.Center);
-            if (save == null) storyIntroUI.Play();
+            if (save == null)
+            {
+                if (storyIntroMusic) BgmPlayer.Play(TitleBgmPath, TitleBgmLoopStart, restartIfPlaying: false);
+                storyIntroUI.Play(() =>
+                {
+                    if (!storyIntroMusic) return;
+                    storyIntroMusic = false;
+                    // 숲에서 눈을 뜨는 동안 숲 곡이 무음에서 천천히 올라온다.
+                    if (currentStage != TutorialStage) return;
+                    BgmPlayer.Play(TutorialForestBgmPath, 0f, fallbackPath: DarkForestBgmPath);
+                    BgmPlayer.FadeTo(0f, 0f);
+                    BgmPlayer.FadeTo(1f, 6f);
+                });
+            }
         }
 
         private static void RecordBestiaryKill(Monster monster)
@@ -376,6 +395,7 @@ namespace Aethoria.Bootstrap
             saveScreen = null;
             tutorialUI = null;
             storyIntroUI = null;
+            storyIntroMusic = false;
             endingCreditsUI = null;
             Time.timeScale = 1f;
         }
@@ -711,6 +731,7 @@ namespace Aethoria.Bootstrap
             else if (currentStage == SeaChaseStage) BgmPlayer.Play(AquaBossBgmPath, 0f, fallbackPath: SandDragonIntroCutscene.BossBgmPath);
             else if (currentStage == SeaArenaStage) BgmPlayer.Play(AquaBossBgmPath, 0f, restartIfPlaying: false, fallbackPath: SandDragonIntroCutscene.BossBgmPath);
             // 여러 맵으로 이어진 지역은 맵을 넘어가도 곡을 끊지 않는다(restartIfPlaying: false).
+            else if (currentStage == TutorialStage && storyIntroMusic) { }
             else if (currentStage == TutorialStage) BgmPlayer.Play(TutorialForestBgmPath, 0f, restartIfPlaying: false, fallbackPath: DarkForestBgmPath);
             else if (currentStage == 1 || currentStage == 2) BgmPlayer.Play(DarkForestBgmPath, 0f, restartIfPlaying: false);
             else if (currentStage <= PlainsStage1 && currentStage >= PlainsStage3) BgmPlayer.Play(PlainsBgmPath, 0f, restartIfPlaying: false);

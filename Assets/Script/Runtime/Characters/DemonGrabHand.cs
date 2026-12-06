@@ -51,7 +51,7 @@ namespace Aethoria.Characters
         {
             sr = gameObject.AddComponent<SpriteRenderer>();
             sr.sortingOrder = sortingOrder;
-            sr.sharedMaterial = Aethoria.Fx.FxUtil.SpriteMaterial; // 보랏빛 마력이라 조명과 상관없이 밝게
+            sr.sharedMaterial = Aethoria.Fx.FxUtil.MaterialFor(sr.sprite != null ? sr.sprite.texture : null); // 보랏빛 마력이라 조명과 상관없이 밝게
 
             frames = LoadSorted(Path);
             if (frames.Length == 0)

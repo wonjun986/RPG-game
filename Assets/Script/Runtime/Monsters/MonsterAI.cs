@@ -65,6 +65,98 @@ namespace Aethoria.Monsters
         private static readonly System.Collections.Generic.List<MonsterAI> All = new System.Collections.Generic.List<MonsterAI>();
         public bool IsAlerted => alerted;
 
+        // ---- 돌진 같은 따로 붙인 패턴(MonsterChargeAttack)이 잠깐 몸을 넘겨받을 때 ----
+        public bool ExternalControl { get; set; }
+        public bool IsBusy => isAttacking || Time.time < staggerUntil || Time.time < startleUntil;
+        public Character Target => target;
+        public bool LedgeAhead(float direction) => IsLedgeAhead(direction);
+
+        // ---- 맵 입구 안전지대(2026-12-06) ----
+        // 문·포탈로 맵에 들어온 자리 바로 앞에 몬스터가 서 있다가 들어오자마자 맞는 일이 많았다. 맵을 지을 때
+        // 들어온 자리를 받아 두고(SetEntryPoint), 그 프레임에 생긴 몬스터가 안전지대 안이면 바깥 땅으로 옮긴다.
+        // 서성일 때도 안전지대로는 걸어 들어오지 않고, 들어온 직후 잠깐은 알아채지 않는다(쫓아온 뒤에는 막지 않는다).
+        private const float EntrySafeX = 5.5f;
+        private const float EntrySafeY = 3f;
+        private const float EntryNoticeGrace = 1f;
+        private static Vector2 entryPoint;
+        private static int entryFrame = -100;
+        private bool entryAware;
+        private float noticeAllowedAt;
+
+        public static void SetEntryPoint(Vector2 point)
+        {
+            entryPoint = point;
+            entryFrame = Time.frameCount;
+        }
+
+        private bool InEntryZone(float x, float y) =>
+            entryAware && Mathf.Abs(x - entryPoint.x) < EntrySafeX && Mathf.Abs(y - entryPoint.y) < EntrySafeY;
+
+        private void Start()
+        {
+            if (Time.frameCount - entryFrame > 3 || monster.IsMinigameOpponent) return;
+            entryAware = true;
+            noticeAllowedAt = Time.time + EntryNoticeGrace;
+            Vector2 p = transform.position;
+            if (!InEntryZone(p.x, p.y)) return;
+            float away = Mathf.Sign(p.x - entryPoint.x);
+            if (away == 0f) away = 1f;
+            for (int step = 0; step < 14; step++)
+            {
+                float dist = EntrySafeX + 0.5f + step * 0.75f;
+                for (int side = 0; side < 2; side++)
+                {
+                    float x = entryPoint.x + (side == 0 ? away : -away) * dist;
+                    if (!TryFindGround(x, p.y, out float groundY)) continue;
+                    var spot = new Vector3(x, groundY + 0.02f, transform.position.z);
+                    transform.position = spot;
+                    body.position = spot;
+                    home = spot;
+                    wanderTargetX = x;
+                    return;
+                }
+            }
+        }
+
+        private static readonly RaycastHit2D[] GroundHits = new RaycastHit2D[8];
+        private static readonly Collider2D[] OverlapHits = new Collider2D[8];
+
+        // x 자리에서 지금 높이(y) 근처의 밟을 땅을 찾고, 몸이 들어갈 자리가 비어 있으면 true.
+        private bool TryFindGround(float x, float y, out float groundY)
+        {
+            groundY = y;
+            var box = GetComponent<BoxCollider2D>();
+            int count = Physics2D.RaycastNonAlloc(new Vector2(x, y + 1.5f), Vector2.down, GroundHits, 3f);
+            bool found = false;
+            float best = float.MaxValue;
+            for (int i = 0; i < count; i++)
+            {
+                var c = GroundHits[i].collider;
+                if (!IsSolid(c, box)) continue;
+                float gy = GroundHits[i].point.y;
+                if (Mathf.Abs(gy - y) > 1.2f || GroundHits[i].distance <= 0f) continue;
+                if (Mathf.Abs(gy - y) < best) { best = Mathf.Abs(gy - y); groundY = gy; found = true; }
+            }
+            if (!found) return false;
+            Vector2 size = box != null ? box.size : new Vector2(1f, 1f);
+            int overlaps = Physics2D.OverlapBoxNonAlloc(new Vector2(x, groundY + size.y * 0.5f + 0.08f), size * 0.9f, 0f, OverlapHits);
+            for (int i = 0; i < overlaps; i++)
+                if (IsSolid(OverlapHits[i], box)) return false;
+            return true;
+        }
+
+        private static bool IsSolid(Collider2D c, Collider2D self) =>
+            c != null && c != self && !c.isTrigger && c.GetComponent<Monster>() == null && c.GetComponent<Character>() == null;
+
+        // 서성이는 목적지가 안전지대 안이면 안전지대 끝으로 밀어낸다.
+        private float KeepOutOfEntry(float x)
+        {
+            if (!InEntryZone(x, transform.position.y)) return x;
+            float side = Mathf.Sign(transform.position.x - entryPoint.x);
+            if (side == 0f) side = 1f;
+            return entryPoint.x + side * EntrySafeX;
+        }
+
         // pos 근처(가로 range 안)에 네크로시아를 쫓는 몬스터가 있으면 true(방치 연출이 전투 중엔 켜지지 않게).
         public static bool AnyAlertedNear(Vector2 pos, float range)
         {
@@ -77,7 +169,16 @@ namespace Aethoria.Monsters
         }
 
         private void OnEnable() => All.Add(this);
-        private void OnDisable() => All.Remove(this);
+        // AI를 꺼 두면(대사·연출 중 SetAIs 등) 하던 공격과 걸음도 그 자리에서 멈춘다. 예전엔 속도가 남아 계속 미끄러져 오고,
+        // 휘두르던 공격 코루틴이 끝까지 돌아 대사 중에 맞았다.
+        private void OnDisable()
+        {
+            All.Remove(this);
+            StopAllCoroutines();
+            isAttacking = false;
+            if (attackAnimator != null) attackAnimator.Stop();
+            if (body != null) body.linearVelocity = new Vector2(0f, body.linearVelocity.y);
+        }
 
         private void Awake()
         {
@@ -191,6 +292,8 @@ namespace Aethoria.Monsters
                 return;
             }
 
+            if (ExternalControl) return;
+
             if (isAttacking)
             {
                 body.linearVelocity = new Vector2(0f, body.linearVelocity.y);
@@ -202,6 +305,7 @@ namespace Aethoria.Monsters
 
             if (!alerted)
             {
+                if (Time.time < noticeAllowedAt) { Wander(); return; }
                 if (Mathf.Abs(distance) <= NoticeRangeX && Mathf.Abs(height) <= NoticeRangeY) Alert(startle: true);
                 else if (allyAlertAt > 0f && Time.time >= allyAlertAt) Alert(startle: true, fromAlly: true);
                 else { Wander(); return; }
@@ -294,7 +398,7 @@ namespace Aethoria.Monsters
                 // 다음 목적지는 지금 자리에서 너무 가깝지 않은 곳으로(제자리에서 꿈틀대기만 하지 않게).
                 float next = home.x + Random.Range(-WanderRadius, WanderRadius);
                 if (Mathf.Abs(next - transform.position.x) < 1f) next = home.x + (transform.position.x > home.x ? -1f : 1f) * Random.Range(1.2f, WanderRadius);
-                wanderTargetX = next;
+                wanderTargetX = KeepOutOfEntry(next);
                 body.linearVelocity = new Vector2(0f, body.linearVelocity.y);
                 return;
             }

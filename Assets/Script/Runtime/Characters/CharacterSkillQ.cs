@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using Aethoria.Save;
 using Aethoria.Bootstrap;
 using Aethoria.Fx;
 using Aethoria.Monsters;
@@ -84,7 +85,7 @@ namespace Aethoria.Characters
             if (movement.IsInputLocked) return;
 
             var keyboard = Keyboard.current;
-            if (keyboard != null && keyboard.qKey.wasPressedThisFrame)
+            if (keyboard != null && KeyBindings.Pressed(GameAction.SkillQ))
             {
                 TryUseSkill();
             }

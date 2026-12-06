@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Text;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using Aethoria.Save;
 using UnityEngine.UI;
 
 namespace Aethoria.UI
@@ -148,6 +149,7 @@ namespace Aethoria.UI
         private int pageVisibleChars;
 
         // 타이핑 중이거나 아직 남은 장이 있다(시간이 지나면 저절로 닫히는 대사는 이 동안 기다려 줘야 한다).
+        public static bool AnyOpen => instance != null && instance.box != null && instance.box.activeSelf;
         public bool IsBusy => box != null && box.activeSelf && (typing || pageIndex < pages.Count - 1);
 
         // 대사를 넘기는 입력(Z, allowEnter면 Enter도). 대화창이 그 입력을 타이핑 마저 보여 주기/다음 장 넘기기에 썼으면
@@ -155,7 +157,7 @@ namespace Aethoria.UI
         public static bool AdvancePressed(Keyboard keyboard, bool allowEnter = false)
         {
             if (keyboard == null) return false;
-            bool pressed = keyboard.zKey.wasPressedThisFrame
+            bool pressed = KeyBindings.InteractPressed(keyboard)
                 || (allowEnter && (keyboard.enterKey.wasPressedThisFrame || keyboard.numpadEnterKey.wasPressedThisFrame));
             if (!pressed) return false;
             if (consumedFrame == Time.frameCount) return false;
@@ -406,6 +408,12 @@ namespace Aethoria.UI
             lastBlipChar = 0;
             typing = pageVisibleChars > 0;
             dialogueText.text = typing ? RevealPrefix(pages[index], 0) : pages[index];
+        }
+
+        // 지금 장의 타이핑을 건너뛰고 다 보여 준다(고르기 창처럼 같은 틀에서 글자만 바뀌는 경우).
+        public void ShowWithoutTyping()
+        {
+            if (typing && pages != null && pageIndex >= 0 && pageIndex < pages.Count) FinishTyping();
         }
 
         private void FinishTyping()

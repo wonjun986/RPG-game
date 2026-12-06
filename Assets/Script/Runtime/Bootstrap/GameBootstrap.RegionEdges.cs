@@ -212,16 +212,15 @@ namespace Aethoria.Bootstrap
             foreach (var e in exits)
             {
                 if (e.Side != ExitSide.Bottom || (e.Open != null && !e.Open())) continue;
+                // 어두운 구덩이(절벽 조각 뒤에 깔린다). 구덩이 그림(평야)은 가장자리가 투명하게 흐려져서 그 틈으로 뒷 배경이
+                // 비쳐 보였으므로, 그림이 있어도 검은 바탕을 먼저 깔고 그 위에 그림을 얹는다.
+                Aethoria.Stages.RoomArt.Rect(parent, "Edge_Pit", new Vector2(e.Pos, c.FloorY - 2.9f),
+                    new Vector2(Mathf.Max(FloorGapHalf * 2f + 0.6f, pit != null ? pit.bounds.size.x * 0.85f : 0f), 6f),
+                    new Color(0.03f, 0.025f, 0.04f), EdgeLightOrder - 1);
                 if (pit != null)
                 {
                     Vector2 p = pit.bounds.size;
                     RegionPiece(parent, pit, e.Pos - p.x / 2f, c.FloorY + 0.1f - p.y, false, EdgeLightOrder, 1f, 1f, tint);
-                }
-                else
-                {
-                    // 구덩이 그림이 없는 지역: 어두운 구덩이(절벽 조각 뒤에 깔린다)
-                    Aethoria.Stages.RoomArt.Rect(parent, "Edge_Pit", new Vector2(e.Pos, c.FloorY - 2.9f), new Vector2(FloorGapHalf * 2f + 0.6f, 6f),
-                        new Color(0.03f, 0.025f, 0.04f), EdgeLightOrder);
                 }
                 if (cliffL != null)
                     RegionPiece(parent, cliffL, e.Pos - FloorGapHalf - m.CliffLLipPx / EdgePx,

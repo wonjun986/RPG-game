@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using Aethoria.Save;
 using Aethoria.Bootstrap;
 using Aethoria.Fx;
 using Aethoria.Monsters;
@@ -208,7 +209,7 @@ namespace Aethoria.Characters
             if (cooldownRemaining > 0f) cooldownRemaining = Mathf.Max(0f, cooldownRemaining - Time.deltaTime);
             if (movement.IsInputLocked) return;
             var keyboard = Keyboard.current;
-            if (keyboard != null && keyboard.rKey.wasPressedThisFrame) TryUseSkill();
+            if (keyboard != null && KeyBindings.Pressed(GameAction.SkillR)) TryUseSkill();
         }
 
         private void TryUseSkill()

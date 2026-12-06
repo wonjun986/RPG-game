@@ -26,6 +26,12 @@ namespace Aethoria.Monsters
         [SerializeField] private float detectRange = 11f; // 이 거리 밖이면 제자리에서 꿈틀거리기만 한다
         [SerializeField] private float keepDistance = 3.0f;
         [SerializeField] private float gravityScale = 4f;
+        [SerializeField] private float moveAcceleration = 3f;   // 초당 이만큼씩 속도를 붙이고 늦춘다(0 → 최고 속도 0.5초)
+        [SerializeField] private float keepDistanceSlack = 0.8f; // 멈춘 뒤 이만큼 더 벌어져야 다시 다가온다
+        [SerializeField] private float turnDeadZone = 0.8f;      // 플레이어가 몸 가운데에서 이만큼 넘어가야 돌아선다
+        [SerializeField] private float turnDelay = 0.3f;         // 그 상태로 이만큼 머물러야 돌아선다
+        private float turnTimer;
+        private bool holdingDistance;
 
         [Header("대지 강타")]
         [SerializeField] private float slamRange = 4.2f;    // 이 거리 안이면 내려찍는다
@@ -112,6 +118,15 @@ namespace Aethoria.Monsters
         private float slamTimer;
         private float beamTimer;
         private GameObject beamObject;
+        // 브레스의 소용돌이·섬광·착탄 폭발(SandDragonBeamFx). 브레스가 끝나거나 끊기면 함께 지운다(그을음은 혼자 식어 사라진다).
+        private readonly System.Collections.Generic.List<GameObject> beamFxObjects = new();
+        private const float ScorchSpacing = 0.9f;
+
+        private void ClearBeamFx()
+        {
+            foreach (var fx in beamFxObjects) if (fx != null) Destroy(fx);
+            beamFxObjects.Clear();
+        }
         private readonly System.Collections.Generic.List<GameObject> tailObjects = new System.Collections.Generic.List<GameObject>();
         private float tailStrikeTimer;
         public const string TailBurstPath = "Art/Effects/SandTailBurst";
@@ -267,6 +282,7 @@ namespace Aethoria.Monsters
             if (Mathf.Abs(x - playerX) < stormPlayerClearance) return;
 
             float direction = Random.value < 0.5f ? -1f : 1f;
+            SfxPlayer.TryPlay(SfxPlayer.SandWhirlwind, 0.45f); // 짧은 주기로 계속 솟으니 작게
             var whirl = SandWhirlwind.Spawn(new Vector2(x, GroundY()), direction, monster.Attack, stormDamageMultiplier, stormSpeed,
                 stormLifetime, stormHitInterval, stormHitWidth, stormHeight, stormHeight, hitReaction: false);
             stormWhirls.RemoveAll(w => w == null);
@@ -297,6 +313,7 @@ namespace Aethoria.Monsters
         private void OnDestroy()
         {
             if (beamObject != null) Destroy(beamObject);
+            ClearBeamFx();
             foreach (var tail in tailObjects) if (tail != null) Destroy(tail);
             ClearSandStorm();
         }
@@ -317,8 +334,27 @@ namespace Aethoria.Monsters
                 return;
             }
 
-            // 원화가 오른쪽을 보고 있어서, 플레이어가 왼쪽에 있으면 뒤집는다.
-            spriteRenderer.flipX = dx < 0f;
+            // 원화가 오른쪽을 보고 있어서, 플레이어가 왼쪽에 있으면 뒤집는다. 덩치가 커서 플레이어가 머리 위를 넘나들 때마다
+            // 바로 뒤집으면 몸이 번쩍번쩍 좌우로 튀어 보여서, 몸 가운데에서 조금 넘어간 채로 잠깐 머물러야 돌아선다.
+            // 돌아서는 동안에는 공격하지 않는다(등 뒤로 내려찍지 않게).
+            float wantFacing = dx < 0f ? -1f : 1f;
+            float facingNow = spriteRenderer.flipX ? -1f : 1f;
+            if (wantFacing != facingNow && distance > turnDeadZone)
+            {
+                turnTimer += Time.fixedDeltaTime;
+                if (turnTimer >= turnDelay)
+                {
+                    turnTimer = 0f;
+                    spriteRenderer.flipX = wantFacing < 0f;
+                    facingNow = wantFacing;
+                }
+            }
+            else turnTimer = 0f;
+            if (wantFacing != facingNow)
+            {
+                SlideTo(0f);
+                return;
+            }
 
             if (highTimer >= highHoldTime && roarTimer <= 0f && attackAnimator != null && attackAnimator.HasClip(RoarClip))
             {
@@ -350,8 +386,17 @@ namespace Aethoria.Monsters
                 return;
             }
 
-            float move = distance > keepDistance ? Mathf.Sign(dx) * moveSpeed : 0f;
-            body.linearVelocity = new Vector2(move, body.linearVelocity.y);
+            // 간격 유지: keepDistance까지 붙으면 멈추고, 그보다 조금 더 벌어져야 다시 다가온다. 경계에서 멈췄다 갔다를 반복하며
+            // 덜컥거리지 않게. 속도도 한 번에 바꾸지 않고 서서히 붙였다 늦춘다(무거운 몸이 모래 위를 미끄러지는 느낌).
+            if (distance <= keepDistance) holdingDistance = true;
+            else if (distance > keepDistance + keepDistanceSlack) holdingDistance = false;
+            SlideTo(holdingDistance ? 0f : Mathf.Sign(dx) * moveSpeed);
+        }
+
+        private void SlideTo(float targetSpeed)
+        {
+            float vx = Mathf.MoveTowards(body.linearVelocity.x, targetSpeed, moveAcceleration * Time.fixedDeltaTime);
+            body.linearVelocity = new Vector2(vx, body.linearVelocity.y);
         }
 
         // 대지 강타: 앞발을 들었다가 내려찍는 순간 앞쪽 바닥 원형 범위에 피해를 준다.
@@ -368,6 +413,7 @@ namespace Aethoria.Monsters
             yield return new WaitForSeconds(duration * slamImpactTiming);
             if (!monster.IsDead)
             {
+                SfxPlayer.TryPlay(SfxPlayer.SandDragonSlam);
                 StartCoroutine(TailBurst(new Vector2(transform.position.x + facing * slamForward, GroundY()), facing));
             }
             if (!monster.IsDead && target != null && !target.IsDead)
@@ -413,6 +459,8 @@ namespace Aethoria.Monsters
         // (대지 강타에 딸린 꼬리는 강타가 이미 때려서 끈다).
         // 꼬리 그림은 오른쪽으로 휘어 있어서, 왼쪽을 볼 때는 뒤집는다.
         // onRise: 꼬리가 땅을 뚫고 솟는 순간(두 번째 장) 불린다. 등장 연출이 출구를 부수는 타이밍에 쓴다.
+        private const float TailSfxLead = 0.45f; // sand_dragon_tail은 땅울림 0.45초 뒤에 솟구치는 소리가 난다
+
         private IEnumerator TailBurst(Vector2 bottomCenter, float facing, float warnTime = 0f, bool dealsDamage = false,
             System.Action onRise = null)
         {
@@ -431,9 +479,11 @@ namespace Aethoria.Monsters
             if (warnTime > 0f)
             {
                 renderer.sprite = frames[0];
+                bool tailSfx = false;
                 for (float t = 0f; t < warnTime; t += Time.deltaTime)
                 {
                     if (go == null) yield break;
+                    if (!tailSfx && t >= warnTime - TailSfxLead) { tailSfx = true; SfxPlayer.TryPlay(SfxPlayer.SandDragonTail); }
                     float jitter = Mathf.Sin(t * 60f) * 0.04f;
                     go.transform.position = bottomCenter + new Vector2(jitter, 0f);
                     renderer.color = new Color(1f, 1f, 1f, 0.45f + 0.25f * Mathf.Sin(t * 25f));
@@ -532,6 +582,7 @@ namespace Aethoria.Monsters
                 float playerX = target != null ? target.transform.position.x : transform.position.x + toPlayer * whirlBeyondPlayer;
                 float frontX = transform.position.x + toPlayer * whirlFrontOffset;
                 float beyondX = Mathf.Clamp(playerX + toPlayer * whirlBeyondPlayer, arenaMinX + 1f, arenaMaxX - 1f);
+                SfxPlayer.TryPlay(SfxPlayer.SandWhirlwind, 0.8f);
                 SpawnWhirl(frontX, groundY, toPlayer);
                 SpawnWhirl(beyondX, groundY, -toPlayer);
             }
@@ -570,13 +621,32 @@ namespace Aethoria.Monsters
             float groundY = GroundY();
 
             attackAnimator.PlayClip(ChargeClip, beamChargeDuration);
-            yield return new WaitForSeconds(beamChargeDuration);
+            SfxPlayer.TryPlay(SfxPlayer.SandDragonBeamCharge);
+            float scale = Mathf.Abs(transform.lossyScale.y);
+            Vector2 origin = (Vector2)transform.position + new Vector2(facing * ChargeOrbOffset.x, ChargeOrbOffset.y) * scale;
+
+            // 구슬을 모으는 동안 입가에 금빛 소용돌이가 조여 든다(8장을 충전 시간에 맞춰 한 번, 겨누는 동안 마지막 세 장 반복).
+            var gatherFrames = SandDragonBeamFx.Gather;
+            var gather = SandDragonBeamFx.Make("SandBeamGather", gatherFrames, origin, spriteRenderer.sortingOrder + 2);
+            if (gather != null) { gather.flipX = facing < 0f; beamFxObjects.Add(gather.gameObject); }
+            for (float t = 0f; t < beamChargeDuration; t += Time.deltaTime)
+            {
+                if (monster.IsDead) { EndBeam(); yield break; }
+                if (gather != null)
+                {
+                    gather.sprite = gatherFrames[Mathf.Min((int)(t / beamChargeDuration * gatherFrames.Length), gatherFrames.Length - 1)];
+                    gather.color = new Color(1f, 1f, 1f, Mathf.Clamp01(t / 0.2f));
+                }
+                yield return null;
+            }
             attackAnimator.PlayClipLoop(ChargeHoldClip, 0.2f);
 
             float aimX = AimX(facing);
             for (float t = 0f; t < beamHoldDuration; t += Time.deltaTime)
             {
                 if (monster.IsDead) { EndBeam(); yield break; }
+                if (gather != null)
+                    gather.sprite = SandDragonBeamFx.Looping(gatherFrames, gatherFrames.Length * 0.08f + t, 0.08f, gatherFrames.Length - 3, gatherFrames.Length - 1);
                 bool wasAiming = t < beamHoldDuration - beamAimLockLead;
                 if (wasAiming) aimX = AimX(facing);
                 // 조준이 고정되는 순간, 빔이 내리꽂혀 밀려 나갈 땅에 붉은 띠와 "!".
@@ -586,18 +656,41 @@ namespace Aethoria.Monsters
             }
 
             attackAnimator.PlayClipLoop(ChargeFireClip, 0.24f);
-            float scale = Mathf.Abs(transform.lossyScale.y);
-            Vector2 origin = (Vector2)transform.position + new Vector2(facing * ChargeOrbOffset.x, ChargeOrbOffset.y) * scale;
+            SfxPlayer.TryPlay(SfxPlayer.SandDragonBeam);
+            if (gather != null) { beamFxObjects.Remove(gather.gameObject); Destroy(gather.gameObject); }
             var frames = Resources.LoadAll<Sprite>(BeamPath);
             System.Array.Sort(frames, (a, b) => string.CompareOrdinal(a.name, b.name));
             SpriteRenderer beamRenderer = frames.Length > 0 ? CreateBeam(origin) : null;
 
+            // 입에서 터지는 섬광과, 빔이 꽂히는 땅의 폭발(빔 그림 끝의 잘린 폭발을 덮는다). 폭발은 착탄점을 따라 밀려 나가며
+            // 지나간 땅에 그을음을 남긴다.
+            var muzzleFrames = SandDragonBeamFx.Muzzle;
+            var impactFrames = SandDragonBeamFx.Impact;
+            var muzzle = SandDragonBeamFx.Make("SandBeamMuzzle", muzzleFrames, origin, spriteRenderer.sortingOrder + 3);
+            var impactFx = SandDragonBeamFx.Make("SandBeamImpact", impactFrames, new Vector2(aimX, groundY), spriteRenderer.sortingOrder + 2);
+            if (muzzle != null) beamFxObjects.Add(muzzle.gameObject);
+            if (impactFx != null) { impactFx.flipX = facing < 0f; beamFxObjects.Add(impactFx.gameObject); }
+            float lastScorchX = float.NaN;
+
             // 빔 그림이 처음 나타난 순간부터 그려진 범위 어디든 닿으면 맞는다.
             float nextHit = 0f;
-            for (float t = 0f; t < beamDuration + BeamFrameInterval * 2f; t += Time.deltaTime)
+            float fireTime = beamDuration + BeamFrameInterval * 2f;
+            for (float t = 0f; t < fireTime; t += Time.deltaTime)
             {
                 if (monster.IsDead) break;
                 Vector2 impact = new Vector2(aimX + facing * beamSweep * Mathf.Clamp01(t / beamDuration), groundY);
+                if (muzzle != null) muzzle.sprite = SandDragonBeamFx.Looping(muzzleFrames, t, 0.05f, 3, 5);
+                if (impactFx != null)
+                {
+                    impactFx.transform.position = impact;
+                    impactFx.sprite = SandDragonBeamFx.Looping(impactFrames, t, 0.06f, 3, 5);
+                }
+                // 빔이 땅에 닿은 뒤로 착탄점이 일정 거리 밀려 날 때마다 그을음 한 조각.
+                if (t >= BeamFrameInterval * 2f && (float.IsNaN(lastScorchX) || Mathf.Abs(impact.x - lastScorchX) >= ScorchSpacing))
+                {
+                    lastScorchX = impact.x;
+                    SandDragonBeamFx.SpawnScorch(impact, spriteRenderer.sortingOrder - 1);
+                }
                 int step = (int)(t / BeamFrameInterval);
                 int frameCount = beamRenderer != null ? frames.Length : BeamFrameShapes.Length;
                 int frame = step < frameCount ? step : frameCount - 3 + step % 3; // 다 굵어진 뒤엔 마지막 세 장을 번갈아
@@ -621,10 +714,14 @@ namespace Aethoria.Monsters
                 yield return null;
             }
 
-            // 빔이 서서히 사라진다.
-            for (float f = 0f; beamRenderer != null && f < 0.25f && !monster.IsDead; f += Time.deltaTime)
+            // 빔이 서서히 사라진다. 섬광은 줄어들고(6·7장) 착탄 폭발은 흩어진다(6·7장).
+            for (float f = 0f; f < 0.25f && !monster.IsDead; f += Time.deltaTime)
             {
-                beamRenderer.color = new Color(1f, 1f, 1f, 1f - f / 0.25f);
+                var fade = new Color(1f, 1f, 1f, 1f - f / 0.25f);
+                if (beamRenderer != null) beamRenderer.color = fade;
+                int tail = f < 0.125f ? 0 : 1;
+                if (muzzle != null) { muzzle.sprite = muzzleFrames[Mathf.Min(6 + tail, muzzleFrames.Length - 1)]; muzzle.color = fade; }
+                if (impactFx != null) impactFx.sprite = impactFrames[Mathf.Min(6 + tail, impactFrames.Length - 1)];
                 yield return null;
             }
             EndBeam();
@@ -634,6 +731,7 @@ namespace Aethoria.Monsters
         {
             if (beamObject != null) Destroy(beamObject);
             beamObject = null;
+            ClearBeamFx();
             attackAnimator.Stop();
             isAttacking = false;
         }

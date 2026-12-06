@@ -94,12 +94,14 @@ namespace Aethoria.Quests
             return finished;
         }
 
-        // 장비 보상은 이미 갖고 있으면 다시 주지 않는다.
-        private void GiveItemReward(QuestData quest)
+        // 장비 보상은 이미 갖고 있으면 다시 주지 않는다. 재료(강화석 등)는 쌓이므로 늘 준다.
+        private void GiveItemReward(QuestData quest, bool materials = true)
         {
             var item = Aethoria.Data.ItemDatabase.Find(quest?.itemRewardId);
             var inventory = player != null ? player.GetComponent<Inventory>() : null;
-            if (item == null || inventory == null || inventory.GetCount(item.id) > 0) return;
+            if (item == null || inventory == null) return;
+            bool material = item.category == Aethoria.Data.ItemCategory.Materials;
+            if (material ? !materials : inventory.GetCount(item.id) > 0) return;
             inventory.AddItem(item);
         }
 
@@ -107,7 +109,7 @@ namespace Aethoria.Quests
         public void GrantMissedItemRewards()
         {
             if (quests == null) return;
-            for (int i = 0; i < questIndex && i < quests.Length; i++) GiveItemReward(quests[i]);
+            for (int i = 0; i < questIndex && i < quests.Length; i++) GiveItemReward(quests[i], materials: false); // 재료는 다시 채우지 않는다
         }
 
         // 이 NPC에게 말을 걸면 퀘스트 장면이 나와야 하는지(의뢰할 퀘스트, 찾아온 Talk 퀘스트, 보고받을 퀘스트). NPC 머리 위 표시에도 쓴다.

@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using Aethoria.Save;
 using Aethoria.Bootstrap;
 using Aethoria.Characters;
 using Aethoria.Fx;
@@ -173,7 +174,7 @@ namespace Aethoria.Stages
             if (!inRange || ScreenFade.Busy) return;
 
             var keyboard = Keyboard.current;
-            if (keyboard != null && keyboard.zKey.wasPressedThisFrame) StartCoroutine(Activate());
+            if (KeyBindings.InteractPressed(keyboard)) StartCoroutine(Activate());
         }
 
         private IEnumerator Activate()

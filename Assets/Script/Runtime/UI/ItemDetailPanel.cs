@@ -152,7 +152,7 @@ namespace Aethoria.UI
 
             string setText = item.SetEffectText;
             setEffectText.text = string.IsNullOrEmpty(setText) ? "세트 효과 없음" : setText;
-            descriptionText.text = item.description;
+            descriptionText.text = Aethoria.Save.KeyBindings.Fill(item.description);
 
             gameObject.SetActive(true);
         }

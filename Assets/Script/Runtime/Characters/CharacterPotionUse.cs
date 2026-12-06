@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
+using Aethoria.Save;
 using Aethoria.Combat;
 using Aethoria.Data;
 using Aethoria.Bootstrap;
@@ -44,7 +45,7 @@ namespace Aethoria.Characters
             if (movement.IsInputLocked) return;
 
             var keyboard = Keyboard.current;
-            if (keyboard != null && keyboard.fKey.wasPressedThisFrame)
+            if (keyboard != null && KeyBindings.Pressed(GameAction.Potion))
             {
                 TryDrink();
             }

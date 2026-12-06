@@ -133,20 +133,18 @@ namespace Aethoria.Bootstrap
             Debug.Log("Aethoria: 마을 진입");
         }
 
-        // 튜토리얼 숲: 전용 배경(Tutorial_Map)의 평평한 숲길을 걷는 맵. 처음엔 몬스터가 없다. 진행과 장애물 코스는 ForestTutorial이 맡고,
+        // 튜토리얼 숲: 평평한 숲길을 걷는 맵. 처음엔 몬스터가 없다. 진행과 장애물 코스는 ForestTutorial이 맡고,
         // 숲의 정령(튜토리얼 몬스터)은 가시덤불 너머 전투 구역에서 나오며, 모두 잡아야 출구 포탈이 열린다.
-        // 배경(2172x724) 속 흙길 윗면이 위에서부터 약 605px 지점이라 그 줄을 바닥으로 삼는다.
-        private const float TutorialGroundFraction = 605f / 724f;
+        // 배경은 예전 한 장짜리 그림(Backgrounds/TutorialForest) 대신 어둠의 숲 방들과 같은 시차 배경을 깐다(2026-12-06) —
+        // 깨어나는 곳이 곧 어둠의 숲이라 그림이 이어져 보이게.
         private const int TutorialWidth = 32;
-        // 세로를 다 덮게 자동으로 맞추면 배율이 약 1.49라 나무/성이 거대해서 네크로시아가 너무 작아 보였다. 1.1로 고정하고
-        // 모자란 폭은 좌우 반전한 복사본으로 채운다. 화면 맨 아래가 조금 비지만 그림 아래쪽이 카메라 배경색과 거의 같은 검보라라 티가 안 난다.
-        private const float TutorialBackgroundScale = 1.1f;
 
         private static void BuildTutorialForest()
         {
             BuildMap(stageRoot.transform, TutorialWidth, MapHeight, out int xMin, out int xMax, out int yMin, out int yMax,
-                "Backgrounds/TutorialForest", TutorialGroundFraction, TutorialBackgroundScale);
+                null, BackgroundGroundFraction);
             mapXMin = xMin; mapXMax = xMax; mapYMin = yMin; mapYMax = yMax;
+            SpawnParallax(ForestParallaxLayers(), xMin, xMax, yMin);
 
             player.SetCombatLocked(false);
             PlacePlayerAtSpawn(xMin + 2f, yMin);
@@ -195,12 +193,13 @@ namespace Aethoria.Bootstrap
             return monster;
         }
 
-        // 튜토리얼 숲의 출구 포탈. 마을 왼쪽 끝으로 들어가고, 마을에서 알아 둘 것들을 안내창으로 보여준다.
+        // 튜토리얼 숲의 출구 포탈. 마을 왼쪽 끝으로 들어간다. 마을에서 알아 둘 것들은 안내창으로 한꺼번에 보여 주지 않고,
+        // 처음 필요해지는 순간마다 상황 안내(FieldTips)가 하나씩 알려 준다 — 여기서는 노아에게 가 보라는 것부터.
         private static void LeaveTutorialForest()
         {
             currentStage = VillageStage;
             BuildStage(enteringForward: true);
-            tutorialUI.Show(TutorialUI.VillagePages);
+            FieldTips.OnVillageArrived();
         }
 
         // 마을 한가운데 여신상 분수 바로 앞 광장에 둔다(상점 뒤로 여신상이 솟아 보이는 자리).
@@ -279,7 +278,7 @@ namespace Aethoria.Bootstrap
             isisGO.transform.position = new Vector3(IsisX, floorY - IsisSink, 0f);
             var isis = isisGO.AddComponent<IsisNpc>();
             NpcChatter.Attach(isisGO.transform, "isis");
-            isis.Initialize(player.transform, npcDialogueUI, inventoryUI, skillLearnUI);
+            isis.Initialize(player.transform, npcDialogueUI, inventoryUI, skillLearnUI, questManager);
             // 새 게임에서 처음 말을 걸면 연습장 입장 질문 전에 스토리 대사가 먼저 나온다. 다 보면 기록하고 저장한다.
             if (isisFirstMeetingPending)
             {
@@ -324,7 +323,7 @@ namespace Aethoria.Bootstrap
             var ellyGO = new GameObject("Elly", typeof(SpriteRenderer));
             ellyGO.transform.SetParent(parent);
             ellyGO.transform.position = new Vector3(EllyX, floorY - EllySink, 0f);
-            ellyGO.AddComponent<EllyNpc>().Initialize(player.transform, npcDialogueUI, inventoryUI, enhanceUI);
+            ellyGO.AddComponent<EllyNpc>().Initialize(player.transform, npcDialogueUI, inventoryUI, enhanceUI, questManager);
             NpcChatter.Attach(ellyGO.transform, "elly");
         }
 

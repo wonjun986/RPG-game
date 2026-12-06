@@ -643,6 +643,7 @@ namespace Aethoria.Monsters
             enraged = true;
             enrageQueued = false;
             normalColor = enragedColor;
+            SfxPlayer.TryPlay(SfxPlayer.AliasAwaken);
             SpawnAwakenBurst();
             ShowAura();
             ShowEyeSilk();
@@ -788,7 +789,7 @@ namespace Aethoria.Monsters
             if (phase2Aura)
             {
                 // 빛 그림이라 조명과 상관없이 밝게 그린다. 크기는 지금 몸 키(월드)에 맞춰 부모 배율을 나눠 둔다.
-                aura.sharedMaterial = Aethoria.Fx.FxUtil.SpriteMaterial;
+                aura.sharedMaterial = Aethoria.Fx.FxUtil.MaterialFor(aura.sprite != null ? aura.sprite.texture : null);
                 float bodyHeight = spriteRenderer.bounds.size.y;
                 float parentScale = Mathf.Max(0.01f, Mathf.Abs(transform.lossyScale.y));
                 float s = bodyHeight * phase2AuraHeight / Mathf.Max(0.01f, auraFrames[0].bounds.size.y) / parentScale;
@@ -801,7 +802,7 @@ namespace Aethoria.Monsters
                     circleGO.transform.SetParent(transform, false);
                     auraCircle = circleGO.AddComponent<SpriteRenderer>();
                     auraCircle.sprite = circleFrames[0];
-                    auraCircle.sharedMaterial = Aethoria.Fx.FxUtil.SpriteMaterial;
+                    auraCircle.sharedMaterial = Aethoria.Fx.FxUtil.MaterialFor(auraCircle.sprite != null ? auraCircle.sprite.texture : null);
                     auraCircle.sortingOrder = spriteRenderer.sortingOrder - 2;
                     auraCircle.color = new Color(1f, 1f, 1f, 0f);
                     float c = bodyHeight * phase2CircleWidth / Mathf.Max(0.01f, circleFrames[0].bounds.size.x) / parentScale;
@@ -1034,6 +1035,7 @@ namespace Aethoria.Monsters
                 }
                 // 양쪽 다 맵 밖으로 나갔으면 끝(맵 크기를 알 수 없는 경우를 대비해 넉넉한 상한도 둔다).
                 if (!anyInside || step >= 60) yield break;
+                SfxPlayer.TryPlay(SfxPlayer.AliasDarkPillar, 0.7f);
                 if (follow != null) follow.Shake(0.15f, 0.12f);
                 yield return new WaitForSeconds(interval);
             }

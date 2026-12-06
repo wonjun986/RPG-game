@@ -70,6 +70,32 @@ namespace Aethoria.Bootstrap
         public const string LunabelOrbBurst = "Audio/Sfx/lunabel_orb_burst";     // 거대 구체 폭발
         public const string LunabelDefeat = "Audio/Sfx/lunabel_defeat";         // 쓰러짐
 
+        // ---- 2026-12-05 기존 효과음을 섞어 만든 보스 패턴·방 장치 소리 ----
+        // 모래룡
+        public const string SandDragonSlam = "Audio/Sfx/sand_dragon_slam";             // 대지 강타
+        public const string SandDragonTail = "Audio/Sfx/sand_dragon_tail";             // 꼬리 대지 폭발(땅울림 0.45초 뒤 솟구침)
+        public const string SandDragonBeamCharge = "Audio/Sfx/sand_dragon_beam_charge"; // 금빛 구슬 모으기
+        public const string SandDragonBeam = "Audio/Sfx/sand_dragon_beam";             // 황금 브레스 발사
+        public const string SandWhirlwind = "Audio/Sfx/sand_whirlwind";                // 모래 회오리가 솟음
+        public const string SandDragonDefeat = "Audio/Sfx/sand_dragon_defeat";         // 모래로 허물어짐
+        // 알리아스
+        public const string AliasAwaken = "Audio/Sfx/alias_awaken";             // 분노 각성
+        public const string AliasDarkPillar = "Audio/Sfx/alias_dark_pillar";    // 어둠 기둥 한 걸음
+        public const string AliasMagicCircle = "Audio/Sfx/alias_magic_circle";  // 검의 의식 마법진
+        public const string AliasSwordFall = "Audio/Sfx/alias_sword_fall";      // 마검이 떨어져 꽂힘
+        public const string AliasSwordBreak = "Audio/Sfx/alias_sword_break";    // 마검을 부숨
+        public const string AliasChainBind = "Audio/Sfx/alias_chain_bind";      // 처형 사슬
+        public const string AliasRitualSlash = "Audio/Sfx/alias_ritual_slash";  // 처형 참격
+        public const string AliasDefeat = "Audio/Sfx/alias_defeat";             // 쓰러짐
+        // 슬라임킹
+        public const string SlimeDefeat = "Audio/Sfx/slime_defeat";
+        // 방 장치
+        public const string ChestOpen = "Audio/Sfx/chest_open";
+        public const string BellRing = "Audio/Sfx/bell_ring";      // 평야 돌 종
+        public const string ShellChime = "Audio/Sfx/shell_chime";  // 바다 빛나는 조개
+        public const string GateClose = "Audio/Sfx/gate_close";    // 전멸방 문이 닫힘
+        public const string GateOpen = "Audio/Sfx/gate_open";      // 전멸방 문이 열림
+
         private static SfxPlayer instance;
         private static readonly Dictionary<string, AudioClip> cache = new Dictionary<string, AudioClip>();
 

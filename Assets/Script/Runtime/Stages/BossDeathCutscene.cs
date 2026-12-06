@@ -101,6 +101,7 @@ namespace Aethoria.Stages
             // 쓰러지는 모션: 대기 애니메이터를 끄고 사망 프레임을 한 번 재생한 뒤 마지막 프레임에 멈춘다.
             var walkAnimator = GetComponent<MonsterWalkSpriteAnimator>();
             if (walkAnimator != null) walkAnimator.enabled = false;
+            Aethoria.Bootstrap.SfxPlayer.TryPlay(Aethoria.Bootstrap.SfxPlayer.AliasDefeat);
             foreach (var frame in dieFrames)
             {
                 spriteRenderer.sprite = frame;

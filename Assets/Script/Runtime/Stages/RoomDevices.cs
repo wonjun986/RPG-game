@@ -75,6 +75,7 @@ namespace Aethoria.Stages
                     stateTime = Time.time;
                     foreach (var g in gates) SetGateSolid(g, true);
                     Shake(0.4f, 0.12f);
+                    Aethoria.Bootstrap.SfxPlayer.TryPlay(Aethoria.Bootstrap.SfxPlayer.GateClose);
                     ChoicePopup.Toast("문이 닫혔다! 모든 적을 쓰러뜨려라.", false, 2f);
                     break;
                 }
@@ -92,7 +93,8 @@ namespace Aethoria.Stages
                         WorldFlags.Set(flag);
                         Shake(0.5f, 0.08f);
                         ChoicePopup.Toast("모든 적을 물리쳤다! 문이 열린다.", true, 2.2f);
-                        Aethoria.Bootstrap.SfxPlayer.TryPlay(Aethoria.Bootstrap.SfxPlayer.ItemPickup);
+                        Aethoria.Bootstrap.SfxPlayer.TryPlay(Aethoria.Bootstrap.SfxPlayer.QuestComplete, 0.8f);
+                        Aethoria.Bootstrap.SfxPlayer.TryPlay(Aethoria.Bootstrap.SfxPlayer.GateOpen, 0.7f);
                         onCleared?.Invoke();
                     }
                     else
@@ -127,7 +129,7 @@ namespace Aethoria.Stages
             {
                 alive.Add(m);
                 manager?.Track(m);
-                SummonFlash.Spawn(m.transform.position + Vector3.up * 0.8f, transform);
+                SummonFlash.Spawn(m.transform.position, transform);
             }
             state = State.Fighting;
             stateTime = Time.time;
@@ -179,15 +181,43 @@ namespace Aethoria.Stages
         }
     }
 
-    // 몬스터가 소환될 때 번쩍이는 원(임시 연출).
+    // 몬스터가 소환될 때 발밑에 보랏빛 소환진이 깔리고 빛기둥이 솟았다 터진다(Art/Effects/SummonFlash 8장, 1회).
+    // position은 몬스터 발 위치. 그림이 없으면 예전처럼 번쩍이며 커지는 보라색 원.
     public class SummonFlash : MonoBehaviour
     {
+        private const string FramesPath = "Art/Effects/SummonFlash";
+        private const float FrameTime = 0.06f;
+        private const float RingWidth = 2.6f; // 소환진 고리의 월드 너비
+        private static Sprite[] cachedFrames;
+
         private SpriteRenderer sr;
         private float start;
+        private Sprite[] frames;
 
         public static void Spawn(Vector3 position, Transform parent)
         {
-            var dot = RoomArt.Dot(parent, "SummonFlash", position, 2.4f, new Color(0.8f, 0.6f, 1f, 0.8f), 20);
+            if (cachedFrames == null || cachedFrames.Length == 0 || cachedFrames[0] == null)
+            {
+                cachedFrames = Resources.LoadAll<Sprite>(FramesPath) ?? new Sprite[0];
+                System.Array.Sort(cachedFrames, (a, b) => string.CompareOrdinal(a.name, b.name));
+            }
+            if (cachedFrames.Length > 0)
+            {
+                var go = new GameObject("SummonFlash");
+                go.transform.SetParent(parent, true);
+                go.transform.position = position;
+                float s = RingWidth / Mathf.Max(0.01f, cachedFrames[0].bounds.size.x);
+                go.transform.localScale = new Vector3(s, s, 1f);
+                var fx = go.AddComponent<SummonFlash>();
+                fx.frames = cachedFrames;
+                fx.sr = go.AddComponent<SpriteRenderer>();
+                fx.sr.sortingOrder = 20;
+                fx.sr.sharedMaterial = Aethoria.Fx.FxUtil.MaterialFor(fx.sr.sprite != null ? fx.sr.sprite.texture : null);
+                fx.sr.sprite = cachedFrames[0];
+                fx.start = Time.time;
+                return;
+            }
+            var dot = RoomArt.Dot(parent, "SummonFlash", position + Vector3.up * 0.8f, 2.4f, new Color(0.8f, 0.6f, 1f, 0.8f), 20);
             var flash = dot.gameObject.AddComponent<SummonFlash>();
             flash.sr = dot;
             flash.start = Time.time;
@@ -195,6 +225,13 @@ namespace Aethoria.Stages
 
         private void Update()
         {
+            if (frames != null)
+            {
+                int i = Mathf.FloorToInt((Time.time - start) / FrameTime);
+                if (i >= frames.Length) { Destroy(gameObject); return; }
+                sr.sprite = frames[i];
+                return;
+            }
             float t = (Time.time - start) / 0.5f;
             if (t >= 1f) { Destroy(gameObject); return; }
             transform.localScale = Vector3.one * (2.4f * (1f + t));
@@ -264,6 +301,7 @@ namespace Aethoria.Stages
                 for (int i = 0; i < lit.Count; i++) lit[i] = false;
                 startTime = -1f;
                 ChoicePopup.Toast($"{switchName}의 빛이 꺼졌다. 더 빨리 움직여야 한다!", false, 1.8f);
+                Aethoria.Bootstrap.SfxPlayer.TryPlay(Aethoria.Bootstrap.SfxPlayer.RhythmMiss);
                 return;
             }
 
@@ -276,7 +314,11 @@ namespace Aethoria.Stages
                 if (startTime < 0f) startTime = Time.time;
                 int count = 0;
                 foreach (bool b in lit) if (b) count++;
-                Aethoria.Bootstrap.SfxPlayer.TryPlay(Aethoria.Bootstrap.SfxPlayer.ItemPickup);
+                // 돌 종은 종소리, 조개는 맑은 차임. 그 밖의 스위치는 예전처럼 반짝 소리.
+                string hitSfx = switchName.Contains("종") ? Aethoria.Bootstrap.SfxPlayer.BellRing
+                    : switchName.Contains("조개") ? Aethoria.Bootstrap.SfxPlayer.ShellChime : Aethoria.Bootstrap.SfxPlayer.ItemPickup;
+                if (!Aethoria.Bootstrap.SfxPlayer.TryPlay(hitSfx)) Aethoria.Bootstrap.SfxPlayer.TryPlay(Aethoria.Bootstrap.SfxPlayer.ItemPickup);
+                if (count >= lit.Count) Aethoria.Bootstrap.SfxPlayer.TryPlay(Aethoria.Bootstrap.SfxPlayer.QuestComplete, 0.8f);
                 if (count >= lit.Count)
                 {
                     WorldFlags.Set(flag);

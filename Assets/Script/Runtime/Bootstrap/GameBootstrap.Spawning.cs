@@ -38,7 +38,7 @@ namespace Aethoria.Bootstrap
             visual.transform.SetParent(go.transform, false);
             // 네크로시아는 2D 조명의 영향을 받지 않는 기본 재질로 그린다(조명을 넣기 전과 똑같은 색·밝기).
             var playerRenderer = visual.AddComponent<SpriteRenderer>();
-            playerRenderer.sharedMaterial = Aethoria.Fx.FxUtil.SpriteMaterial;
+            playerRenderer.sharedMaterial = Aethoria.Fx.FxUtil.MaterialFor(playerRenderer.sprite != null ? playerRenderer.sprite.texture : null);
             // 몬스터·보스(정렬 0)보다 한 칸 앞. 같은 순서면 둘이 겹칠 때 앞뒤가 프레임마다 바뀌어 네크로시아가 깜빡여 보였다.
             playerRenderer.sortingOrder = PlayerSortingOrder;
             visual.AddComponent<CharacterPlaceholderVisual>();
@@ -624,6 +624,8 @@ namespace Aethoria.Bootstrap
             bool duelOwnsKillFx = monster.GetComponent<LunabelDeathCutscene>() != null && !bossRushActive;
             if (isBoss && !duelOwnsKillFx) Aethoria.Fx.BossKillFx.Play(monster.transform.position);
             if (bossRushActive) return; // 보스 러시(타임어택)는 보상 없음 — 강화석·보스 장비도 주지 않는다
+            // 튜토리얼 숲의 정령은 강화석을 떨어뜨리지 않는다(2026-12-06 — 첫 강화석은 엘리 퀘스트에서 받는다).
+            if (currentStage == TutorialStage) return;
             // 떨어진 아이템 연출(튀어 오름·등급 빛기둥·자석). 보상은 원래대로 바로 가방에 들어간다.
             var monsterCollider = monster.GetComponent<Collider2D>();
             float floorY = monsterCollider != null ? monsterCollider.bounds.min.y : monster.transform.position.y;

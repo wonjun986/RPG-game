@@ -81,6 +81,8 @@ namespace Aethoria.Bootstrap
                 pendingSpawnPoint = null;
             }
             player.transform.position = new Vector3(spawnX, floorY, 0f);
+            // 들어온 자리 바로 앞에는 몬스터를 세우지 않는다(이 프레임에 지어지는 몬스터가 안전지대 밖으로 비켜 선다).
+            Aethoria.Monsters.MonsterAI.SetEntryPoint(new Vector2(spawnX, floorY));
             var body = player.GetComponent<Rigidbody2D>();
             if (body != null) body.linearVelocity = Vector2.zero;
         }

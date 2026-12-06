@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using Aethoria.Save;
 using UnityEngine.UI;
 
 namespace Aethoria.UI
@@ -131,7 +132,7 @@ namespace Aethoria.UI
                 }
             }
             var keyboard = Keyboard.current;
-            if (keyboard != null && keyboard.mKey.wasPressedThisFrame && Time.timeScale > 0f)
+            if (keyboard != null && KeyBindings.Pressed(GameAction.Map) && Time.timeScale > 0f)
             {
                 bigOpen = !bigOpen;
                 small.Panel.SetActive(!bigOpen);
@@ -474,7 +475,7 @@ namespace Aethoria.UI
 
             var hint = MakeText(row, "Hint", 14, new Color(0.8f, 0.78f, 0.9f, 0.8f), TextAnchor.MiddleRight);
             Stretch((RectTransform)hint.transform, 0f);
-            hint.text = "[M] 닫기";
+            hint.text = $"[{KeyBindings.Label(GameAction.Map)}] 닫기";
         }
 
         private void BuildAreaTitle()

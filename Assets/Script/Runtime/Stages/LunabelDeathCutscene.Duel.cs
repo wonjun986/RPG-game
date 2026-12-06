@@ -86,18 +86,28 @@ namespace Aethoria.Stages
         private SpriteRenderer playerVisual;
         private bool posing;
         private bool duelCameraTaken;
+        private bool splitEyesShown;   // 칼날 맞대기에서 두 사람의 눈을 이미 비췄으면 대치에서 눈 컷을 다시 띄우지 않는다
         private readonly System.Collections.Generic.List<GameObject> duelObjects = new();
         private static Sprite whiteSprite;
 
-        // 낫을 든 모습(ScytheSweep 시트)은 필드에서 공중에 뜬 크기(대기와 같은 약 3.2유닛)라, 결착에서 바닥에 세워 네크로시아와
-        // 나란히 두면 너무 커 보인다. 결착 중 그 시트를 띄울 때만 이만큼 줄인다(발밑 피벗 기준이라 발 자리는 그대로).
-        private const float DuelScytheScale = 0.8f;
-        private readonly System.Collections.Generic.HashSet<Sprite> scytheSprites = new();
+        // 루나벨 시트마다 그려진 몸 크기가 달라서, 엔딩 연출 동안은 그 시트를 띄울 때 이만큼 키워 2페이즈 대기와 같은 덩치로 맞춘다
+        // (2026-12-06 머리끝~부츠 밑창으로 잼: 대기·휘청·피격·공격 약 2.5유닛, 낫 휘두르기 약 2.4유닛, 1페이즈 패배 약 1.85유닛).
+        // 예전엔 낫 휘두르기를 0.8배로 줄여 대기와 번갈아 나올 때마다 몸이 줄었다 늘었다 했고, 마지막 패배 모션에서 확 작아졌다.
+        // 발밑 피벗 기준이라 발 자리는 그대로다.
+        private const float DuelScytheScale = 1.04f;
+        private const float DefeatScale = 1.35f;
+        private readonly System.Collections.Generic.Dictionary<Sprite, float> lunaArtScale = new();
+
+        private void RegisterArtScale(Sprite[] frames, float scale)
+        {
+            if (frames == null) return;
+            foreach (var frame in frames) if (frame != null) lunaArtScale[frame] = scale;
+        }
 
         private void LateUpdate()
         {
-            if (!running || scytheSprites.Count == 0 || spriteRenderer == null) return;
-            float scale = scytheSprites.Contains(spriteRenderer.sprite) ? DuelScytheScale : 1f;
+            if (!running || lunaArtScale.Count == 0 || spriteRenderer == null) return;
+            float scale = spriteRenderer.sprite != null && lunaArtScale.TryGetValue(spriteRenderer.sprite, out var s) ? s : 1f;
             if (!Mathf.Approximately(transform.localScale.x, scale)) transform.localScale = Vector3.one * scale;
         }
 
@@ -112,7 +122,7 @@ namespace Aethoria.Stages
             int half = sweep.Length / 2;
             lunaWindupFrames = Slice(sweep, 0, half);
             lunaSwingFrames = Slice(sweep, half, sweep.Length - half);
-            foreach (var frame in sweep) if (frame != null) scytheSprites.Add(frame);
+            RegisterArtScale(sweep, DuelScytheScale);
             necroAttackFrames = LoadSorted("Art/Necrosia/Attack");
             necroASkillFrames = LoadSorted("Art/Necrosia/ASkill");
             eyeFlashFrames = LoadSorted("Art/Necrosia/EyeFlash");
@@ -122,6 +132,7 @@ namespace Aethoria.Stages
             redFlashFrames = LoadSorted("Art/Effects/RedFlashSlash");
             dashTrailFrames = LoadSorted("Art/Effects/LunabelDashTrail");
             LoadOpeningFrames();
+            RegisterArtScale(defeatFrames, DefeatScale);
         }
 
         private static Sprite[] LoadSorted(string path)
@@ -340,7 +351,7 @@ namespace Aethoria.Stages
             bool split = duelCanvas != null && lunaEyeCutFrames != null && lunaEyeCutFrames.Length >= 4
                 && eyeCutFrames != null && eyeCutFrames.Length >= 4;
             float lockTime = split ? 1.6f : 1.2f;
-            if (split) StartCoroutine(SplitEyeCutIn(lockTime));
+            if (split) { splitEyesShown = true; StartCoroutine(SplitEyeCutIn(lockTime)); }
             float nextSpark = 0f;
             float nextGrind = 0f;
             // 버티는 힘에 두 사람 발밑 바닥이 갈라져 나간다(2026-12-05).
@@ -351,7 +362,7 @@ namespace Aethoria.Stages
                 for (int i = 0; i < 3; i++)
                 {
                     var sr = FxUtil.MakeSprite("DuelCrack", whiteSprite, Vector3.zero, new Color(0.1f, 0.02f, 0.03f, 0.9f), DarkenOrder + 1);
-                    sr.sharedMaterial = FxUtil.SpriteMaterial;
+                    sr.sharedMaterial = Aethoria.Fx.FxUtil.MaterialFor(sr.sprite != null ? sr.sprite.texture : null);
                     duelObjects.Add(sr.gameObject);
                     float angle = outward > 0f ? Random.Range(-4f, 14f) : 180f - Random.Range(-4f, 14f);
                     cracks.Add((sr, new Vector3(footX, groundY + 0.02f + i * 0.015f, 0f), angle, Random.Range(0.6f, 1.3f)));
@@ -438,7 +449,8 @@ namespace Aethoria.Stages
                 }
                 yield return new WaitForSeconds(0.16f);
             }
-            yield return EyeCutIn();
+            if (!splitEyesShown) yield return EyeCutIn();
+            else yield return new WaitForSeconds(0.35f); // 눈 컷 대신 정적을 조금 더 둔다
             yield return new WaitForSeconds(0.15f);
         }
 
@@ -500,7 +512,7 @@ namespace Aethoria.Stages
         // 함께 크게 뜨고, 끝에 둘 다 빛이 터진다(붉은빛/보랏빛). total 동안 보이고 걷힌다.
         private IEnumerator SplitEyeCutIn(float total)
         {
-            const float bandHeight = 190f, gap = 8f, slide = 0.14f;
+            const float bandHeight = 250f, gap = 8f, slide = 0.14f;
             var top = MakeEyeBand("LunaEyeBand", lunaEyeCutFrames[0], bandHeight, gap, upper: true, out var topEye);
             var bottom = MakeEyeBand("NecroEyeBand", eyeCutFrames[0], bandHeight, gap, upper: false, out var bottomEye);
             float width = 1920f * 1.1f;
@@ -564,10 +576,11 @@ namespace Aethoria.Stages
             var eye = new GameObject("Eye", typeof(RectTransform), typeof(Image));
             var eyeRect = (RectTransform)eye.transform;
             eyeRect.SetParent(rect, false);
-            float width = 1920f * 1.1f;
+            // 루나벨 컷(523x161)은 세로가 넉넉해 화면 폭에 맞추면 띠보다 훨씬 커진다 — 눈이 잘리지 않게 폭만 꽉 채우고
+            // 눈높이를 띠 가운데에 둔다. 눈은 그림 위에서 약 65%(아래에서 35%) 자리, 네크로시아 컷은 가운데.
+            float width = upper ? 1920f * 1.02f : 1920f * 1.1f;
             eyeRect.sizeDelta = new Vector2(width, width * first.rect.height / Mathf.Max(1f, first.rect.width));
-            // 띠 가운데에 눈높이가 오게: 루나벨 컷은 눈이 그림 위에서 약 1/3, 네크로시아 컷은 가운데.
-            eyeRect.pivot = new Vector2(0.5f, upper ? 0.68f : 0.5f);
+            eyeRect.pivot = new Vector2(0.5f, upper ? 0.35f : 0.5f);
             eyeRect.anchoredPosition = Vector2.zero;
             eyeImage = eye.GetComponent<Image>();
             eyeImage.sprite = first;
@@ -747,7 +760,7 @@ namespace Aethoria.Stages
         private IEnumerator RedBlackout(Transform line)
         {
             var red = FxUtil.MakeSprite("DuelRedBlackout", whiteSprite, Vector3.zero, DeathRed, RedBlackoutOrder);
-            red.sharedMaterial = FxUtil.SpriteMaterial;
+            red.sharedMaterial = Aethoria.Fx.FxUtil.MaterialFor(red.sprite != null ? red.sprite.texture : null);
             red.transform.localScale = new Vector3(200f, 120f, 1f);
             duelObjects.Add(red.gameObject);
             FollowCamera(red.transform);
@@ -766,7 +779,7 @@ namespace Aethoria.Stages
                 var art = line.GetComponent<SpriteRenderer>();
                 float length = art != null ? art.bounds.size.x / 1.15f : Mathf.Abs(line.localScale.x);
                 cutLine = FxUtil.MakeSprite("DuelRedCut", FxUtil.SoftCircleSprite, line.position, Color.white, FxOrder + 6);
-                cutLine.sharedMaterial = FxUtil.SpriteMaterial;
+                cutLine.sharedMaterial = Aethoria.Fx.FxUtil.MaterialFor(cutLine.sprite != null ? cutLine.sprite.texture : null);
                 cutLine.transform.localScale = new Vector3(Mathf.Max(1f, length), 0.06f, 1f);
                 duelObjects.Add(cutLine.gameObject);
             }
@@ -874,7 +887,7 @@ namespace Aethoria.Stages
             var first = dashTrailFrames[0];
             var sr = FxUtil.MakeSprite("LunaDashTrail", first, transform.position + new Vector3(direction * 0.25f, TrailHeightAboveFeet, 0f),
                 Color.white, spriteRenderer.sortingOrder - 1);
-            sr.sharedMaterial = FxUtil.SpriteMaterial;
+            sr.sharedMaterial = Aethoria.Fx.FxUtil.MaterialFor(sr.sprite != null ? sr.sprite.texture : null);
             float length = Mathf.Clamp(distance * 1.3f, 2.5f, 5f);
             float sx = length / Mathf.Max(0.01f, first.bounds.size.x);
             float sy = TrailThickness / Mathf.Max(0.01f, first.bounds.size.y);
@@ -962,7 +975,7 @@ namespace Aethoria.Stages
             Burst(at, strong ? 34 : 22, SparkWhite, new Color(1f, 0.75f, 0.35f, 1f), 3f, strong ? 11f : 8f, 0.25f, 1.6f);
             Burst(at, strong ? 14 : 8, SparkRed, SparkViolet, 2f, 7f, 0.25f, 1.2f);
             var flash = FxUtil.MakeSprite("ClashFlash", FxUtil.SoftCircleSprite, at, new Color(1f, 0.95f, 0.9f, 0.95f), FxOrder + 2);
-            flash.sharedMaterial = FxUtil.SpriteMaterial;
+            flash.sharedMaterial = Aethoria.Fx.FxUtil.MaterialFor(flash.sprite != null ? flash.sprite.texture : null);
             duelObjects.Add(flash.gameObject);
             StartCoroutine(FadeSprite(flash, strong ? 2.6f : 1.8f, 0.14f));
             if (strong) Ring(at, 2.6f, new Color(1f, 0.85f, 0.8f, 0.8f));
@@ -1066,7 +1079,7 @@ namespace Aethoria.Stages
             var ghost = FxUtil.MakeSprite("DuelAfterimage", source.sprite, source.transform.position, color, source.sortingOrder - 1);
             ghost.transform.localScale = source.transform.lossyScale;
             ghost.flipX = source.flipX;
-            ghost.sharedMaterial = FxUtil.SpriteMaterial;
+            ghost.sharedMaterial = Aethoria.Fx.FxUtil.MaterialFor(ghost.sprite != null ? ghost.sprite.texture : null);
             duelObjects.Add(ghost.gameObject);
             StartCoroutine(FadeSprite(ghost, 1f, 0.18f, scaleUp: false));
         }
@@ -1104,7 +1117,7 @@ namespace Aethoria.Stages
             if (slash != null)
             {
                 var sr = slash.GetComponent<SpriteRenderer>();
-                sr.sharedMaterial = FxUtil.SpriteMaterial;
+                sr.sharedMaterial = Aethoria.Fx.FxUtil.MaterialFor(sr.sprite != null ? sr.sprite.texture : null);
                 sr.color = SlashRed;
                 float w = sr.sprite != null ? sr.sprite.bounds.size.x : 1f;
                 float s = length / Mathf.Max(0.01f, w);
@@ -1117,7 +1130,7 @@ namespace Aethoria.Stages
         private static void MakeLinePart(Transform root, float length, float thickness, Color color, int order)
         {
             var sr = FxUtil.MakeSprite("Part", FxUtil.SoftCircleSprite, root.position, color, order, root);
-            sr.sharedMaterial = FxUtil.SpriteMaterial;
+            sr.sharedMaterial = Aethoria.Fx.FxUtil.MaterialFor(sr.sprite != null ? sr.sprite.texture : null);
             sr.transform.localScale = new Vector3(length, thickness, 1f);
         }
 
@@ -1136,7 +1149,7 @@ namespace Aethoria.Stages
         private Transform SpawnArtSlashLine(float fromX, float toX, float y)
         {
             var sr = FxUtil.MakeSprite("RedFlashLine", redFlashFrames[0], new Vector3((fromX + toX) * 0.5f, y, 0f), Color.white, FxOrder + 4);
-            sr.sharedMaterial = FxUtil.SpriteMaterial;
+            sr.sharedMaterial = Aethoria.Fx.FxUtil.MaterialFor(sr.sprite != null ? sr.sprite.texture : null);
             float length = Mathf.Abs(toX - fromX) * 1.15f; // 그림 양 끝이 옅어지므로 조금 길게
             float s = length / Mathf.Max(0.01f, redFlashFrames[0].bounds.size.x);
             sr.transform.localScale = new Vector3(s, s, 1f);
@@ -1254,7 +1267,7 @@ namespace Aethoria.Stages
                 whiteSprite = Sprite.Create(tex, new Rect(0, 0, 4, 4), new Vector2(0.5f, 0.5f), 4f);
             }
             darken = FxUtil.MakeSprite("DuelDarken", whiteSprite, Vector3.zero, new Color(0f, 0f, 0f, 0f), DarkenOrder);
-            darken.sharedMaterial = FxUtil.SpriteMaterial;
+            darken.sharedMaterial = Aethoria.Fx.FxUtil.MaterialFor(darken.sprite != null ? darken.sprite.texture : null);
             darken.transform.localScale = new Vector3(200f, 120f, 1f);
         }
 

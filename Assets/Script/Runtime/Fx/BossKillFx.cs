@@ -98,7 +98,7 @@ namespace Aethoria.Fx
                 whiteSprite = Sprite.Create(Texture2D.whiteTexture, new Rect(0, 0, 4, 4), new Vector2(0.5f, 0.5f), 4f);
             var veil = FxUtil.MakeSprite("BossKillImpact", whiteSprite,
                 new Vector3(cam.transform.position.x, cam.transform.position.y, 0f), new Color(0f, 0f, 0f, 0.88f), ImpactOrder);
-            veil.sharedMaterial = FxUtil.SpriteMaterial;
+            veil.sharedMaterial = Aethoria.Fx.FxUtil.MaterialFor(veil.sprite != null ? veil.sprite.texture : null);
             veil.transform.localScale = new Vector3(200f, 120f, 1f);
             yield return new WaitForSecondsRealtime(ImpactTime);
             for (float t = 0f; t < 0.15f && veil != null; t += Time.unscaledDeltaTime)

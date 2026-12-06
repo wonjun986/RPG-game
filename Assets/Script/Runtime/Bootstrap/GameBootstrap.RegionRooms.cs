@@ -356,7 +356,9 @@ namespace Aethoria.Bootstrap
             monster.transform.localScale = new Vector3(monster.transform.localScale.x * 1.35f, monster.transform.localScale.y * 1.35f, 1f);
             var sr = monster.GetComponent<SpriteRenderer>();
             if (sr != null) monster.gameObject.AddComponent<EliteTint>().Initialize(sr);
-            RoomArt.Dot(monster.transform, "RedAura", (Vector2)monster.transform.position + Vector2.up * 0.9f, 2.4f, new Color(1f, 0.15f, 0.15f, 0.25f), -6);
+            var col = monster.GetComponent<BoxCollider2D>();
+            float auraW = col != null ? Mathf.Max(1.6f, col.size.x * Mathf.Abs(monster.transform.lossyScale.x) * 1.5f) : 2.2f;
+            EliteAura.Attach(monster.transform, new Vector2(monster.transform.position.x, c.FloorY), auraW);
 
             var root = c.Root;
             int floorY = c.FloorY;
@@ -650,9 +652,9 @@ namespace Aethoria.Bootstrap
                     break;
                 case "bells":
                     // 시간 안에 돌 종 세 개를 모두 쳐야 한다: 바닥 → 중간 발판 → 높은 발판.
-                    RP(c, Plat.Mid, 0f, 3.0f);
-                    RP(c, Plat.Small, 4f, 5.4f);
-                    SpawnTimedSwitches(c, "돌 종", new[] { new Vector2(-10f, 0f), new Vector2(0f, 3.0f), new Vector2(4f, 5.4f) },
+                    RP(c, Plat.Mid, 0f, 2.6f);
+                    RP(c, Plat.Small, 4f, 4.9f);
+                    SpawnTimedSwitches(c, "돌 종", new[] { new Vector2(-10f, 0f), new Vector2(0f, 2.6f), new Vector2(4f, 4.9f) },
                         new Color(1f, 0.9f, 0.45f), new Color(0.45f, 0.45f, 0.4f), 6f, FlagPlainsBells, 9f, "plains_2",
                         "세 종이 함께 울린다... 철창이 열렸다!", "plains_bell_off", "plains_bell_on");
                     break;

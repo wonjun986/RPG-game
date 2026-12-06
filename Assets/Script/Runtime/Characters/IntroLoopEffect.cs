@@ -28,7 +28,7 @@ namespace Aethoria.Characters
             var fx = go.AddComponent<IntroLoopEffect>();
             fx.sr = go.AddComponent<SpriteRenderer>();
             fx.sr.sortingOrder = sortingOrder;
-            fx.sr.sharedMaterial = Aethoria.Fx.FxUtil.SpriteMaterial; // 마력 빛이라 조명과 상관없이 밝게
+            fx.sr.sharedMaterial = Aethoria.Fx.FxUtil.MaterialFor(fx.sr.sprite != null ? fx.sr.sprite.texture : null); // 마력 빛이라 조명과 상관없이 밝게
             fx.frames = frames;
             fx.loopFrom = Mathf.Clamp(loopFrom, 0, frames.Length - 1);
             fx.frameTime = Mathf.Max(0.01f, frameTime);

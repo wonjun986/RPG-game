@@ -114,6 +114,7 @@ namespace Aethoria.Bootstrap
                 go.AddComponent<MonsterAttackSpriteAnimator>().Configure($"Art/Monsters/{kind.Folder}/Attack", kind.AttackDuration);
                 go.AddComponent<Monster>().AssignData(data);
                 go.AddComponent<MonsterAI>().Configure(kind.MoveSpeed, kind.AttackInterval, kind.HitTiming, kind.ContactRange);
+                if (kind == MossBoar) go.AddComponent<MonsterChargeAttack>(); // 멧돼지: 떨어져 있으면 가끔 돌진(2026-12-06)
                 go.AddComponent<MonsterHealthBar>().Configure(newWidth: kind.HealthBarWidth, newVerticalOffset: 0.15f);
             }
         }

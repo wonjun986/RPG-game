@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using Aethoria.Save;
 using UnityEngine.UI;
 using Aethoria.Characters;
 using Aethoria.UI;
@@ -781,13 +782,12 @@ namespace Aethoria.Stages
             var keyboard = Keyboard.current;
             if (keyboard == null) return;
 
-            if (keyboard.leftArrowKey.isPressed) moveInput.x -= 1f;
-            if (keyboard.rightArrowKey.isPressed) moveInput.x += 1f;
-            if (keyboard.downArrowKey.isPressed) moveInput.y -= 1f;
-            if (keyboard.upArrowKey.isPressed) moveInput.y += 1f;
+            moveInput.x = KeyBindings.Horizontal();
+            if (KeyBindings.Held(GameAction.Down)) moveInput.y -= 1f;
+            if (KeyBindings.Held(GameAction.Jump)) moveInput.y += 1f;
             moveInput = moveInput.normalized;
 
-            if ((keyboard.leftShiftKey.wasPressedThisFrame || keyboard.rightShiftKey.wasPressedThisFrame)
+            if (KeyBindings.Pressed(GameAction.Dash)
                 && !IsDashing && Time.time >= dashReadyTime)
             {
                 dashRequested = true;

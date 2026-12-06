@@ -137,6 +137,7 @@ namespace Aethoria.UI
             var dim = MakeFull("DuelDim", new Color(0f, 0f, 0f, 0f));
             var size = cutLayer.rect.size;
             bool skipped = false;
+            BgmPlayer.FadeTo(musicLevel * 0.25f, 0.3f); // 시선이 마주치는 동안 음악이 숨을 죽인다
 
             for (float t = 0f; t < 0.2f; t += Time.unscaledDeltaTime)
             {
@@ -227,6 +228,7 @@ namespace Aethoria.UI
                     yield return null;
                 }
             }
+            BgmPlayer.FadeTo(musicLevel, 1.2f);
             ClearCutIns();
             if (skipped) onSkip();
         }

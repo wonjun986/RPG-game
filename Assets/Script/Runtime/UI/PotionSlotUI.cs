@@ -2,6 +2,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using Aethoria.Characters;
 using Aethoria.Data;
+using Aethoria.Save;
 
 namespace Aethoria.UI
 {
@@ -78,7 +79,13 @@ namespace Aethoria.UI
             capRect.anchoredPosition = new Vector2(2f, -2f); // 왼쪽 위 보석 위에 얹는다
             capRect.sizeDelta = new Vector2(22f, 22f);
             var keyText = MakeText("Key", capRect, 12, new Color(1f, 0.88f, 0.55f), TextAnchor.MiddleCenter);
-            keyText.text = "F";
+            keyText.text = KeyBindings.Label(GameAction.Potion);
+            keyText.horizontalOverflow = HorizontalWrapMode.Wrap;
+            keyText.resizeTextForBestFit = true;
+            keyText.resizeTextMinSize = 7;
+            keyText.resizeTextMaxSize = 12;
+            KeyBindings.Changed += RefreshKeyLabel;
+            potionKeyText = keyText;
 
             countText = MakeText("Count", slot, 16, Color.white, TextAnchor.LowerRight);
             var countRect = countText.rectTransform;
@@ -87,6 +94,15 @@ namespace Aethoria.UI
             countRect.offsetMin = new Vector2(2f, 6f);
             countRect.offsetMax = new Vector2(-10f, -2f);
         }
+
+        private Text potionKeyText;
+
+        private void RefreshKeyLabel()
+        {
+            if (potionKeyText != null) potionKeyText.text = KeyBindings.Label(GameAction.Potion);
+        }
+
+        private void OnDestroy() => KeyBindings.Changed -= RefreshKeyLabel;
 
         private void Update()
         {

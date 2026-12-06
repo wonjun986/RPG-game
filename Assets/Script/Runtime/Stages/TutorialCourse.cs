@@ -79,14 +79,19 @@ namespace Aethoria.Stages
         }
     }
 
-    // 붉은 달의 가시덤불: 플레이어가 다가오면 땅에서 솟아오른다(Erupt). 충돌체가 아니라 영역으로만 판정해서,
+    // 붉은 달의 가시나무: 플레이어가 다가오면 땅을 뚫고 거대한 가시나무가 솟아오른다(Erupt — Art/Props/TutorialThornTree 8장,
+    // 2026-12-06. 그림이 없으면 예전처럼 코드로 그린 붉은 가시 다발). 충돌체가 아니라 영역으로만 판정해서,
     // 대시(무적) 중에는 그대로 뚫고 지나가고, 대시가 아닐 때 닿으면 들어온 쪽으로 밀려나며 조금 아프다.
     // 튜토리얼이라 이 가시로는 쓰러지지 않는다(체력 1은 남긴다).
     public class BloodThornWall : MonoBehaviour
     {
         public const float Width = 1.1f;
         public const float Height = 4.3f;
-        private const float GrowDuration = 0.35f;
+        private const float GrowDuration = 0.56f;           // 솟는 8장(장당 0.07초). 다 솟은 뒤부터 막는다
+        private const string TreePath = "Art/Props/TutorialThornTree";
+        private const float TreeFrameTime = 0.07f;
+        private const float BlockFromGrow = 0.3f;
+        private const float TreeIdleFrameTime = 0.35f;     // 다 자란 뒤 마지막 두 장을 천천히 번갈아(숨 쉬듯)
         private const float HitDamage = 6f;
         private const float HitGap = 0.6f;
 
@@ -101,6 +106,9 @@ namespace Aethoria.Stages
         private readonly List<Transform> spikes = new List<Transform>();
         private readonly List<Vector2> spikeSizes = new List<Vector2>();
         private SpriteRenderer glow;
+        private SpriteRenderer tree;
+        private Sprite[] treeFrames;
+        private float dashFlash = -10f;   // 대시로 뚫고 지나간 순간(나무가 붉게 번쩍인다)
         private bool erupted;
         private float eruptTime;
         private float lastHit = -10f;
@@ -131,6 +139,21 @@ namespace Aethoria.Stages
 
             glow = RoomArt.Dot(transform, "ThornGlow", center, 3.4f, new Color(0.9f, 0.05f, 0.1f, 0f), -4);
             glow.transform.localScale = new Vector3(2.4f, Height * 1.1f, 1f);
+
+            treeFrames = Resources.LoadAll<Sprite>(TreePath);
+            System.Array.Sort(treeFrames, (a, b) => string.CompareOrdinal(a.name, b.name));
+            if (treeFrames.Length > 0)
+            {
+                var treeGO = new GameObject("ThornTree", typeof(SpriteRenderer));
+                treeGO.transform.SetParent(transform);
+                treeGO.transform.position = new Vector3(center.x, center.y - Height / 2f, 0f);
+                tree = treeGO.GetComponent<SpriteRenderer>();
+                tree.sprite = treeFrames[0];
+                tree.sharedMaterial = Aethoria.Fx.FxUtil.MaterialFor(tree.sprite.texture);
+                tree.sortingOrder = 3;
+                tree.enabled = false;   // 솟기 전엔 땅속에
+                return;
+            }
 
             // 같은 모양이 매번 나오도록 씨앗을 고정한다. 아래쪽은 위를 향하고, 위로 갈수록 옆으로 뻗은 가시가 섞인다.
             var rng = new System.Random(7);
@@ -184,14 +207,27 @@ namespace Aethoria.Stages
                 float sway = 1f + 0.04f * Mathf.Sin(Time.time * 3f + i);
                 spikes[i].localScale = new Vector3(spikeSizes[i].x, spikeSizes[i].y * eased * sway, 1f);
             }
-            glow.color = new Color(0.9f, 0.05f, 0.1f, grow * (0.22f + 0.08f * Mathf.Sin(Time.time * 4f)));
+            // 가시나무 그림이 있으면 뒤의 붉은 빛무리는 아주 옅게만(진하면 딱딱한 타원으로 보인다). 대시로 뚫릴 때만 잠깐 달아오른다.
+            float glowBase = tree != null ? 0.06f : 0.22f;
+            glow.color = new Color(0.9f, 0.05f, 0.1f, grow * (glowBase + glowBase * 0.35f * Mathf.Sin(Time.time * 4f)));
+            if (tree != null) AnimateTree(Time.time - eruptTime);
 
-            if (grow < 1f || player == null || player.IsDead || playerCollider == null) return;
-            if (dash != null && dash.IsDashing) return;
+            // 가시나무는 솟기 시작하자마자(세 번째 장쯤, 이미 키를 넘는다) 막는다. 다 솟을 때까지 기다리면 그 틈에 지나가 버렸다.
+            if (grow < BlockFromGrow || player == null || player.IsDead || playerCollider == null) return;
 
             var b = playerCollider.bounds;
             bool overlapping = b.max.x > Left + 0.1f && b.min.x < Right - 0.1f && b.min.y < center.y + Height / 2f;
             if (!overlapping) return;
+            if (dash != null && dash.IsDashing)
+            {
+                // 대시로 뚫고 지나가는 중: 나무가 붉게 번쩍이고 가시 사이로 붉은 기운이 튄다(한 번만).
+                if (Time.time - dashFlash > 0.5f)
+                {
+                    dashFlash = Time.time;
+                    PuffFx.Spawn(transform, new Vector3(center.x, b.center.y, 0f), 0.25f, 1.3f, new Color(1f, 0.2f, 0.2f, 0.7f), 0.4f, 0.9f, 5);
+                }
+                return;
+            }
 
             // 들어온 쪽(가운데보다 어느 쪽에 있나)으로 밀어낸다. 대시가 가운데를 넘긴 채 끝났다면 건너간 것으로 쳐 준다.
             bool fromLeft = b.center.x < center.x;
@@ -214,6 +250,19 @@ namespace Aethoria.Stages
             var follow = Camera.main != null ? Camera.main.GetComponent<CameraFollow>() : null;
             if (follow != null) follow.Shake(0.15f, 0.08f);
             Blocked?.Invoke();
+        }
+
+        // 솟는 8장을 한 번 재생한 뒤 마지막 두 장을 천천히 번갈아 숨 쉬게 한다. 대시로 뚫리면 잠깐 붉게 달아오른다.
+        private void AnimateTree(float age)
+        {
+            tree.enabled = true;
+            int count = treeFrames.Length;
+            int frame = (int)(age / TreeFrameTime);
+            if (frame >= count) frame = count - 2 + (int)((age - count * TreeFrameTime) / TreeIdleFrameTime) % 2;
+            tree.sprite = treeFrames[Mathf.Clamp(frame, 0, count - 1)];
+            float flash = Mathf.Clamp01(1f - (Time.time - dashFlash) / 0.35f);
+            tree.color = Color.Lerp(Color.white, new Color(1f, 0.45f, 0.45f), flash);
+            if (flash > 0f) glow.color = new Color(0.95f, 0.1f, 0.12f, Mathf.Max(glow.color.a, 0.3f * flash));
         }
     }
 
