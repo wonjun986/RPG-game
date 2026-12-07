@@ -118,6 +118,7 @@ namespace Aethoria.Fx
                 Dust(Feet, 8 + Mathf.RoundToInt(impact * 8f), 1.6f + impact * 2f, 0.35f + impact * 0.25f, 180f);
                 squashTimer = impact > 0.35f ? 0f : squashTimer;
                 LandFx(impact);
+                if (-minVerticalVelocity >= HeavyLandSpeed) HeavyLandFx();
             }
             if (grounded) { airTime = 0f; minVerticalVelocity = 0f; }
             wasGrounded = grounded;
@@ -217,6 +218,29 @@ namespace Aethoria.Fx
             else if (OnGrassField)
             {
                 GrassKick(feet, facing, 2 + (stepCount % 2), 1f);
+            }
+        }
+
+        // 높은 곳에서 떨어진 묵직한 착지(2026-12-08): 일반 점프(낙하 속도 약 11)·2단 점프(약 16)로는 나오지 않고,
+        // 절벽 같은 높은 곳에서 떨어졌을 때만 화면이 짧게 흔들리고 발밑 양옆으로 흙먼지가 낮게 뿜어진다.
+        private const float HeavyLandSpeed = 17f;
+
+        private void HeavyLandFx()
+        {
+            if (movement.IsInputLocked) return; // 연출 중 강제 이동은 빼고
+            var cam = Camera.main != null ? Camera.main.GetComponent<CameraFollow>() : null;
+            if (cam != null) cam.Shake(0.16f, 0.08f);
+            Vector2 feet = Feet;
+            foreach (float side in new[] { 0f, 180f })
+            {
+                FxUtil.Burst(feet + new Vector2(0f, 0.04f), new FxUtil.BurstSpec
+                {
+                    count = 7, lifeMin = 0.4f, lifeMax = 0.7f, speedMin = 2.5f, speedMax = 4.5f,
+                    sizeMin = 0.25f, sizeMax = 0.45f, sizeEnd = 2.2f, gravity = -0.03f, drag = 5f,
+                    arcStart = side - 8f, arc = 16f, radius = 0.1f,
+                    colorA = DustColor(0.6f), colorB = DustColor(0.4f),
+                    texture = FxUtil.SoftCircle, sortingOrder = Order + 1,
+                });
             }
         }
 

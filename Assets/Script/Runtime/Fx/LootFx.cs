@@ -53,6 +53,7 @@ namespace Aethoria.Fx
             if (item == null) return;
             SpawnItem(from, floorY, item);
             Color color = RarityColor(item.rarity);
+            SkyBeam.Spawn(new Vector2(from.x, floorY), color);
             FxUtil.Burst(from, new FxUtil.BurstSpec
             {
                 count = 36, lifeMin = 0.5f, lifeMax = 1.1f, speedMin = 2.5f, speedMax = 7f,
@@ -97,6 +98,51 @@ namespace Aethoria.Fx
         private float magnetSpeed;
         private int bounces;
         private float sparkleTimer;
+
+        // 확률 장비 드롭의 큰 빛기둥(2026-12-08). 아이콘에 붙은 작은 기둥은 아이템이 금방 빨려 들어오며 같이 사라져서,
+        // 떨어진 자리 바닥에 따로 화면 위까지 솟는 등급 색 기둥을 세운다: 가늘게 솟아 → 굵어졌다가 → 일렁이며 버티고 → 가늘어지며 사라진다.
+        private class SkyBeam : MonoBehaviour
+        {
+            private const float Height = 12f;
+            private const float Width = 1.1f;
+            private const float RiseTime = 0.18f, HoldTime = 1.1f, FadeTime = 0.5f;
+
+            private SpriteRenderer outer, core;
+            private Color color;
+            private float age;
+
+            public static void Spawn(Vector2 floorPoint, Color color)
+            {
+                var go = new GameObject("RareDropSkyBeam");
+                go.transform.position = floorPoint;
+                var beam = go.AddComponent<SkyBeam>();
+                beam.color = color;
+                beam.outer = FxUtil.MakeSprite("Outer", FxUtil.PillarSprite, floorPoint, color, SortingOrder - 1, go.transform);
+                beam.core = FxUtil.MakeSprite("Core", FxUtil.PillarSprite, floorPoint, Color.white, SortingOrder - 1, go.transform);
+                beam.Apply(0f);
+            }
+
+            private void Update()
+            {
+                age += Time.deltaTime;
+                if (age >= RiseTime + HoldTime + FadeTime) { Destroy(gameObject); return; }
+                Apply(age);
+            }
+
+            private void Apply(float t)
+            {
+                Vector2 native = FxUtil.PillarSprite.bounds.size;
+                float rise = Mathf.Clamp01(t / RiseTime);
+                float fade = Mathf.Clamp01((t - RiseTime - HoldTime) / FadeTime);
+                float width = Width * Mathf.Lerp(0.25f, 1f, rise * rise) * (1f - fade * 0.85f) * (1f + Mathf.Sin(t * 14f) * 0.05f);
+                float height = Height * (1f - (1f - rise) * (1f - rise));
+                float alpha = (1f - fade) * (0.75f + Mathf.Sin(t * 9f) * 0.1f);
+                outer.transform.localScale = new Vector3(width / native.x, height / native.y, 1f);
+                core.transform.localScale = new Vector3(width * 0.35f / native.x, height / native.y, 1f);
+                outer.color = new Color(color.r, color.g, color.b, 0.6f * alpha);
+                core.color = new Color(1f, 1f, 1f, 0.55f * alpha);
+            }
+        }
 
         private void Init(Vector2 v, float floor, float delay, float scale, SpriteRenderer pillarRenderer, Color c, bool sparkle)
         {
