@@ -116,6 +116,7 @@ namespace Aethoria.Stages
             pile = TutorialCourse.LogPile(root, PileX, floorY);
             thorns = BloodThornWall.Spawn(root, ThornX, floorY, player);
             thorns.Blocked += HandleThornBlocked;
+            Aethoria.Characters.CharacterAttack2D.AttackSealed = true;
 
             // 스토리가 끝나기 전부터 눈을 감은 채로 둔다(스토리 창이 닫히는 순간 숲이 그대로 보이지 않게).
             tutorialUI.SetEyesClosed(true);
@@ -143,6 +144,7 @@ namespace Aethoria.Stages
         {
             if (slowMotion) Time.timeScale = 1f;
             if (thorns != null) thorns.Blocked -= HandleThornBlocked;
+            Aethoria.Characters.CharacterAttack2D.AttackSealed = false;
             // 독백 도중 숲이 지워지면(관리자 이동 등) 묶인 조작을 풀어 준다.
             if (movement != null) movement.SetCutsceneLocked(false);
             if (walkAnimator != null) walkAnimator.OverrideFrame = null;
@@ -219,6 +221,7 @@ namespace Aethoria.Stages
             // ---- 전투 1: 정령 한 마리 ----
             Bark("...기척이다.");
             yield return new WaitForSeconds(0.6f);
+            Aethoria.Characters.CharacterAttack2D.AttackSealed = false;
             var first = SpawnSpirit(ArenaX(player.transform.position.x + 4.5f), skillFinishOnly: false);
             tutorialUI.ShowGuide(KeyBindings.Fill("[{Attack}] 공격"), AboveMonster(first));
             yield return WaitAllDead(new List<Monster> { first }, finalBlow: false);

@@ -7,12 +7,12 @@ namespace Aethoria.UI
     // 한 프레임에 여러 곳에서 불려도(예: 창을 열면서 첫 칸을 고름) 가장 중요한 소리 하나만 난다.
     public static class UiSfx
     {
-        public enum Kind { Move = 0, Confirm = 1, Cancel = 2, Open = 3, Close = 4, Error = 5, Anvil = 6, EnhanceSuccess = 7, EnhanceFail = 8 }
+        public enum Kind { Move = 0, Confirm = 1, Cancel = 2, Open = 3, Close = 4, Error = 5, Anvil = 6, EnhanceSuccess = 7, EnhanceFail = 8, PageTurn = 9 }
 
-        private static readonly string[] FileNames = { "ui_move", "ui_confirm", "ui_cancel", "ui_open", "ui_close", "ui_error", "enhance_hammer", "enhance_success", "enhance_fail" };
+        private static readonly string[] FileNames = { "ui_move", "ui_confirm", "ui_cancel", "ui_open", "ui_close", "ui_error", "enhance_hammer", "enhance_success", "enhance_fail", "page_turn" };
         // 같은 프레임에 겹치면 숫자가 큰 쪽이 이긴다.
-        private static readonly int[] Priority = { 0, 3, 3, 2, 2, 4, 5, 6, 6 };
-        private static readonly float[] Volume = { 0.55f, 0.55f, 0.5f, 0.5f, 0.45f, 0.5f, 0.7f, 0.7f, 0.6f };
+        private static readonly int[] Priority = { 0, 3, 3, 2, 2, 4, 5, 6, 6, 3 };
+        private static readonly float[] Volume = { 0.55f, 0.55f, 0.5f, 0.5f, 0.45f, 0.5f, 0.7f, 0.7f, 0.6f, 0.7f };
 
         private static AudioClip[] clips;
         private static AudioSource source;
@@ -68,11 +68,12 @@ namespace Aethoria.UI
 
         private static AudioClip Synthesize(Kind kind)
         {
-            float length = kind switch { Kind.Move => 0.06f, Kind.Confirm => 0.22f, Kind.Cancel => 0.16f, Kind.Open => 0.28f, Kind.Close => 0.18f, Kind.Anvil => 0.5f, Kind.EnhanceSuccess => 0.9f, Kind.EnhanceFail => 0.7f, _ => 0.2f };
+            float length = kind switch { Kind.Move => 0.06f, Kind.Confirm => 0.22f, Kind.Cancel => 0.16f, Kind.Open => 0.28f, Kind.Close => 0.18f, Kind.Anvil => 0.5f, Kind.EnhanceSuccess => 0.9f, Kind.EnhanceFail => 0.7f, Kind.PageTurn => 0.8f, _ => 0.2f };
             int n = (int)(Rate * length);
             var data = new float[n];
             var rng = new System.Random(1234 + (int)kind);
             float phase = 0f, phase2 = 0f;
+            float lp = 0f, lp2 = 0f;
             for (int i = 0; i < n; i++)
             {
                 float t = i / (float)Rate;
@@ -143,6 +144,19 @@ namespace Aethoria.UI
                         phase += 2f * Mathf.PI * Mathf.Lerp(330f, 140f, k) / Rate;
                         float crumble = (float)(rng.NextDouble() * 2 - 1) * 0.12f * Mathf.Exp(-t * 6f);
                         s = (Mathf.Sin(phase) * 0.4f + Mathf.Sin(phase * 0.5f) * 0.2f) * Mathf.Exp(-t * 3.5f) + crumble;
+                        break;
+                    }
+                    case Kind.PageTurn:
+                    {
+                        // 책장 넘기는 소리: 종이가 들리며 사각거리고(잔 바스락), 넘어가며 휙 쓸리다가, 끝에 살짝 "탁" 내려앉는다.
+                        float white = (float)(rng.NextDouble() * 2 - 1);
+                        lp += (white - lp) * 0.35f;   // 거친 잡음을 조금 눅여 종이 결처럼
+                        lp2 += (lp - lp2) * 0.08f;
+                        float hiss = lp - lp2;        // 낮은 웅웅거림을 빼서 사각거림만
+                        float swell = Mathf.Sin(Mathf.PI * Mathf.Clamp01(k / 0.78f));
+                        float crackle = rng.NextDouble() < 0.004 * swell ? 1f : 0f;
+                        float flap = t > 0.62f ? Mathf.Exp(-(t - 0.62f) * 38f) * (float)(rng.NextDouble() * 2 - 1) * 0.35f : 0f;
+                        s = hiss * 0.9f * swell * swell + crackle * white * 0.5f + flap;
                         break;
                     }
                     default:

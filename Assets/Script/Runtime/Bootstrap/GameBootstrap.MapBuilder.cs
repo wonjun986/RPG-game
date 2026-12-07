@@ -26,16 +26,17 @@ namespace Aethoria.Bootstrap
         }
 
         // 공중에 떠 있는 발판. surfaceY = 밟는 면의 월드 높이. folder = 조각 그림이 있는 Resources 폴더.
-        private static void SpawnPlatform(Transform parent, string spriteName, float x, float surfaceY, int surfaceFromTopPx,
+        private static GameObject SpawnPlatform(Transform parent, string spriteName, float x, float surfaceY, int surfaceFromTopPx,
             string folder = PlainsPropFolder)
         {
             var sprite = Resources.Load<Sprite>(folder + spriteName);
-            if (sprite == null) return;
+            if (sprite == null) return null;
 
             // 스프라이트 피벗은 하단 중앙이라, 밟는 면이 피벗보다 얼마나 위에 있는지 구해서 위치를 맞춘다.
             float surfaceAbovePivot = (sprite.rect.height - surfaceFromTopPx) / sprite.pixelsPerUnit;
             var go = CreatePropSprite(parent, spriteName, new Vector3(x, surfaceY - surfaceAbovePivot, 0f), out _, folder);
             AddOneWaySurface(go, sprite, surfaceAbovePivot);
+            return go;
         }
 
         private const string PlainsPropFolder = "Art/Props/Plains/";

@@ -135,6 +135,40 @@ namespace Aethoria.Stages
             var cam = Camera.main;
             cameraFollow = cam != null ? cam.GetComponent<CameraFollow>() : null;
             StartCoroutine(HideHealthBarOnceBuilt());
+            StartCoroutine(AutoApproach());
+        }
+
+        // 2026-12-07: 알리아스처럼 보스 맵에 들어오면 조작을 막고 네크로시아가 알아서 황금룡 쪽으로 걸어간다
+        // (진입로 땅울림·모래 흘러내림을 보며 걸어감). 연출 시작 거리(TriggerDistance)에 닿으면 Update가 연출을 연다.
+        // 연출을 본 적 있으면 Esc로 걷기까지 건너뛸 수 있다.
+        private const float ApproachMaxSeconds = 12f; // 무언가에 막혀도 조작이 영영 잠기지 않게
+
+        private IEnumerator AutoApproach()
+        {
+            yield return null; // 맵 배치·플레이어 위치가 자리 잡은 뒤에 시작
+            if (started || player == null || playerMovement == null || dragon == null) yield break;
+
+            playerMovement.SetCutsceneLocked(true);
+            for (float t = 0f; t < ApproachMaxSeconds && !started; t += Time.deltaTime)
+            {
+                if (player == null || player.IsDead) break;
+                if (SkipPressed())
+                {
+                    skipped = true;
+                    break;
+                }
+                playerMovement.SetCutsceneWalk(dragon.transform.position.x >= player.transform.position.x ? 1f : -1f);
+                yield return null;
+            }
+            playerMovement.SetCutsceneWalk(0f);
+            if (started) yield break; // 연출(Run)이 이어받았다(Run이 조작 잠금을 유지한다)
+
+            if (skipped && player != null && !player.IsDead)
+            {
+                started = true;
+                StartCoroutine(Run()); // skipped라 곧장 SkipToBattle로 넘어간다
+            }
+            else playerMovement.SetCutsceneLocked(false);
         }
 
         // 머리 위 체력바(MonsterHealthBar)는 Start에서 만들어져 Initialize 때는 아직 없다. 한 프레임 뒤에 다시 숨긴다.

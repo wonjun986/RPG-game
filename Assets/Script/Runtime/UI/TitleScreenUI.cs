@@ -22,9 +22,11 @@ namespace Aethoria.UI
         private static readonly Vector2 ContinueMax = new Vector2(0.95f, 0.422f);
         private static readonly Vector2 SettingsMin = new Vector2(0.65f, 0.320f);
         private static readonly Vector2 SettingsMax = new Vector2(0.95f, 0.362f);
-        // EXTRAS를 뺀 뒤(2026-11-30) EXIT 글자를 EXTRAS 자리로 올렸다(Title_MenuText에서 54px 위).
-        private static readonly Vector2 ExitMin = new Vector2(0.65f, 0.262f);
-        private static readonly Vector2 ExitMax = new Vector2(0.95f, 0.312f);
+        // EXTRAS(2026-12-06 다시 넣음): 오프닝 스토리 다시 보기. EXIT는 그 아래 줄.
+        private static readonly Vector2 ExtrasMin = new Vector2(0.65f, 0.264f);
+        private static readonly Vector2 ExtrasMax = new Vector2(0.95f, 0.308f);
+        private static readonly Vector2 ExitMin = new Vector2(0.65f, 0.205f);
+        private static readonly Vector2 ExitMax = new Vector2(0.95f, 0.255f);
 
         // 십자가 커서를 더하면서 빛줄기는 옅게 깐다(글자 양옆 십자가가 주인공).
         private static readonly Color GlowColor = new Color(0.72f, 0.5f, 1f, 0.42f);
@@ -34,11 +36,11 @@ namespace Aethoria.UI
         private static readonly Vector2 CursorCrossSize = new Vector2(20f, 34f); // 기준 해상도 1280x720
         private const float CursorCrossGap = 12f;      // 글자 끝에서 십자가까지
         private const float CursorSlideIn = 14f;       // 나타날 때 바깥에서 안쪽으로 미끄러져 들어오는 거리
-        // 메뉴 글자(Title_MenuText) 각 줄의 좌우 끝(화면 비율). GAME START, CONTINUE, SETTINGS, EXIT 순서.
+        // 메뉴 글자(Title_MenuText) 각 줄의 좌우 끝(화면 비율). GAME START, CONTINUE, SETTINGS, EXTRAS, EXIT 순서.
         private static readonly Vector2[] MenuTextSpans =
         {
             new Vector2(0.7147f, 0.8200f), new Vector2(0.7255f, 0.8098f), new Vector2(0.7291f, 0.8074f),
-            new Vector2(0.7494f, 0.7871f),
+            new Vector2(0.7380f, 0.7990f), new Vector2(0.7494f, 0.7871f),
         };
         private RectTransform[,] cursorCrosses;
         private RawImage[,] cursorCrossImages;
@@ -54,6 +56,7 @@ namespace Aethoria.UI
 
         private SaveScreenUI loadScreen;
         private SettingsUI settingsUI;
+        private StoryIntroUI storyReplay;
 
 
         // onContinue: 불러오기 화면에서 고른 슬롯 번호(1~5)를 넘겨받는다.
@@ -122,15 +125,19 @@ namespace Aethoria.UI
                 else ShowAlert("저장된 데이터가 없습니다.");
             });
             var settingsButton = BuildButton(menuParent, "SettingsButton", SettingsMin, SettingsMax, OpenSettings);
+            var extrasButton = BuildButton(menuParent, "ExtrasButton", ExtrasMin, ExtrasMax, OpenExtras);
             var exitButton = BuildButton(menuParent, "ExitButton", ExitMin, ExitMax, Application.Quit);
 
-            SetupMenuSelection(new[] { gameStartButton, continueButton, settingsButton, exitButton }, hasSave ? 1 : 0);
+            SetupMenuSelection(new[] { gameStartButton, continueButton, settingsButton, extrasButton, exitButton }, hasSave ? 1 : 0);
             // 메뉴 글자만 따로 뽑은 레이어(UI/Title_MenuText.png)를 빛 위에 다시 덮어 글자가 가려지지 않게 한다.
             BuildBackground(menuParent, "UI/Title/Title_MenuText").GetComponent<RawImage>().raycastTarget = false;
 
             if (!hasSave) BuildContinueDimmer(menuParent);
             BuildAlert(canvasGO.transform);
             settingsUI = SettingsUI.Create(canvasGO.transform);
+            // EXTRAS의 오프닝 다시 보기: 새 게임과 같은 도입 스토리를 타이틀 위에 띄운다.
+            storyReplay = canvasGO.AddComponent<StoryIntroUI>();
+            storyReplay.Initialize();
 
             // CONTINUE를 누르면 노아의 저장 화면과 같은 슬롯 창을 불러오기 모드로 띄운다.
             loadScreen = canvasGO.AddComponent<SaveScreenUI>();
@@ -758,6 +765,27 @@ namespace Aethoria.UI
             });
         }
 
+        // EXTRAS: 다시 볼 수 있는 것 목록(지금은 오프닝 스토리 하나).
+        private void OpenExtras()
+        {
+            if (storyReplay == null || storyReplay.IsOpen) return;
+            if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
+            ChoicePopup.Ask("EXTRAS", PlayStoryReplay, confirmLabel: "오프닝 다시 보기", cancelLabel: "닫기",
+                subMessage: "새 게임을 시작할 때 나오는 도입 스토리를 다시 봅니다.");
+        }
+
+        private void PlayStoryReplay()
+        {
+            if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
+            storyReplay.Play(() =>
+            {
+                // 스토리가 끝나면 타이틀 곡을 다시 서서히 올린다.
+                Aethoria.Bootstrap.BgmPlayer.Play(Aethoria.Bootstrap.GameBootstrap.TitleBgmPath, 0f);
+                Aethoria.Bootstrap.BgmPlayer.FadeTo(0f, 0f);
+                Aethoria.Bootstrap.BgmPlayer.FadeTo(1f, 2f);
+            });
+        }
+
         // 저장이 없을 때 CONTINUE 글자 위를 반투명하게 덮어 비활성처럼 보이게 한다(클릭은 버튼이 받는다).
         private static void BuildContinueDimmer(Transform parent)
         {
@@ -965,7 +993,8 @@ namespace Aethoria.UI
 
             var eventSystem = EventSystem.current;
             bool settingsOpen = settingsUI != null && (settingsUI.IsOpen || settingsUI.ClosedThisFrame);
-            bool dialogOpen = ChoicePopup.ConsumesInput || (loadScreen != null && loadScreen.IsOpen) || settingsOpen;
+            bool replaying = storyReplay != null && storyReplay.IsOpen;
+            bool dialogOpen = ChoicePopup.ConsumesInput || (loadScreen != null && loadScreen.IsOpen) || settingsOpen || replaying;
             if (eventSystem != null && !dialogOpen)
             {
                 int index = System.Array.FindIndex(menuButtons, b => b.gameObject == eventSystem.currentSelectedGameObject);
@@ -984,7 +1013,7 @@ namespace Aethoria.UI
                     else if (zPressed && menuButtons[selectedIndex].interactable) menuButtons[selectedIndex].onClick.Invoke();
                 }
             }
-            zBlockedLastFrame = settingsOpen || ChoicePopup.ConsumesInput || (loadScreen != null && loadScreen.IsOpen);
+            zBlockedLastFrame = settingsOpen || replaying || ChoicePopup.ConsumesInput || (loadScreen != null && loadScreen.IsOpen);
 
             float pulse = 0.75f + 0.25f * Mathf.Sin(Time.unscaledTime * 4f);
             for (int i = 0; i < menuGlows.Length; i++)

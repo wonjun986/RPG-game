@@ -11,7 +11,7 @@ namespace Aethoria.UI
     //   가로 그림 — 화면 가득 깔고 아래쪽 띠에 문장. 세로 그림 — 왼쪽에 통째로 보여 주고 오른쪽에 문장.
     //   그림 없는 장 — 검은 화면 가운데에 문장만.
     // Z/Enter: 쓰는 중이면 문장을 한 번에 다 보여주고, 다 썼으면 다음 장. Esc: 남은 스토리를 전부 건너뛴다.
-    // 그림이 바뀌는 장에서는 화면이 어두워졌다가 다시 밝아지고, 같은 그림이 이어지면 문장만 바뀐다.
+    // 그림이 바뀌는 장에서는 책장이 넘어가고(StoryIntroUI.Book.cs), 같은 그림이 이어지면 문장만 바뀐다.
     // 시간 정지와 무관하게 돌도록 전부 실시간으로 잰다.
     // 연출(2026-11-30): 장면마다 그림이 아주 천천히 확대·이동하고(SceneMotion), 그림 위로 분위기 입자(영혼 불빛·핏빛 불씨·
     // 낙엽·먼지)가 떠다닌다. "사신의 낫이 꺾였다" 장은 번쩍임과 흔들림으로 강조한다(Impact). 마지막에는 검은 화면 문장 뒤에
@@ -114,6 +114,9 @@ namespace Aethoria.UI
         private const float FirstFadeDuration = 1.8f;   // 첫 장은 천천히 밝아진다
         private const float TextFadeSeconds = 0.25f;    // 같은 그림에서 문장이 바뀔 때 앞 문장이 스러지는 시간
         private const string HeartbeatSfx = "Audio/Sfx/low_hp_heartbeat";
+        // 도입 스토리 전용 곡(Sound/Game Bgm/1_시스템/스토리 도입). 파일이 아직 없으면 튜토리얼 숲 곡을 튼다.
+        private const string StoryBgmPath = "Audio/Bgm/story_intro";
+        private const string StoryBgmFallbackPath = "Audio/Bgm/tutorial_forest";
 
         private GameObject panel;
         private RawImage illustration;
@@ -168,7 +171,6 @@ namespace Aethoria.UI
             illustrationArea.SetParent(rect, false);
             Stretch(illustrationArea);
 
-            BuildPreviousIllustration();
             var illustGO = new GameObject("Illustration", typeof(RectTransform), typeof(RawImage), typeof(AspectRatioFitter));
             var illustRect = (RectTransform)illustGO.transform;
             illustRect.SetParent(illustrationArea, false);
@@ -179,6 +181,7 @@ namespace Aethoria.UI
             illustrationFitter = illustGO.GetComponent<AspectRatioFitter>();
             illustrationFitter.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
             areaGO.AddComponent<RectMask2D>(); // 확대·흔들림으로 그림이 칸 밖으로 나가지 않게
+            BuildPageLayers(); // 책장 넘김(그림 위, 입자 아래)
 
             // 분위기 입자 층(그림 위, 문장 띠 아래).
             var moteGO = new GameObject("Motes", typeof(RectTransform));
@@ -263,6 +266,7 @@ namespace Aethoria.UI
         public void Play(System.Action finished = null)
         {
             onFinished = finished;
+            Aethoria.Bootstrap.BgmPlayer.Play(StoryBgmPath, 0f, fallbackPath: StoryBgmFallbackPath);
             panel.SetActive(true);
             // 다른 HUD 요소보다 위에 그려지게 맨 뒤 자식으로 옮긴다.
             panel.transform.SetAsLastSibling();
@@ -275,11 +279,19 @@ namespace Aethoria.UI
             SetFade(1f);
             musicLevel = 1f;
             storyText.text = "";
+            SetBandVisible(false);
             yield return new WaitForSecondsRealtime(FirstPageDelay);
 
-            bool crossIn = false; // 앞 장이 검게 끊지 않고 끝났다: 이번 장은 그림을 겹쳐서 넘긴다
+            // 책 표지가 떠올랐다가 넘어가며 첫 그림이 드러난다.
+            bool bookSkipped = false;
+            yield return OpenBook(() => bookSkipped = true);
+            if (bookSkipped) { Finish(); yield break; }
+            bool bookOpened = illustration.enabled;
+
+            bool crossIn = false; // 앞 장이 검게 끊지 않고 끝났다: 이번 장은 책장을 넘겨 드러낸다
             for (int i = 0; i < Pages.Length; i++)
             {
+                bool opened = i == 0 && bookOpened; // 첫 장은 표지를 넘기며 이미 드러났다
                 // 같은 그림이 이어지는 장은 화면을 다시 어둡게 하지 않고 문장만 바꾼다.
                 bool sameScene = i > 0 && Pages[i].Illustration == Pages[i - 1].Illustration;
                 bool reveal = string.IsNullOrEmpty(Pages[i].Text);
@@ -291,20 +303,21 @@ namespace Aethoria.UI
                 storyText.text = "";
                 SetTextAlpha(1f);
                 bool cutSkipped = false;
-                if (!sameScene)
+                if (!sameScene && !opened)
                 {
-                    if (crossIn) yield return CrossfadeTo(Pages[i].Illustration, () => cutSkipped = true);
+                    if (crossIn) yield return PageTurnTo(Pages[i].Illustration, () => cutSkipped = true);
                     else ShowIllustration(Pages[i].Illustration);
                 }
                 if (cutSkipped) break;
                 SetBandVisible(!reveal);
+                if (opened && !reveal) yield return FadeBandIn();
                 // 각성 컷인은 검은 화면 위에서 눈을 뜬 뒤 그림을 드러낸다.
                 if (Pages[i].CutIn == CutIn.Eye)
                 {
                     yield return EyeCutIn(() => cutSkipped = true);
                     if (cutSkipped) break;
                 }
-                else if (!sameScene && !crossIn) yield return Fade(1f, 0f, i == 0 ? FirstFadeDuration : FadeDuration);
+                else if (!sameScene && !crossIn && !opened) yield return Fade(1f, 0f, i == 0 ? FirstFadeDuration : FadeDuration);
                 crossIn = false;
                 // 그림 없이 검은 화면에 문장만 뜨는 장(각성 직전): 정적 속에 심장 소리.
                 if (!reveal && string.IsNullOrEmpty(Pages[i].Illustration)) Aethoria.Bootstrap.SfxPlayer.TryPlay(HeartbeatSfx, 0.85f);
@@ -352,7 +365,7 @@ namespace Aethoria.UI
                 bool nextSameScene = i + 1 < Pages.Length && Pages[i + 1].Illustration == Pages[i].Illustration;
                 if (!nextSameScene)
                 {
-                    if (CanCrossfade(i, i + 1)) crossIn = true;
+                    if (CanTurnPage(i, i + 1)) crossIn = true;
                     else yield return Fade(0f, 1f);
                 }
             }
@@ -624,7 +637,7 @@ namespace Aethoria.UI
         private void TickMotes(float dt)
         {
             if (moteLayer == null) return;
-            if (motion.Mote != Mote.None && illustration.enabled)
+            if (motion.Mote != Mote.None && illustration.enabled && !pageTurning)
             {
                 moteTimer -= dt;
                 if (moteTimer <= 0f)
@@ -752,6 +765,7 @@ namespace Aethoria.UI
             routine = null;
             ClearMotes();
             ClearCutIns();
+            HidePage();
             cutFlashAlpha = 0f;
             if (cutFlash != null) cutFlash.color = Color.clear;
             flashAlpha = 0f;

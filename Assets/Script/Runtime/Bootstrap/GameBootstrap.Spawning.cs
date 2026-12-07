@@ -265,8 +265,12 @@ namespace Aethoria.Bootstrap
         {
             var data = AliasData();
 
+            // 등장(2026-12-07): 알리아스는 오른쪽 끝 높은 수정 바위 위에서 기다리다 검을 아래로 던지고, 대사 뒤 뛰어내린다.
+            float hillX = xMax - 2.2f, hillTop = floorY + 5f;
+            var hill = SpawnPlatform(parent, "forest_platform_1", hillX, hillTop, 100, ForestPropFolder); // 윗면 앞쪽(100px)을 디딘다: 77px(뒤쪽 가장자리)이면 떠 보였다
+
             var go = new GameObject("Boss_Knight");
-            go.transform.position = new Vector3(xMax - 1.5f, floorY, 0f);
+            go.transform.position = hill != null ? new Vector3(hillX, hillTop, 0f) : new Vector3(xMax - 1.5f, floorY, 0f);
             go.transform.SetParent(parent);
             go.AddComponent<SpriteRenderer>().flipX = true;
             go.AddComponent<CharacterPlaceholderVisual>().Configure(new Color(0.5f, 0.1f, 0.5f), 48, 72, PlaceholderShape.Humanoid);
@@ -286,12 +290,13 @@ namespace Aethoria.Bootstrap
             monster.AssignData(data);
             var bossAI = go.AddComponent<BossAI>();
 
-            bossHealthUI.Bind(monster, data.monsterName);
+            // 이름 자막은 등장 연출이 알리아스를 클로즈업할 때 띄운다.
+            bossHealthUI.Bind(monster, data.monsterName, showTitleCard: false);
             // 보스를 잡으면 월드로 돌아와 유언 → 쓰러지는 모션(BossDeathCutscene)이 끝난 뒤 맵 끝에 마을로 돌아가는 포탈을 연다.
             go.AddComponent<BossDeathCutscene>().Initialize(player, npcDialogueUI, () => OpenBossExitPortal(ForestPortalStyle));
 
             go.AddComponent<BossIntroCutscene>().Initialize(bossAI, player, npcDialogueUI, skippable: bossIntroSeen,
-                onShown: () => bossIntroSeen = true);
+                onShown: () => bossIntroSeen = true, hill: hill, groundY: floorY, showTitle: bossHealthUI.ShowTitleCard);
             monster.OnDied += _ => TryDropDevilNecklace(monster);
         }
 

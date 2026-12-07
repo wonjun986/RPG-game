@@ -34,6 +34,8 @@ namespace Aethoria.Characters
 
         // ---- 연속기 ----
         public static bool UseCombo = true;
+        // 튜토리얼: 공격을 배우기 전까지는 기본 공격이 나가지 않는다(대사를 넘기는 Z로 공격이 나가지 않게).
+        public static bool AttackSealed;
 
         // 각 타: 그림 폴더, 선 자세 키(px, 정수리~부츠), 길이, 타격 시각, 피해 배율, 판정 상자(발 기준점에서 앞쪽 +x),
         // 앞으로 파고드는 거리와 시간(시작 시각~끝 시각).
@@ -171,7 +173,7 @@ namespace Aethoria.Characters
             }
 
             var keyboard = Keyboard.current;
-            if (keyboard != null && KeyBindings.Pressed(GameAction.Attack))
+            if (keyboard != null && !AttackSealed && KeyBindings.Pressed(GameAction.Attack))
             {
                 if (!movement.IsGrounded) TryAirAttack();
                 else if (ComboReady) OnComboPressed();

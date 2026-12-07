@@ -40,7 +40,7 @@ namespace Aethoria.Bootstrap
         // 마을 배경 음악(Sound/Game Bgm/2_맵/마을/마을 브금.mp4에서 소리만 뽑은 것, 3분 6초).
         private const string VillageBgmPath = "Audio/Bgm/village";
         // 타이틀 화면 곡: 처음부터 틀고 끝나면 TitleBgmLoopStart초부터 되풀이한다. 게임을 시작하면 마을 곡으로 바뀐다.
-        private const string TitleBgmPath = "Audio/Bgm/title";
+        public const string TitleBgmPath = "Audio/Bgm/title";
         private const float TitleBgmLoopStart = 0f;
         // 파일 맨 앞 약 3.95초가 완전한 무음이라, 마을에 들어오자마자 들리도록 그만큼 건너뛰고 튼다(다시 돌 때도 같은 자리부터).
         private const float VillageBgmSilence = 3.9f;
@@ -130,7 +130,8 @@ namespace Aethoria.Bootstrap
         private static SaveScreenUI saveScreen;
         private static TutorialUI tutorialUI;
         private static StoryIntroUI storyIntroUI;
-        // 도입 스토리가 도는 동안은 숲 곡 대신 타이틀 곡(주제곡)을 이어 튼다(2026-12-06). 스토리가 끝나면 숲 곡이 서서히 올라온다.
+        // 도입 스토리가 도는 동안은 스토리가 직접 고른 곡(StoryIntroUI: story_intro, 없으면 숲 곡)을 둔다(2026-12-06).
+        // 타이틀 곡과 겹치지 않게 했다. 스토리가 끝나면 숲 곡이 서서히 올라온다(같은 곡이면 되감지 않고 이어서).
         private static bool storyIntroMusic;
         private static EndingCreditsUI endingCreditsUI;
         // 보스 기사 등장 연출을 이미 봤는지(세이브에 저장). 두 번째 만남부터는 등장 대사를 Esc로 건너뛸 수 있다.
@@ -258,18 +259,17 @@ namespace Aethoria.Bootstrap
 
             // 새 게임은 도입 스토리를 본 뒤 튜토리얼 숲에서 눈을 뜬다(숲은 스토리 뒤에 미리 지어 둔다). 이어하기는 늘 마을 한가운데에서 시작한다.
             currentStage = save == null ? TutorialStage : VillageStage;
-            storyIntroMusic = save == null && Resources.Load<AudioClip>(TitleBgmPath) != null;
+            storyIntroMusic = save == null;
             BuildStage(enteringForward: true, VillageSpawn.Center);
             if (save == null)
             {
-                if (storyIntroMusic) BgmPlayer.Play(TitleBgmPath, TitleBgmLoopStart, restartIfPlaying: false);
                 storyIntroUI.Play(() =>
                 {
                     if (!storyIntroMusic) return;
                     storyIntroMusic = false;
                     // 숲에서 눈을 뜨는 동안 숲 곡이 무음에서 천천히 올라온다.
                     if (currentStage != TutorialStage) return;
-                    BgmPlayer.Play(TutorialForestBgmPath, 0f, fallbackPath: DarkForestBgmPath);
+                    BgmPlayer.Play(TutorialForestBgmPath, 0f, restartIfPlaying: false, fallbackPath: DarkForestBgmPath);
                     BgmPlayer.FadeTo(0f, 0f);
                     BgmPlayer.FadeTo(1f, 6f);
                 });

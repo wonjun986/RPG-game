@@ -77,6 +77,21 @@ namespace Aethoria.Monsters
         [SerializeField] private float aboveThreshold = 1.8f; // 플레이어 발이 바닥보다 이만큼 높으면 대각선 검기로 노린다
         [SerializeField] private float aimedWaveHeight = 1.2f; // 대각선 검기가 출발하는 높이(검을 휘두르는 가슴께)
 
+        [Header("패턴 E: 마검 소환 (검을 치켜들면 몸 주위에 마검 다섯 자루가 떠올라 하나씩 날아온다)")]
+        [SerializeField] private int summonSwordCount = 5;
+        [SerializeField] private float summonCooldown = 11f;
+        [SerializeField] private float summonFirstDelay = 7f;      // 전투 시작 뒤 첫 소환까지
+        [SerializeField] private float summonMinRange = 2.5f;      // 이보다 가까우면 근접 콤보를 먼저 쓴다
+        [SerializeField] private float summonRaiseDuration = 0.6f; // 검을 치켜드는 모션(SpecialRaise)
+        [SerializeField] private float summonSpawnInterval = 0.12f;
+        [SerializeField] private float summonHold = 0.45f;         // 다 떠오른 뒤 쏘기 시작할 때까지
+        [SerializeField] private float summonFireInterval = 0.5f;
+        [SerializeField] private float enragedSummonFireInterval = 0.35f;
+        [SerializeField] private float summonArcRadius = 2.9f;     // 마검이 늘어서는 부채꼴 반지름(칼끝 자리)
+        [SerializeField] private float summonArcCenterHeight = 1.4f; // 발 기준 부채꼴 중심 높이
+        [SerializeField] private float summonSwordScale = 0.78f;   // 걷기 그림 속 알리아스의 검(약 1.86유닛)과 같은 길이(그림 2.41유닛 x 0.78)
+        [SerializeField] private float summonDamageMultiplier = 0.8f;
+
         [Header("분노 (체력 절반 이하)")]
         [SerializeField, Range(0f, 1f)] private float enrageHealthFraction = 0.5f;
         [SerializeField] private float enrageWaveDamageMultiplier = 0.9f; // 공격마다 양옆으로 함께 날아가는 검기
@@ -178,6 +193,10 @@ namespace Aethoria.Monsters
         private bool isSuperArmor;
         private float jumpCooldownTimer;
         private float waveCooldownTimer;
+        private float summonCooldownTimer;
+        private const string SummonChargeClip = "SummonCharge";
+        private readonly List<AliasFlyingSword> summonedSwords = new List<AliasFlyingSword>();
+        private Sprite[] summonSwordFrames;
         private Coroutine hitFlashRoutine;
         // 분노 전환: 체력이 절반 아래로 처음 떨어지면 하던 패턴을 마친 뒤 땅에 검을 꽂고 대사를 하고, 검을 치켜들며 분노한다.
         private bool enrageQueued;
@@ -256,14 +275,24 @@ namespace Aethoria.Monsters
                     attackAnimator.AddClip(FinalePlantHoldClip, finaleIdle.Length > 0 ? finaleIdle : new[] { finalePlant[finalePlant.Length - 1] });
                 }
                 attackAnimator.AddClip(RaiseClip, SpecialRaisePath);
+                attackAnimator.AddClip(SummonChargeClip, SpecialChargePath);
             }
             waveCooldownTimer = waveCooldown * 0.5f;
+            summonCooldownTimer = summonFirstDelay;
+            summonSwordFrames = LoadSorted(AliasSwordRitual.SwordPath);
 
             target = Object.FindFirstObjectByType<Character>();
             monster.OnDamaged += HandleDamaged;
             monster.OnDied += HandleDied;
 
             if (staggerOnHit) superArmorCycleRoutine = StartCoroutine(SuperArmorCycleRoutine());
+        }
+
+        // 종막 의식을 보기 전까지는 어떤 한 방에도 쓰러지지 않는다(체력 1로 버틴다). 예전엔 맞은 뒤에야 버티기를 켜서
+        // 체력 30% 위에서 한 번에 큰 피해를 받으면 분노·종막 없이 그대로 쓰러졌다. 의식이 끝나면(FinaleRoutine) 풀린다.
+        private void Start()
+        {
+            if (monster != null && !monster.IsMinigameOpponent && !finaleUsed) monster.SurviveLethalHit = true;
         }
 
         // 플레이어의 W(악마의 손)처럼 연타로 경직을 노리는 스킬이 맞는 동안 계속 호출해서
@@ -309,7 +338,9 @@ namespace Aethoria.Monsters
         // 등장 대사가 끝나면 호출한다. 맵 반대편에 있는 플레이어에게 거리 제한 없이 점프 내려찍기로 뛰어든 뒤
         // 평소 AI로 돌아간다. 플레이어가 서 있던 자리에 내려찍지만 피해는 주지 않는다(연출에서 플레이어가 대시로 피한다).
         // onLanded는 착지하는 순간 호출된다.
-        public void BeginFightWithJump(float duration, System.Action onLanded)
+        // landingY: 높은 곳(등장 연출의 언덕)에서 뛰어내릴 때 준다. 이때는 중력 대신 포물선을 그리며
+        // 그 높이까지 내려온다.
+        public void BeginFightWithJump(float duration, System.Action onLanded, float? landingY = null)
         {
             isHoldingForIntro = false;
             if (staggerOnHit && superArmorCycleRoutine == null) superArmorCycleRoutine = StartCoroutine(SuperArmorCycleRoutine());
@@ -319,7 +350,7 @@ namespace Aethoria.Monsters
                 return;
             }
             body.linearVelocity = new Vector2(0f, body.linearVelocity.y);
-            patternRoutine = StartCoroutine(RunJumpPattern(float.MaxValue, duration, onLanded, introJump: true));
+            patternRoutine = StartCoroutine(RunJumpPattern(float.MaxValue, duration, onLanded, introJump: true, landingY: landingY));
         }
 
         private static Sprite[] LoadSorted(string path)
@@ -336,6 +367,7 @@ namespace Aethoria.Monsters
             UpdateAura();
             if (jumpCooldownTimer > 0f && !isAttacking) jumpCooldownTimer -= Time.deltaTime;
             if (waveCooldownTimer > 0f && !isAttacking) waveCooldownTimer -= Time.deltaTime;
+            if (summonCooldownTimer > 0f && !isAttacking && !isHoldingForIntro) summonCooldownTimer -= Time.deltaTime;
         }
 
         private void FixedUpdate()
@@ -380,6 +412,11 @@ namespace Aethoria.Monsters
             {
                 body.linearVelocity = new Vector2(0f, body.linearVelocity.y);
                 patternRoutine = StartCoroutine(RunNextPattern());
+            }
+            else if (Mathf.Abs(distance) >= summonMinRange && summonCooldownTimer <= 0f && CanSummonSwords)
+            {
+                body.linearVelocity = new Vector2(0f, body.linearVelocity.y);
+                patternRoutine = StartCoroutine(RunSwordSummonPattern());
             }
             else if (Mathf.Abs(distance) >= jumpMinRange && jumpCooldownTimer <= 0f && CanJumpAttack)
             {
@@ -452,6 +489,7 @@ namespace Aethoria.Monsters
             }
             isAttacking = false;
             if (attackAnimator != null) attackAnimator.Stop();
+            DismissSummonedSwords();
             RefreshStagger();
         }
 
@@ -610,6 +648,74 @@ namespace Aethoria.Monsters
             patternRoutine = null;
         }
 
+        private bool CanSummonSwords => attackAnimator != null && attackAnimator.HasClip(RaiseClip)
+            && summonSwordFrames != null && summonSwordFrames.Length > 0;
+
+        // 마검 소환(2026-12-07): 검을 높이 치켜들면(SpecialRaise → 치켜든 채 기를 모으는 SpecialCharge 반복)
+        // 몸 주위 부채꼴 자리에 마검이 하나씩 떠올라 칼끝을 바깥으로 향한다. 잠깐 뒤 한 자루씩 칼끝을 네크로시아에게 돌려
+        // 붉은 경고선을 띄우고 쏘아 보낸다(AliasFlyingSword). 분노하면 더 빠른 간격으로 날아온다.
+        private IEnumerator RunSwordSummonPattern()
+        {
+            isAttacking = true;
+            summonCooldownTimer = summonCooldown;
+            Vector2 facing = FacingToTarget();
+            spriteRenderer.flipX = facing.x < 0f;
+
+            attackAnimator.PlayClipAndHold(RaiseClip, summonRaiseDuration);
+            yield return new WaitForSeconds(summonRaiseDuration);
+            if (monster.IsDead) yield break;
+            if (attackAnimator.HasClip(SummonChargeClip)) attackAnimator.PlayClipLoop(SummonChargeClip, 0.6f);
+
+            var swordFrames = summonSwordFrames;
+            var bodyCollider = GetComponent<Collider2D>();
+            float groundY = bodyCollider != null ? bodyCollider.bounds.min.y : transform.position.y;
+            Vector2 arcCenter = new Vector2(transform.position.x, groundY + summonArcCenterHeight);
+            Vector2 chest = new Vector2(transform.position.x, groundY + 1.4f);
+            SfxPlayer.TryPlay(SfxPlayer.AliasMagicCircle, 0.8f);
+
+            // 부채꼴: 왼쪽 아래(160°)부터 오른쪽 아래(20°)까지 머리 위를 감싸듯 늘어선다.
+            summonedSwords.Clear();
+            for (int i = 0; i < summonSwordCount; i++)
+            {
+                float t = summonSwordCount > 1 ? i / (float)(summonSwordCount - 1) : 0.5f;
+                float angle = Mathf.Lerp(160f, 20f, t) * Mathf.Deg2Rad;
+                var outward = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
+                var sword = AliasFlyingSword.Spawn(swordFrames[i % swordFrames.Length], chest, arcCenter + outward * summonArcRadius,
+                    outward, summonSwordScale, groundY, monster.Attack, summonDamageMultiplier, i * 0.7f, transform.parent);
+                summonedSwords.Add(sword);
+                yield return new WaitForSeconds(summonSpawnInterval);
+                if (monster.IsDead) yield break;
+            }
+            yield return new WaitForSeconds(summonHold);
+
+            // 네크로시아와 가까운 쪽 끝부터 차례로 쏜다(부채꼴을 따라 쓸어 오는 느낌).
+            bool fromRight = target != null && target.transform.position.x > transform.position.x;
+            float interval = IsEnraged ? enragedSummonFireInterval : summonFireInterval;
+            for (int n = 0; n < summonedSwords.Count; n++)
+            {
+                if (monster.IsDead) yield break;
+                var sword = summonedSwords[fromRight ? summonedSwords.Count - 1 - n : n];
+                if (sword != null) sword.Fire(target);
+                yield return new WaitForSeconds(interval);
+            }
+            summonedSwords.Clear();
+
+            attackAnimator.Stop();
+            yield return new WaitForSeconds(patternCooldown);
+            isAttacking = false;
+            patternRoutine = null;
+        }
+
+        // 아직 쏘지 않고 떠 있는 마검을 거둔다(쓰러지거나 패턴이 끊겼을 때).
+        private void DismissSummonedSwords()
+        {
+            foreach (var sword in summonedSwords)
+            {
+                if (sword != null && !sword.Firing) sword.Dismiss();
+            }
+            summonedSwords.Clear();
+        }
+
         // 분노한 뒤로는 모든 공격의 결정타(콤보 마지막 타/점프 착지/검기)에 양옆으로 검기가 함께 날아간다.
         private bool IsEnraged => enraged && !monster.IsDead;
 
@@ -663,10 +769,12 @@ namespace Aethoria.Monsters
             patternCooldown *= enragedCooldownScale;
             jumpCooldown *= enragedCooldownScale;
             waveCooldown *= enragedCooldownScale;
+            summonCooldown *= enragedCooldownScale;
+            summonCooldownTimer = Mathf.Max(summonCooldownTimer, 3f);
             jumpCooldownTimer = 0.6f;
             waveCooldownTimer = 0.3f;
-            // 분노하는 사이 종막 의식까지 예약됐으면 의식이 끝날 때까지는 계속 버틴다.
-            monster.SurviveLethalHit = finaleQueued;
+            // 종막 의식을 아직 보지 않았으면 의식이 끝날 때까지는 계속 버틴다.
+            monster.SurviveLethalHit = !finaleUsed;
             if (playerMovement != null) playerMovement.SetCutsceneLocked(false);
             OnEnraged?.Invoke();
 
@@ -752,6 +860,7 @@ namespace Aethoria.Monsters
         // 쓰러지면 눈의 붉은 실크를 걷어 낸다(처치 연출 동안 남아 있지 않게).
         private void HandleDied(Monster deadMonster)
         {
+            DismissSummonedSwords();
             if (eyeSilk != null) Destroy(eyeSilk.gameObject);
             eyeSilk = null;
             if (eyeGlow != null) Destroy(eyeGlow.gameObject);
@@ -953,7 +1062,7 @@ namespace Aethoria.Monsters
 
         // introJump면 플레이어가 서 있던 자리로 날아들되 피해는 주지 않고, 착지하자마자 전투가 시작된다.
         // (등장 연출이 공중에 있는 동안 플레이어를 대시로 보스 밑을 빠져나가게 해서 피하는 장면을 만든다.)
-        private IEnumerator RunJumpPattern(float maxDistance, float duration, System.Action onLanded, bool introJump = false)
+        private IEnumerator RunJumpPattern(float maxDistance, float duration, System.Action onLanded, bool introJump = false, float? landingY = null)
         {
             isAttacking = true;
             jumpCooldownTimer = jumpCooldown;
@@ -980,12 +1089,31 @@ namespace Aethoria.Monsters
 
             float airTime = duration * (JumpImpactFraction - JumpTakeoffFraction);
             float elapsed = 0f;
+            float startY = body.position.y;
+            float savedGravity = body.gravityScale;
+            if (landingY.HasValue)
+            {
+                body.gravityScale = 0f;
+                body.linearVelocity = Vector2.zero;
+            }
             while (elapsed < airTime)
             {
                 yield return new WaitForFixedUpdate();
                 elapsed += Time.fixedDeltaTime;
                 float t = Mathf.Clamp01(elapsed / airTime);
-                body.position = new Vector2(Mathf.Lerp(startX, landingX, t), body.position.y);
+                float y = body.position.y;
+                if (landingY.HasValue)
+                {
+                    // 살짝 솟았다가 착지 높이로 내리꽂힌다(직선보다 위로 휘는 포물선).
+                    y = Mathf.Lerp(startY, landingY.Value, t * t) + Mathf.Sin(t * Mathf.PI) * 1.6f;
+                    body.linearVelocity = Vector2.zero;
+                }
+                body.position = new Vector2(Mathf.Lerp(startX, landingX, t), y);
+            }
+            if (landingY.HasValue)
+            {
+                body.position = new Vector2(landingX, landingY.Value);
+                body.gravityScale = savedGravity;
             }
 
             if (monster.IsDead) yield break;

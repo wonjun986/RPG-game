@@ -26,6 +26,7 @@ namespace Aethoria.Stages
 
         private const float CameraPanSmoothTime = 0.6f;
         private const float DelayBeforeTalk = 1.3f;
+        private const float RevealAfterPan = 0.8f;   // 카메라가 루나벨에게 닿은 뒤에 이름 자막·체력바를 띄운다
         // 가시 연출을 Esc로 건너뛰었을 때만 쓴다(카메라가 플레이어에게 돌아온 뒤 전투 시작).
         private const float DelayBeforeBattle = 0.5f;
         // 가시가 솟는 프레임 중 이만큼 진행됐을 때 네크로시아에게 닿는다고 보고, 그 순간 전투로 넘어간다.
@@ -152,7 +153,6 @@ namespace Aethoria.Stages
         {
             while (player != null && player.transform.position.x < TriggerX) yield return null;
             OnTriggered?.Invoke();
-            OnReveal?.Invoke();
             yield return Run();
         }
 
@@ -169,7 +169,13 @@ namespace Aethoria.Stages
             onShown?.Invoke();
 
             bool skipped = false;
-            for (float t = 0f; t < DelayBeforeTalk && !skipped; t += Time.deltaTime)
+            for (float t = 0f; t < RevealAfterPan && !skipped; t += Time.deltaTime)
+            {
+                skipped = SkipPressed();
+                yield return null;
+            }
+            RevealBoss();
+            for (float t = RevealAfterPan; t < DelayBeforeTalk && !skipped; t += Time.deltaTime)
             {
                 skipped = SkipPressed();
                 yield return null;
@@ -329,6 +335,13 @@ namespace Aethoria.Stages
             return NpcDialogueUI.AdvancePressed(keyboard, allowEnter: true); // 타이핑 마저 보여 주기/다음 장은 대화창이 먼저 쓴다
         }
 
+        private void RevealBoss()
+        {
+            var reveal = OnReveal;
+            OnReveal = null;
+            reveal?.Invoke();
+        }
+
         // 대사가 끝났을 때(또는 연출이 중간에 끊겼을 때) 루나벨을 일으켜 세우고 조작과 카메라, 보스 AI를 원래대로 돌려준다.
         // 두 번 불려도 안전하다.
         private void Finish(bool aborted = false)
@@ -336,6 +349,7 @@ namespace Aethoria.Stages
             if (finished) return;
             finished = true;
 
+            if (!aborted) RevealBoss(); // 도중에 끊겨도 체력바는 연결한다
             StandUp();
             if (pillarFront != null) Destroy(pillarFront.gameObject);
             if (boss != null) boss.EndIntro();

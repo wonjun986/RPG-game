@@ -101,6 +101,35 @@ namespace Aethoria.Bootstrap
 
         private AudioSource source;
 
+        // 보스 효과음이 배경음에 묻히지 않게(2026-12-07): 파일은 이미 최대 음량 근처라 조금만 키우고,
+        // 나머지는 소리가 나는 동안 배경음을 잠깐 낮춰서(덕킹) 들리게 한다.
+        private const float BossGain = 1.35f;
+        private const float BossBgmDuck = 0.5f;
+        private static readonly string[] BossPrefixes =
+        {
+            "Audio/Sfx/slime_", "Audio/Sfx/aqua_", "Audio/Sfx/lunabel_", "Audio/Sfx/sand_dragon",
+            "Audio/Sfx/sand_whirlwind", "Audio/Sfx/alias_",
+        }; // hill_tremor는 추격 내내 되풀이되는 땅울림이라 넣지 않는다(배경음이 계속 눌려 버린다).
+
+        private static bool IsBossSfx(string resourcePath)
+        {
+            foreach (var prefix in BossPrefixes)
+            {
+                if (resourcePath.StartsWith(prefix, System.StringComparison.Ordinal)) return true;
+            }
+            return false;
+        }
+
+        private static void PlayClip(string resourcePath, AudioClip clip, float volume)
+        {
+            if (IsBossSfx(resourcePath))
+            {
+                volume *= BossGain;
+                BgmPlayer.DuckForSfx(BossBgmDuck, Mathf.Min(clip.length, 2.5f));
+            }
+            GetInstance().source.PlayOneShot(clip, volume * Aethoria.Save.GameSettings.SfxVolume);
+        }
+
         public static void Play(string resourcePath, float volume = 1f)
         {
             if (!cache.TryGetValue(resourcePath, out var clip))
@@ -110,7 +139,7 @@ namespace Aethoria.Bootstrap
                 cache[resourcePath] = clip;
             }
             if (clip == null) return;
-            GetInstance().source.PlayOneShot(clip, volume * Aethoria.Save.GameSettings.SfxVolume);
+            PlayClip(resourcePath, clip, volume);
         }
 
         // 파일이 있으면 틀고 true, 없으면 경고 없이 false(코드 합성 소리로 대신할 때 쓴다).
@@ -122,7 +151,7 @@ namespace Aethoria.Bootstrap
                 cache[resourcePath] = clip;
             }
             if (clip == null) return false;
-            GetInstance().source.PlayOneShot(clip, volume * Aethoria.Save.GameSettings.SfxVolume);
+            PlayClip(resourcePath, clip, volume);
             return true;
         }
 

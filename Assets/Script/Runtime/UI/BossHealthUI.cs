@@ -23,7 +23,7 @@ namespace Aethoria.UI
         // 보스 이름 아래 칭호(없으면 이름만). 이름은 MonsterData.monsterName과 같아야 한다.
         private static readonly System.Collections.Generic.Dictionary<string, string> Subtitles = new()
         {
-            { "알리아스", "어둠의 숲을 지키는 붉은 기사" },
+            { "알리아스", "어둠의 숲을 지키는 어둠의 기사" },
             { "슬라임킹", "평야를 삼킨 거대한 점액" },
             { "고대의 황금룡", "폐허에 잠든 사막의 군주" },
             { "아쿠아", "푸른 바다의 지배자" },
@@ -37,8 +37,11 @@ namespace Aethoria.UI
         }
 
         // 보스가 스폰될 때 호출해서 이 체력바가 그 보스를 따라가게 한다.
-        public void Bind(Monster bossMonster, string bossName)
+        // showTitleCard=false면 이름 자막도 체력바도 지금 띄우지 않는다. 등장 연출이 클로즈업하는 순간 ShowTitleCard로
+        // 둘을 함께 띄운다(보스가 모습을 드러내기 전에는 아래 체력바가 보이지 않게).
+        public void Bind(Monster bossMonster, string bossName, bool showTitleCard = true)
         {
+            boundName = bossName;
             if (boss != null) boss.OnDied -= HandleBossDied;
 
             boss = bossMonster;
@@ -46,12 +49,26 @@ namespace Aethoria.UI
             nameLabel.text = bossName;
             subtitleLabel.text = Subtitles.TryGetValue(bossName, out var subtitle) ? subtitle : string.Empty;
             BuildTicks(bossMonster.GetComponent<IBossPhaseMarks>());
-            panel.SetActive(true);
+            panel.SetActive(showTitleCard);
             RefreshBar();
             trail?.Snap();
             // 보스 등장 컷: 레터박스 + 이름 자막.
+            if (showTitleCard) ShowTitleCard();
+        }
+
+        private string boundName;
+
+        public void ShowTitleCard()
+        {
+            if (string.IsNullOrEmpty(boundName)) return;
+            if (boss != null && !panel.activeSelf)
+            {
+                panel.SetActive(true);
+                RefreshBar();
+                trail?.Snap();
+            }
             if (titleCard == null) titleCard = BossTitleCard.Create(transform);
-            titleCard.Show(bossName);
+            titleCard.Show(boundName);
         }
 
         // 쓰러뜨리면 바로 지우지 않고, 0이 된 체력이 붉게 깜빡이다 사라진다(루나벨 결착과 같은 마무리, 2026-12-05).

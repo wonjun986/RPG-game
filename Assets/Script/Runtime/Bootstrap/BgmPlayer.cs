@@ -18,6 +18,18 @@ namespace Aethoria.Bootstrap
         public static bool Paused { get; set; }
         private static float pauseMul = 1f;
         private const float PausedLevel = 0.35f;
+        // 보스 효과음 덕킹(2026-12-07). 효과음이 나는 동안 빠르게 내렸다가 끝나면 천천히 되돌린다. FadeTo·일시정지와 따로 곱한다.
+        private static float sfxDuck = 1f, sfxDuckLevel = 1f, sfxDuckUntil;
+        private const float SfxDuckDownSpeed = 8f, SfxDuckUpSpeed = 1.5f;
+
+        // level(0~1)까지 배경음을 낮추고 seconds 동안 유지한다. 겹치면 더 낮은 쪽·더 늦게 끝나는 쪽을 따른다.
+        public static void DuckForSfx(float level, float seconds)
+        {
+            float now = Time.unscaledTime;
+            if (now >= sfxDuckUntil) sfxDuckLevel = 1f;
+            sfxDuckLevel = Mathf.Min(sfxDuckLevel, Mathf.Clamp01(level));
+            sfxDuckUntil = Mathf.Max(sfxDuckUntil, now + seconds);
+        }
 
         // 실제 시간 duration 동안 볼륨 배율을 target(0~1)으로 바꾼다. 새 곡을 틀면 1로 돌아간다.
         public static void FadeTo(float target, float duration)
@@ -82,7 +94,10 @@ namespace Aethoria.Bootstrap
         {
             duck = Mathf.MoveTowards(duck, duckTarget, duckSpeed * Time.unscaledDeltaTime);
             pauseMul = Mathf.MoveTowards(pauseMul, Paused ? PausedLevel : 1f, 4f * Time.unscaledDeltaTime);
-            source.volume = Aethoria.Save.GameSettings.BgmVolume * duck * pauseMul; // 설정의 배경음 볼륨(전체 볼륨은 AudioListener가 곱한다)
+            float sfxTarget = Time.unscaledTime < sfxDuckUntil ? sfxDuckLevel : 1f;
+            sfxDuck = Mathf.MoveTowards(sfxDuck, sfxTarget,
+                (sfxTarget < sfxDuck ? SfxDuckDownSpeed : SfxDuckUpSpeed) * Time.unscaledDeltaTime);
+            source.volume = Aethoria.Save.GameSettings.BgmVolume * duck * pauseMul * sfxDuck;// 설정의 배경음 볼륨(전체 볼륨은 AudioListener가 곱한다)
             var clip = source.clip;
             if (clip == null) return;
             if (source.isPlaying)

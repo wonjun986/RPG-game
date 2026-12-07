@@ -322,7 +322,7 @@ namespace Aethoria.Monsters
         {
             if (heldForIntro || isAttacking || monster.IsMinigameOpponent || monster.IsDead || monster.IsImmobilized || target == null || target.IsDead)
             {
-                body.linearVelocity = new Vector2(0f, body.linearVelocity.y);
+                StopMoving();
                 return;
             }
 
@@ -330,7 +330,7 @@ namespace Aethoria.Monsters
             float distance = Mathf.Abs(dx);
             if (distance > detectRange)
             {
-                body.linearVelocity = new Vector2(0f, body.linearVelocity.y);
+                StopMoving();
                 return;
             }
 
@@ -358,14 +358,14 @@ namespace Aethoria.Monsters
 
             if (highTimer >= highHoldTime && roarTimer <= 0f && attackAnimator != null && attackAnimator.HasClip(RoarClip))
             {
-                body.linearVelocity = new Vector2(0f, body.linearVelocity.y);
+                StopMoving();
                 StartCoroutine(RoarRoutine());
                 return;
             }
 
             if (distance <= slamRange && slamTimer <= 0f && attackAnimator != null && attackAnimator.HasFrames)
             {
-                body.linearVelocity = new Vector2(0f, body.linearVelocity.y);
+                StopMoving();
                 StartCoroutine(SlamRoutine());
                 return;
             }
@@ -373,7 +373,7 @@ namespace Aethoria.Monsters
             if (distance > slamRange && distance <= beamMaxRange && beamTimer <= 0f
                 && attackAnimator != null && attackAnimator.HasClip(ChargeClip))
             {
-                body.linearVelocity = new Vector2(0f, body.linearVelocity.y);
+                StopMoving();
                 StartCoroutine(BeamRoutine());
                 return;
             }
@@ -381,7 +381,7 @@ namespace Aethoria.Monsters
             if (distance > slamRange && distance <= tailStrikeMaxRange && tailStrikeTimer <= 0f
                 && attackAnimator != null && attackAnimator.HasFrames)
             {
-                body.linearVelocity = new Vector2(0f, body.linearVelocity.y);
+                StopMoving();
                 StartCoroutine(TailStrikeRoutine());
                 return;
             }
@@ -393,10 +393,20 @@ namespace Aethoria.Monsters
             SlideTo(holdingDistance ? 0f : Mathf.Sign(dx) * moveSpeed);
         }
 
+        // 가속은 따로 기억해 둔 속도(slideSpeed)에 붙인다. 물리 속도(body.linearVelocity.x)에서 이어 붙이면
+        // 바닥 마찰(중력 4배라 강하다)이 매 프레임 붙이는 양보다 더 많이 깎아서 속도가 0 근처에 묶여 따라오지 못했다(2026-12-07).
+        private float slideSpeed;
+
         private void SlideTo(float targetSpeed)
         {
-            float vx = Mathf.MoveTowards(body.linearVelocity.x, targetSpeed, moveAcceleration * Time.fixedDeltaTime);
-            body.linearVelocity = new Vector2(vx, body.linearVelocity.y);
+            slideSpeed = Mathf.MoveTowards(slideSpeed, targetSpeed, moveAcceleration * Time.fixedDeltaTime);
+            body.linearVelocity = new Vector2(slideSpeed, body.linearVelocity.y);
+        }
+
+        private void StopMoving()
+        {
+            slideSpeed = 0f;
+            body.linearVelocity = new Vector2(0f, body.linearVelocity.y);
         }
 
         // 대지 강타: 앞발을 들었다가 내려찍는 순간 앞쪽 바닥 원형 범위에 피해를 준다.

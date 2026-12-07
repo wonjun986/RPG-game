@@ -6,7 +6,7 @@ using Aethoria.Bootstrap;
 
 namespace Aethoria.UI
 {
-    // 도입 스토리의 장면 전환(그림 겹쳐 넘기기)과 핵심 장면 컷인(2026-12-04).
+    // 도입 스토리의 핵심 장면 컷인(2026-12-04). 장면 전환(책장 넘김)은 StoryIntroUI.Book.cs.
     // 컷인은 엔딩 결착 연출의 그림을 다시 쓴다(새 그림 없음):
     //   결투  — 진홍 잔상을 끌며 돌진하는 루나벨(LunabelDashTrail)과 보랏빛 일섬(RedFlashSlash를 보라로 물들임)이 두 번 엇갈린다.
     //   꺾임  — 화면이 숨을 죽였다가, 붉은 사선이 그어지며 번쩍·흔들림·확 다가감. 핏방울이 흩어진다.
@@ -16,15 +16,12 @@ namespace Aethoria.UI
     {
         private enum CutIn { None, Duel, Break, Eye }
 
-        private const float CrossfadeSeconds = 1.1f;
         private const float PunchSeconds = 0.5f;
         private const float PunchAmount = 0.07f;
 
         private static readonly Color NecrosiaSlashTint = new Color(0.78f, 0.55f, 1f);
         private static readonly Color BreakSlashTint = new Color(1f, 0.18f, 0.16f);
 
-        private RawImage previousIllustration;
-        private AspectRatioFitter previousFitter;
         private RectTransform cutLayer;
         private Image cutFlash;
         private float cutFlashAlpha;
@@ -35,19 +32,6 @@ namespace Aethoria.UI
         private Sprite[] dashTrailFrames, slashFrames, eyeFrames, lunaEyeFrames, reaperSlashFrames, scytheBreakFrames;
 
         // ---------------- 짓기 ----------------
-
-        private void BuildPreviousIllustration()
-        {
-            var go = new GameObject("PreviousIllustration", typeof(RectTransform), typeof(RawImage), typeof(AspectRatioFitter));
-            var r = (RectTransform)go.transform;
-            r.SetParent(illustrationArea, false);
-            Stretch(r);
-            previousIllustration = go.GetComponent<RawImage>();
-            previousIllustration.raycastTarget = false;
-            previousIllustration.enabled = false;
-            previousFitter = go.GetComponent<AspectRatioFitter>();
-            previousFitter.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
-        }
 
         private void BuildCutLayer(RectTransform root)
         {
@@ -85,15 +69,7 @@ namespace Aethoria.UI
             return frames;
         }
 
-        // ---------------- 그림 겹쳐 넘기기 ----------------
-
-        // 두 장 모두 가로 그림이 있고 다음 장이 문장 있는 장이면 검게 끊지 않고 겹쳐 넘긴다.
-        private bool CanCrossfade(int from, int to)
-        {
-            if (to >= Pages.Length) return false;
-            if (string.IsNullOrEmpty(Pages[to].Text) || Pages[to].CutIn == CutIn.Eye) return false;
-            return IsWide(Pages[from].Illustration) && IsWide(Pages[to].Illustration);
-        }
+        // ---------------- 그림 판정 ----------------
 
         private static bool IsWide(string path)
         {
@@ -101,35 +77,6 @@ namespace Aethoria.UI
             var tex = Resources.Load<Texture2D>(path);
             return tex != null && (float)tex.width / tex.height >= PortraitAspectLimit;
         }
-
-        private IEnumerator CrossfadeTo(string path, System.Action onSkip)
-        {
-            // 떠나는 그림을 지금 모습(확대·위치) 그대로 뒤에 깔아 두고, 새 그림을 그 위로 서서히 띄운다.
-            previousIllustration.texture = illustration.texture;
-            previousFitter.aspectRatio = illustrationFitter.aspectRatio;
-            var prevRect = previousIllustration.rectTransform;
-            prevRect.localScale = illustrationRect.localScale;
-            prevRect.anchoredPosition = illustrationRect.anchoredPosition;
-            previousIllustration.color = Color.white;
-            previousIllustration.enabled = previousIllustration.texture != null;
-
-            ShowIllustration(path);
-            illustration.color = new Color(1f, 1f, 1f, 0f);
-            for (float t = 0f; t < CrossfadeSeconds; t += Time.unscaledDeltaTime)
-            {
-                if (SkipPressed()) { onSkip(); break; }
-                float k = Mathf.SmoothStep(0f, 1f, t / CrossfadeSeconds);
-                illustration.color = new Color(1f, 1f, 1f, k);
-                previousIllustration.color = new Color(1f, 1f, 1f, 1f - k * k);
-                prevRect.localScale *= 1f + 0.035f * Time.unscaledDeltaTime; // 떠나는 그림은 조금 더 다가가며 사라진다
-                yield return null;
-            }
-            illustration.color = Color.white;
-            previousIllustration.enabled = false;
-            previousIllustration.texture = null;
-        }
-
-        // ---------------- 컷인: 결투 ----------------
 
         private IEnumerator DuelCutIn(System.Action onSkip)
         {

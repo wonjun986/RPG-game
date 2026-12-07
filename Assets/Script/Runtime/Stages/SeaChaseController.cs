@@ -127,7 +127,7 @@ namespace Aethoria.Stages
         private const float LightningWarnTime = 0.85f;
         private const float LightningWaveGap = 0.25f;
         private const float LightningDamageRatio = 0.15f;
-        private static readonly Color LightningWarnColor = new Color(0.45f, 0.75f, 1f);
+        private static readonly Color LightningWarnColor = new Color(1f, 0.25f, 0.2f);
         private static readonly Color BossCastColor = new Color(0.7f, 0.85f, 1f);
 
         // 추격전 전용 장애물(06_BlueSea/Chase/sea_chase_props_new: 하얀 대리석·청록 수정·분홍 산호의 밝은 화풍).
@@ -1196,7 +1196,7 @@ namespace Aethoria.Stages
                 for (float t = 0f; t < LightningWarnTime; t += Time.deltaTime)
                 {
                     var color = LightningWarnColor;
-                    color.a = 0.12f + 0.25f * Mathf.PingPong(t * 6f, 1f);
+                    color.a = 0.15f + 0.3f * Mathf.PingPong(t * 6f, 1f);
                     foreach (var warning in warnings) warning.color = color;
                     yield return null;
                 }
@@ -1204,6 +1204,7 @@ namespace Aethoria.Stages
 
                 var bolts = new List<SpriteRenderer>();
                 foreach (float x in columns) bolts.Add(CreateBolt(x));
+                Aethoria.Bootstrap.SfxPlayer.TryPlay(Aethoria.Bootstrap.SfxPlayer.AquaLightning);
                 var follow = Camera.main != null ? Camera.main.GetComponent<CameraFollow>() : null;
                 if (follow != null) follow.Shake(0.25f, 0.2f);
                 for (float t = 0f; t < BoltDuration; t += Time.deltaTime)
