@@ -967,6 +967,38 @@ namespace Aethoria.Monsters
         }
 
         // 안광은 기준점이 빛 한가운데라 실크 시작점과 같은 자리에 붙인다. 불꽃 꼬리가 실크처럼 등 뒤로 기울게 뒤집는다.
+        // 자세가 크게 바뀌는 그림(종막 검 꽂기·무릎 대기, 검 치켜들기·기 모으기)마다 투구 눈(빛나는 바이저 한가운데)이 있는
+        // 원화 픽셀 자리(왼쪽 위 기준, 2026-12-08 측정). 여기 있는 그림이 보이는 동안은 안광·실크를 그 자리에 붙이고,
+        // 없는 그림(걷기·대기·공격 등)에서는 예전처럼 eyeOffset을 쓴다. 원화는 오른쪽을 보고 있다.
+        private static readonly Dictionary<string, Vector2> EyePixels = new Dictionary<string, Vector2>
+        {
+            { "finale_plant_1", new Vector2(228, 212) }, { "finale_plant_2", new Vector2(212, 212) },
+            { "finale_plant_3", new Vector2(181, 224) }, { "finale_plant_4", new Vector2(186, 226) },
+            { "finale_plant_5", new Vector2(226, 313) }, { "finale_plant_6", new Vector2(227, 310) },
+            { "finale_plant_7", new Vector2(225, 316) }, { "finale_plant_8", new Vector2(220, 318) },
+            { "finale_idle_1", new Vector2(223, 311) }, { "finale_idle_2", new Vector2(225, 311) },
+            { "finale_idle_3", new Vector2(224, 297) }, { "finale_idle_4", new Vector2(222, 296) },
+            { "finale_idle_5", new Vector2(223, 297) }, { "finale_idle_6", new Vector2(223, 298) },
+            { "finale_idle_7", new Vector2(222, 311) }, { "finale_idle_8", new Vector2(222, 311) },
+            { "raise_1", new Vector2(377, 437) }, { "raise_2", new Vector2(375, 477) },
+            { "raise_3", new Vector2(360, 465) }, { "raise_4", new Vector2(362, 470) },
+            { "charge_1", new Vector2(350, 467) }, { "charge_2", new Vector2(350, 465) },
+            { "charge_3", new Vector2(350, 460) }, { "charge_4", new Vector2(340, 460) },
+            { "charge_5", new Vector2(352, 460) },
+        };
+
+        // 잰 자리는 바이저 빛의 한가운데라 실제 눈보다 조금 높게 보였다(2026-12-08). 그만큼 내린다(유닛).
+        private const float MeasuredEyeDrop = 0.1f;
+
+        // 지금 보이는 그림 기준 눈 자리(오른쪽을 볼 때의 로컬 좌표). 그림의 기준점·픽셀 배율로 원화 픽셀을 유닛으로 바꾼다.
+        private Vector2 CurrentEyeOffset()
+        {
+            var sprite = spriteRenderer.sprite;
+            if (sprite == null || !EyePixels.TryGetValue(sprite.name, out var px)) return eyeOffset;
+            float ppu = sprite.pixelsPerUnit;
+            return new Vector2((px.x - sprite.pivot.x) / ppu, (sprite.rect.height - px.y - sprite.pivot.y) / ppu - MeasuredEyeDrop);
+        }
+
         private void UpdateEyeGlow()
         {
             if (eyeGlow == null) return;
@@ -975,7 +1007,8 @@ namespace Aethoria.Monsters
             float pulse = eyeGlowScale * (1f + Mathf.Sin(Time.time * 9f) * 0.06f);
             eyeGlow.transform.localScale = new Vector3(-front * pulse, pulse, 1f);
             float bob = Mathf.Sin(Time.time * 6f) * 0.03f; // 실크와 같은 일렁임
-            eyeGlow.transform.localPosition = new Vector3(front * eyeOffset.x, eyeOffset.y + bob, 0f);
+            Vector2 eye = CurrentEyeOffset();
+            eyeGlow.transform.localPosition = new Vector3(front * eye.x, eye.y + bob, 0f);
 
             glowTimer += Time.deltaTime;
             if (glowTimer < eyeGlowFrameDuration) return;
@@ -1008,7 +1041,8 @@ namespace Aethoria.Monsters
             float front = facingLeft ? -1f : 1f;
             eyeSilk.transform.localScale = new Vector3(-front, 1f, 1f);
             float bob = Mathf.Sin(Time.time * 6f) * 0.03f;
-            eyeSilk.transform.localPosition = new Vector3(front * eyeOffset.x, eyeOffset.y + bob, 0f);
+            Vector2 eye = CurrentEyeOffset();
+            eyeSilk.transform.localPosition = new Vector3(front * eye.x, eye.y + bob, 0f);
 
             silkTimer += Time.deltaTime;
             if (silkTimer < silkFrameDuration) return;

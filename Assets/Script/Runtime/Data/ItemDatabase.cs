@@ -479,7 +479,7 @@ namespace Aethoria.Data
         };
 
         // 엘리의 장비 강화 재료. 몬스터가 가끔 떨어뜨리고, 보스는 여러 개를 준다(GameBootstrap.HandleMonsterDiedForDrops).
-        // 아이콘은 대장간 간판에 매달린 보석을 잘라 만든 임시 그림이다.
+        // 아이콘(2026-12-08): 보랏빛 광맥이 박힌 거친 광석 덩어리(어둠의 숲 파편과 모양이 겹치지 않게 깎은 보석이 아닌 원석).
         public static readonly ItemData EnhanceStone = new ItemData
         {
             id = "enhance_stone",

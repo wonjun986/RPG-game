@@ -143,6 +143,8 @@ namespace Aethoria.Stages
 
             // 붕괴: 발밑에서 가까운 조각부터 시간차를 두고 떨어진다.
             Shake(CollapseShakeDuration, CollapseShake);
+            // 발밑이 꺼지는 순간 네크로시아 머리 위에 "!"(몬스터가 알아챌 때와 같은 표시, 머리를 따라 함께 떨어진다).
+            Aethoria.Fx.AlertMark.Show(player.transform, true);
             DropPieces(playerX);
             SpawnDust(new Vector2(playerX, anchor.y), 14, 1.2f);
             for (int i = 0; i < 6; i++)

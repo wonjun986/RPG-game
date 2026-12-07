@@ -110,10 +110,20 @@ namespace Aethoria.Stages
         private const float ThrowMotionSeconds = 0.7f;   // 공격 모션(검을 휘둘러 내던짐)
         private const float ThrowReleaseFraction = 0.45f; // 모션 중 검이 손을 떠나는 시점
         private const float ThrowFlightSeconds = 0.45f;
-        private const float BackstepAt = 0.36f;        // 검이 날아가기 시작해 이만큼 지나면(꽂히기 직전) 네크로시아가 뒤로 물러난다
+        // 슬로모션(2026-12-08): 검이 손을 떠나 날아오는 게 보이는 순간부터, 네크로시아가 뒤로 뛰어 피해 착지할 때까지
+        // 시간이 느려진다(꽂힘도 느린 채로 보인다). 무릎 꿇고 미끄러지는 동안 제 속도로 돌아온다.
+        private const float ThrowSlowScale = 0.3f;
+        private const float ThrowSlowRecover = 0.2f;     // 제 속도로 돌아오는 데 걸리는 실제 시간
+        private const float ThrowSlowMaxReal = 3.5f;     // 무슨 일이 있어도 이 실제 시간 안에는 풀린다
+        private const float SwordFallSfxLead = 0.28f;    // alias_sword_fall은 바람 소리 0.28초(실제 시간) 뒤에 꽂히는 소리가 난다
+        private bool throwSlowActive;
+        private bool backstepLanded;
+        // 2026-12-08: 검이 네크로시아가 서 있는 자리를 정확히 노리고 날아온다. 그래서 조금 일찍(비행의 60%쯤) 뒤로 뛰어,
+        // 꽂히는 순간에는 이미 1.6칸쯤 물러나 있다(방금 서 있던 자리에 검이 박힌다).
+        private const float BackstepAt = 0.27f;
         private const float BackstepSeconds = 0.28f;
         private const float BackstepSpeed = 6.5f;
-        private const float SwordLandAhead = 1.2f;     // 네크로시아 바로 앞(보스 쪽) 이만큼 떨어진 땅에 꽂힌다
+        private const float SwordLandAhead = 0f;       // 네크로시아 발밑을 노린다(예전 1.2: 코앞에 꽂혀 멀어 보였다)
         private const float SwordScale = 0.85f;
         private const float AfterThrowPause = 0.7f;
 
@@ -300,7 +310,7 @@ namespace Aethoria.Stages
 
             Vector2 from = (Vector2)boss.transform.position + new Vector2(dir * 0.7f, 1.4f);
             float floor = hill != null ? groundY : player.transform.position.y;
-            Vector2 landing = new Vector2(player.transform.position.x - dir * SwordLandAhead, floor); // 네크로시아 코앞
+            Vector2 landing = new Vector2(player.transform.position.x - dir * SwordLandAhead, floor); // 네크로시아가 서 있는 자리
             Vector2 flight = landing - from;
             // 그림은 칼끝이 아래(기준점이 칼끝 쪽)라, 칼끝이 날아가는 쪽을 향하도록 돌린다.
             float flightAngle = Mathf.Atan2(flight.y, flight.x) * Mathf.Rad2Deg + 90f;
@@ -312,14 +322,21 @@ namespace Aethoria.Stages
             var renderer = thrownSword.AddComponent<SpriteRenderer>();
             renderer.sprite = frames[0];
             renderer.sortingOrder = 3;
-            // alias_sword_fall은 바람 소리 0.28초 뒤에 꽂히는 소리가 난다: 꽂히는 순간에 맞춰 미리 튼다.
-            Aethoria.Bootstrap.SfxPlayer.TryPlay(Aethoria.Bootstrap.SfxPlayer.AliasSwordFall, 0.85f);
-
             float trail = 0f;
             bool steppedBack = false;
+            bool fallSfx = false;
+            backstepLanded = false;
+            StartCoroutine(ThrowSlowMotion());
             for (float t = 0f; t < ThrowFlightSeconds; t += Time.deltaTime)
             {
                 if (thrownSword == null) yield break;
+                // 꽂히는 소리가 꽂히는 순간에 맞게 미리 튼다. 남은 비행 시간을 지금 배속으로 나눠 실제 시간으로 잰다.
+                float realLeft = (ThrowFlightSeconds - t) / Mathf.Max(0.01f, Time.timeScale);
+                if (!fallSfx && realLeft <= SwordFallSfxLead)
+                {
+                    fallSfx = true;
+                    Aethoria.Bootstrap.SfxPlayer.TryPlay(Aethoria.Bootstrap.SfxPlayer.AliasSwordFall, 0.85f);
+                }
                 if (!steppedBack && t >= BackstepAt)
                 {
                     steppedBack = true;
@@ -358,6 +375,28 @@ namespace Aethoria.Stages
                 sizeMin = 0.3f, sizeMax = 0.55f, sizeEnd = 1.6f, gravity = 0.3f, drag = 2f, arcStart = 20f, arc = 140f, radius = 0.2f,
                 colorA = new Color(0.4f, 0.36f, 0.32f, 0.6f), colorB = new Color(0.55f, 0.5f, 0.45f, 0.5f), sortingOrder = 4,
             });
+        }
+
+        private IEnumerator ThrowSlowMotion()
+        {
+            SetThrowSlow(ThrowSlowScale);
+            float start = Time.unscaledTime;
+            while (!backstepLanded && Time.unscaledTime - start < ThrowSlowMaxReal) yield return null;
+            for (float t = 0f; t < ThrowSlowRecover; t += Time.unscaledDeltaTime)
+            {
+                float k = t / ThrowSlowRecover;
+                SetThrowSlow(Mathf.Lerp(ThrowSlowScale, 1f, k * k));
+                yield return null;
+            }
+            SetThrowSlow(1f);
+        }
+
+        // 일시정지(timeScale 0) 중에는 건드리지 않는다. 1이 되면 슬로모션이 끝난 것으로 본다.
+        private void SetThrowSlow(float scale)
+        {
+            if (Time.timeScale <= 0f) return;
+            Time.timeScale = scale;
+            throwSlowActive = scale < 1f;
         }
 
         private IEnumerator WalkIn(System.Action pollSkip)
@@ -452,6 +491,7 @@ namespace Aethoria.Stages
             }
             SetPlayer(toX, groundY, body);
             RestoreGravity();
+            backstepLanded = true; // 피해 착지했다: 슬로모션이 풀리기 시작한다
 
             // 한쪽 무릎을 꿇고 낫을 박은 채 조금 더 미끄러지며 버틴다.
             if (land) HoldPose(frames[1], facing);
@@ -612,6 +652,7 @@ namespace Aethoria.Stages
         private void OnDestroy()
         {
             if (thrownSword != null) Destroy(thrownSword);
+            if (throwSlowActive && Time.timeScale > 0f) Time.timeScale = 1f; // 슬로모션 도중 지워져도 시간이 느린 채로 남지 않게
             RestoreGravity();
             ReleasePose();
             if (finished) return;

@@ -109,8 +109,12 @@ namespace Aethoria.Bootstrap
             if (!CurrentMinimapRoom(out string region, out string room) || !MinimapLayouts.TryGetValue(region, out var layout))
             {
                 minimapUI.Hide();
+                // 방 구조가 아닌 곳(마을·신전·언덕 등)도 들어설 때 이름을 띄운다(2026-12-08). 같은 곳에서 다시 지어질 때(사망 등)는 띄우지 않는다.
+                string area = NonRoomAreaTitle(out string areaSub);
+                if (announce && area != null && area != minimapLastRegion)
+                    minimapUI.ShowAreaTitle(area, areaSub, large: true);
                 // 비밀의 장소(숨겨진 포탈)에 다녀오는 건 지역을 떠난 게 아니다.
-                if (announce && currentStage != SecretStage) minimapLastRegion = null;
+                if (announce && currentStage != SecretStage) minimapLastRegion = area;
                 return;
             }
 
@@ -212,10 +216,35 @@ namespace Aethoria.Bootstrap
 
         private static string MapVisitedKey(string region, string room) => MapVisitedPrefix + region + "_" + room;
 
+        // 방 구조 지도가 없는 곳의 이름(지역 이름 타이틀용). 보스 연출이 따로 이름을 띄우는 곳·도입 숲은 뺀다.
+        private static string NonRoomAreaTitle(out string sub)
+        {
+            sub = null;
+            switch (currentStage)
+            {
+                case VillageStage: return "노아의 마을";
+                case PracticeStage: sub = "노아의 마을"; return "이시스의 연습장";
+                case EnsroomStage: return "엔스룸 마을";
+                case TempleStage: return "천상의 신전";
+                case SanctuaryStage: sub = "천상의 신전"; return "이리아의 성소";
+                case HillStage: return "절망의 언덕";
+                default: return null;
+            }
+        }
+
         private static bool CurrentMinimapRoom(out string region, out string room)
         {
             region = null;
             room = null;
+            // 비밀의 장소에서는 숨겨진 포탈이 있던 방의 지도를 그대로 보여 준다(그 방을 현재 위치로 표시).
+            if (currentStage == SecretStage)
+            {
+                int saved = currentStage;
+                currentStage = secretOriginStage;
+                bool found = CurrentMinimapRoom(out region, out room);
+                currentStage = saved;
+                return found;
+            }
             if (currentStage == 1 || currentStage == 2) { region = TreasureChests.Forest; room = forestRoom; }
             else if (currentStage == BossStage) { region = TreasureChests.Forest; room = RoomBoss; }
             else if (RegionForStage(currentStage) != null) { region = regionId; room = regionRoom; }

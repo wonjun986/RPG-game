@@ -143,12 +143,25 @@ namespace Aethoria.Stages
         // 연출을 본 적 있으면 Esc로 걷기까지 건너뛸 수 있다.
         private const float ApproachMaxSeconds = 12f; // 무언가에 막혀도 조작이 영영 잠기지 않게
 
+        // 걸어가는 동안 흘러가는 혼잣말(2026-12-08). 진입로가 길어서 걸음을 멈추지 않고 걸어간 거리 비율마다 한 줄씩 띄운다.
+        // 아직 황금룡을 못 봤으니 "무언가"로만 말한다(정체는 솟아오른 뒤의 대사에서 알아챈다).
+        private static readonly (float at, string line)[] ApproachLines =
+        {
+            (0.05f, "폐허의 가장 깊은 곳... 여기라면 그 기록이 남아 있겠지."),
+            (0.4f, "...천장에서 모래가 흘러내린다. 땅이 울리고 있어."),
+            (0.75f, "발밑 깊은 곳에서 무언가가 숨 쉬고 있다. ...조심해야겠군."),
+        };
+        private const float ApproachLineSeconds = 2.6f; // 다음 줄이 오기 전이라도 이만큼 지나면 내린다
+
         private IEnumerator AutoApproach()
         {
             yield return null; // 맵 배치·플레이어 위치가 자리 잡은 뒤에 시작
             if (started || player == null || playerMovement == null || dragon == null) yield break;
 
             playerMovement.SetCutsceneLocked(true);
+            float walkLength = Mathf.Max(0.01f, Mathf.Abs(dragon.transform.position.x - player.transform.position.x) - TriggerDistance);
+            int nextLine = 0;
+            float lineHideAt = -1f;
             for (float t = 0f; t < ApproachMaxSeconds && !started; t += Time.deltaTime)
             {
                 if (player == null || player.IsDead) break;
@@ -158,9 +171,24 @@ namespace Aethoria.Stages
                     break;
                 }
                 playerMovement.SetCutsceneWalk(dragon.transform.position.x >= player.transform.position.x ? 1f : -1f);
+
+                float left = Mathf.Abs(dragon.transform.position.x - player.transform.position.x) - TriggerDistance;
+                float progress = 1f - left / walkLength;
+                if (dialogueUI != null && nextLine < ApproachLines.Length && progress >= ApproachLines[nextLine].at)
+                {
+                    dialogueUI.ShowNecrosia(ApproachLines[nextLine].line + (skippable ? PlayerSkipHint : ""));
+                    lineHideAt = t + ApproachLineSeconds;
+                    nextLine++;
+                }
+                if (lineHideAt > 0f && t >= lineHideAt)
+                {
+                    dialogueUI?.Hide();
+                    lineHideAt = -1f;
+                }
                 yield return null;
             }
             playerMovement.SetCutsceneWalk(0f);
+            if (lineHideAt > 0f) dialogueUI?.Hide(); // 땅울림 연출이 시작되면 혼잣말은 내린다
             if (started) yield break; // 연출(Run)이 이어받았다(Run이 조작 잠금을 유지한다)
 
             if (skipped && player != null && !player.IsDead)

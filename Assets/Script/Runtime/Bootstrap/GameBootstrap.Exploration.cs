@@ -99,7 +99,9 @@ namespace Aethoria.Bootstrap
                     : secretRegion == TreasureChests.Sea ? SeaParallaxLayers() : ForestParallaxLayers(), xMin, xMax, yMin);
             SpawnSecretRoomShade(stageRoot.transform, (xMin + xMax + 1) / 2f, yMin);
 
-            player.SetCombatLocked(true);
+            // 2026-12-08: 몬스터도 NPC도 없는 방이라 공격 키가 대화와 겹칠 일이 없다. 대시를 쓸 수 있게 전투 잠금을 푼다
+            // (상자는 닿기만 하면 열린다).
+            player.SetCombatLocked(false);
             PlacePlayerAtSpawn(xMin + 1.5f, yMin);
             FitCamera(xMin, xMax, yMin);
 

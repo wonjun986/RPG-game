@@ -7,7 +7,7 @@ using Aethoria.UI;
 
 namespace Aethoria.Stages
 {
-    // 평야·폐허·바다 방에 쓰는 장치들(어둠의 숲 장치는 ForestRoomProps). 그림은 아직 임시(색 사각형·원)다.
+    // 평야·폐허·바다 방에 쓰는 장치들(어둠의 숲 장치는 ForestRoomProps). 그림은 Art/Props/RoomDevices에 있고, 없을 때만 색 사각형·원으로 대신 그린다.
 
     // 전멸방: 플레이어가 방 안으로 들어서면 양쪽 문이 내려와 잠기고, 몬스터가 웨이브로 나온다.
     // 모든 웨이브를 잡으면 문이 올라가고 깃발이 켜져서 다음부터는 열린 채로 둔다.

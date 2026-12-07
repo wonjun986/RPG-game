@@ -134,6 +134,14 @@ namespace Aethoria.Monsters
         private float roarTimer;
         private float contactTimer;
         private float stormTimer;
+        // 모래 폭풍 각성(2026-12-08): 체력이 stormHealthFraction 아래로 처음 떨어지면, 하던 공격을 마친 뒤 포효하며 폭풍을 부른다
+        // (다른 보스의 2페이즈 진입 연출처럼). 포효 전에는 회오리가 솟지 않고, 포효한 뒤로는 화면 전체가 옅은 모래빛으로 물든다.
+        private bool stormAwakened;
+        private SpriteRenderer stormTint;
+        private float stormTintAlpha;
+        private const float StormTintTarget = 0.13f;
+        private const float StormTintFadeIn = 1.2f;
+        private static readonly Color StormTintColor = new Color(0.86f, 0.66f, 0.36f);
         private readonly System.Collections.Generic.List<SandWhirlwind> stormWhirls = new System.Collections.Generic.List<SandWhirlwind>();
         private Collider2D bodyCollider;
         private Collider2D targetCollider;
@@ -239,6 +247,7 @@ namespace Aethoria.Monsters
             if (contactTimer > 0f) contactTimer -= Time.deltaTime;
             TryContactDamage();
             UpdateSandStorm();
+            UpdateStormTint();
 
             // 플레이어가 높은 곳에 머문 시간. 내려오거나 멀어지면 처음부터 다시 잰다.
             bool high = !heldForIntro && !isAttacking && target != null && !target.IsDead
@@ -265,7 +274,7 @@ namespace Aethoria.Monsters
         private void UpdateSandStorm()
         {
             if (heldForIntro || monster.IsDead || monster.IsMinigameOpponent || target == null || target.IsDead) return;
-            if (monster.CurrentHp >= monster.MaxHp * stormHealthFraction) return;
+            if (!stormAwakened || monster.CurrentHp >= monster.MaxHp * stormHealthFraction) return;
 
             stormTimer -= Time.deltaTime;
             if (stormTimer > 0f) return;
@@ -294,6 +303,56 @@ namespace Aethoria.Monsters
         {
             foreach (var whirl in stormWhirls) if (whirl != null) Destroy(whirl.gameObject);
             stormWhirls.Clear();
+            if (stormTint != null) Destroy(stormTint.gameObject);
+            stormTint = null;
+        }
+
+        private bool StormThresholdCrossed => !monster.IsMinigameOpponent && monster.CurrentHp < monster.MaxHp * stormHealthFraction;
+
+        // 모래 폭풍 각성 포효: 포효 모션 + 포효 소리, 입을 크게 벌리는 순간 등장 연출과 같은 충격(OnRoarImpact: 크게 흔들림·
+        // 모래빛 충격파·번쩍임)과 함께 화면이 모래빛으로 물들기 시작하고, 곧바로 첫 회오리가 솟는다.
+        private IEnumerator StormAwakenRoutine()
+        {
+            isAttacking = true;
+            stormAwakened = true;
+            if (attackAnimator != null && attackAnimator.HasClip(RoarClip)) attackAnimator.PlayClip(RoarClip, roarDuration);
+            SfxPlayer.Play(SfxPlayer.SandDragonRoar);
+            yield return new WaitForSeconds(roarDuration * roarImpactTiming);
+            if (monster.IsDead) yield break;
+            OnRoarImpact?.Invoke();
+            SfxPlayer.TryPlay(SfxPlayer.SandWhirlwind, 0.9f);
+            CreateStormTint();
+            stormTimer = 0.6f; // 포효가 끝날 즈음 첫 회오리
+            yield return new WaitForSeconds(roarDuration * (1f - roarImpactTiming) + roarHold);
+            isAttacking = false;
+        }
+
+        // 카메라에 붙인 반투명 모래빛 막. 확대·축소에 맞춰 화면을 덮도록 매 프레임 크기를 맞춘다(UpdateStormTint).
+        private void CreateStormTint()
+        {
+            var cam = Camera.main;
+            if (cam == null || stormTint != null) return;
+            var go = new GameObject("SandStormTint");
+            go.transform.SetParent(cam.transform, false);
+            go.transform.localPosition = new Vector3(0f, 0f, 1f);
+            stormTint = go.AddComponent<SpriteRenderer>();
+            stormTint.sprite = Sprite.Create(Texture2D.whiteTexture, new Rect(0, 0, 4, 4), new Vector2(0.5f, 0.5f), 4f);
+            stormTint.sortingOrder = 50; // 맵·몬스터·이펙트 위, 화면 UI(캔버스) 아래
+            stormTintAlpha = 0f;
+            UpdateStormTint();
+        }
+
+        private void UpdateStormTint()
+        {
+            if (stormTint == null) return;
+            var cam = Camera.main;
+            if (cam == null) return;
+            float h = cam.orthographicSize * 2.2f;
+            stormTint.transform.localScale = new Vector3(h * cam.aspect, h, 1f);
+            stormTintAlpha = Mathf.MoveTowards(stormTintAlpha, StormTintTarget, StormTintTarget / StormTintFadeIn * Time.deltaTime);
+            // 바람에 일렁이듯 아주 조금 짙어졌다 옅어진다.
+            float a = stormTintAlpha * (0.85f + 0.15f * Mathf.Sin(Time.time * 1.7f));
+            stormTint.color = new Color(StormTintColor.r, StormTintColor.g, StormTintColor.b, a);
         }
 
         // 쓰러지는 연출(SandDragonDeathCutscene)이 시작될 때: 하던 패턴을 모두 끊고 빔/꼬리/회오리를 걷어 낸 뒤 AI를 멈춘다.
@@ -323,6 +382,13 @@ namespace Aethoria.Monsters
             if (heldForIntro || isAttacking || monster.IsMinigameOpponent || monster.IsDead || monster.IsImmobilized || target == null || target.IsDead)
             {
                 StopMoving();
+                return;
+            }
+
+            if (!stormAwakened && StormThresholdCrossed && attackAnimator != null)
+            {
+                StopMoving();
+                StartCoroutine(StormAwakenRoutine());
                 return;
             }
 
